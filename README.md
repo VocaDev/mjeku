@@ -10,4 +10,4 @@ Location-based health platform for Kosovo: patients find doctors and pharmacies 
 
 ## Team
 - Gentian Voca
-- Hata
+- Hata Zeka
