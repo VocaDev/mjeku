@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mjeku · UI/UX v0.1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#F7F5EF;--surface:#FFFFFF;--ink:#14211B;--muted:#5B6B63;--line:#E2DED3;--accent:#00A651;--accent-soft:#E3F4EA;--doc:#2563C9;--doc-soft:#E6EEFA;--req:#F2A007;--req-soft:#FDF1D6;--off:#9AA59F;--map:#E7ECE4;--road:#FFFFFF;
+--fh:'Archivo Narrow',sans-serif;--fb:'Atkinson Hyperlegible',sans-serif;--fm:'IBM Plex Mono',monospace;--case:uppercase;--r:10px;--stamp-rot:-4deg;--stamp-style:dashed}
+body[data-t="A"]{--bg:#FFFFFF;--surface:#F4F6F5;--ink:#111827;--muted:#6B7280;--line:#E5E7EB;--accent:#0A8F5B;--accent-soft:#E2F3EA;--doc:#2563EB;--doc-soft:#E7EEFD;--req:#E5484D;--req-soft:#FCE7E8;--off:#A0A7B1;--map:#EEF1F4;--road:#FFFFFF;
+--fh:-apple-system,system-ui,'Segoe UI',sans-serif;--fb:-apple-system,system-ui,'Segoe UI',sans-serif;--fm:ui-monospace,Consolas,monospace;--case:none;--r:14px;--stamp-rot:0deg;--stamp-style:solid}
+body[data-t="C"]{--bg:#0E1513;--surface:#18221F;--ink:#E8EFEA;--muted:#9FB0A8;--line:#26332F;--accent:#2BD47D;--accent-soft:#163327;--doc:#6EA8FF;--doc-soft:#18263B;--req:#FFB224;--req-soft:#3A2C10;--off:#5E6E67;--map:#14201C;--road:#1F2C28;
+--fh:'Atkinson Hyperlegible',sans-serif;--fb:'Atkinson Hyperlegible',sans-serif;--fm:'IBM Plex Mono',monospace;--case:none;--r:12px;--stamp-rot:0deg;--stamp-style:solid}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#1E1F22;color:#E6E6E6;font-family:system-ui,'Segoe UI',sans-serif}
+.bar{position:sticky;top:0;z-index:9;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 18px;background:#2B2D31;border-bottom:1px solid #3A3C42;font-size:13px}
+.bar b{font-size:14px}.bar .sp{flex:1}
+.bar button{background:#3A3C42;color:#E6E6E6;border:1px solid #4A4C52;border-radius:6px;padding:6px 10px;cursor:pointer;font:inherit}
+.bar button.on{background:#0D99FF;border-color:#0D99FF;color:#fff}
+.bar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.canvas{padding:28px 28px 80px}
+.sec{margin-bottom:46px}
+.sec h2{font-size:13px;font-weight:600;color:#A8A8A8;letter-spacing:.06em;text-transform:uppercase;margin-bottom:6px}
+.sec p.note{font-size:13px;color:#8E8E8E;margin-bottom:16px;max-width:780px;line-height:1.5}
+.row{display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start}
+.cap{font-size:12px;color:#B5B5B5;margin-bottom:8px}.cap i{color:#7C7C7C;font-style:normal}
+.phone{width:300px;height:640px;border-radius:38px;background:var(--bg);color:var(--ink);font-family:var(--fb);overflow:hidden;position:relative;border:8px solid #0B0B0C;box-shadow:0 10px 30px rgba(0,0,0,.45);display:flex;flex-direction:column;font-size:14px}
+.st{display:flex;justify-content:space-between;padding:10px 20px 4px;font-size:12px;font-weight:700}
+.body{flex:1;overflow:hidden;padding:6px 14px 10px;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;border-top:1px solid var(--line);background:var(--surface);padding:6px 4px 14px}
+.tabs div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabs div.on{color:var(--accent);font-weight:700}.tabs.doc div.on{color:var(--doc)}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:15px;height:15px}
+h1{font-family:var(--fh);font-size:24px;line-height:1.1;font-weight:700}
+h3{font-family:var(--fh);font-size:13px;color:var(--muted);text-transform:var(--case);letter-spacing:.04em;font-weight:600}
+.sub{color:var(--muted);font-size:12.5px}
+.search{display:flex;gap:8px;align-items:center;background:var(--surface);border:1.5px solid var(--line);border-radius:var(--r);padding:11px 12px;color:var(--muted)}
+.search.f{border-color:var(--ink);color:var(--ink);font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:11px 12px;position:relative;overflow:hidden}
+.stripe{padding-left:16px}.stripe:before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--accent)}
+.stripe.d:before{background:var(--doc)}.stripe.q:before{background:var(--req)}.stripe.o:before{background:var(--off)}
+.lbl{font-family:var(--fh);text-transform:var(--case);font-weight:700;font-size:17px;letter-spacing:.02em;line-height:1.15}
+.kick{font-family:var(--fm);font-size:10px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.meta{font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:2px}
+.stamp{display:inline-block;font-family:var(--fm);font-size:10.5px;font-weight:600;color:var(--accent);border:2px var(--stamp-style) var(--accent);border-radius:6px;padding:2px 6px;transform:rotate(var(--stamp-rot));letter-spacing:.05em;white-space:nowrap}
+.stamp.no{color:var(--off);border-color:var(--off)}.stamp.q{color:var(--req);border-color:var(--req)}.stamp.d{color:var(--doc);border-color:var(--doc)}
+.btn{display:flex;justify-content:center;align-items:center;gap:6px;border-radius:var(--r);padding:11px;font-weight:700;font-size:14px;background:var(--accent);color:#fff;border:0}
+body[data-t="C"] .btn{color:#0E1513}
+.btn.d{background:var(--doc)}.btn.q{background:var(--req);color:#1A1405}.btn.g{background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.btn.sm{padding:7px 10px;font-size:12.5px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;border:1.5px solid var(--line);border-radius:99px;padding:4px 10px;background:var(--surface)}
+.chip.on{border-color:var(--ink);font-weight:700}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13.5px}
+.tile .ic,.role .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.ic.d{background:var(--doc-soft)!important;color:var(--doc)!important}.ic.q{background:var(--req-soft)!important;color:var(--req)!important}.ic.n{background:var(--line)!important;color:var(--ink)!important}
+.tile small{font-weight:400;color:var(--muted);font-size:11.5px}
+.flex{display:flex;align-items:center;gap:8px}.between{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.price{font-family:var(--fm);font-weight:600;font-size:13px}
+.ai{font-family:var(--fm);font-size:9.5px;background:var(--ink);color:var(--bg);border-radius:4px;padding:1px 4px;margin-left:4px}
+.map{height:150px;border-radius:var(--r);background:var(--map);position:relative;overflow:hidden;border:1px solid var(--line);flex:none}
+.map:before,.map:after{content:"";position:absolute;background:var(--road)}
+.map:before{left:-10%;right:-10%;top:45%;height:12px;transform:rotate(-8deg)}
+.map:after{top:-10%;bottom:-10%;left:38%;width:10px;transform:rotate(14deg)}
+.map i.r{position:absolute;background:var(--road);height:7px;left:0;right:0;top:20%;transform:rotate(4deg)}
+.pin{position:absolute;width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--accent);border:2px solid #fff;z-index:2}
+.pin.o{background:var(--off)}.pin.q{background:var(--req)}
+.me{position:absolute;width:14px;height:14px;border-radius:50%;background:var(--doc);border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,201,.2);z-index:3}
+.radar span{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;border:2px solid var(--req);border-radius:50%;animation:ping 2.6s ease-out infinite;opacity:0}
+.radar span:nth-of-type(2){animation-delay:.85s}.radar span:nth-of-type(3){animation-delay:1.7s}
+@keyframes ping{0%{transform:scale(.4);opacity:.9}100%{transform:scale(7);opacity:0}}
+@media (prefers-reduced-motion:reduce){.radar span{animation:none;opacity:.5;transform:scale(1.5)}.radar span:nth-of-type(2){transform:scale(3)}.radar span:nth-of-type(3){transform:scale(5.5)}}
+.code{font-family:var(--fm);font-size:38px;font-weight:600;letter-spacing:.25em;text-align:center;padding:10px 0}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:3px}
+.seg div{flex:1;text-align:center;font-size:12px;padding:6px 0;border-radius:calc(var(--r) - 3px);color:var(--muted)}
+.seg div.on{background:var(--ink);color:var(--bg);font-weight:700}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.slot{text-align:center;font-family:var(--fm);font-size:12px;border:1.5px solid var(--line);border-radius:8px;padding:7px 0}
+.slot.on{background:var(--doc);border-color:var(--doc);color:#fff}.slot.x{color:var(--off);text-decoration:line-through}
+.tog{width:38px;height:22px;border-radius:99px;background:var(--off);position:relative;flex:none}
+.tog:after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px}
+.tog.on{background:var(--accent)}.tog.on:after{left:18px}
+.badge{font-family:var(--fm);font-size:10px;background:var(--req);color:#1A1405;border-radius:99px;padding:1px 6px}
+.logo{width:56px;height:56px;border-radius:14px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.logo svg{width:32px;height:32px;stroke-width:3.2}
+.role{display:flex;gap:10px;align-items:center}
+.small{font-size:11.5px;color:var(--muted);line-height:1.4}
+.soft{background:var(--req-soft);border-color:transparent}.soft .small,.soft .kick{color:var(--ink)}
+.theme{background:var(--bg);color:var(--ink);font-family:var(--fb);border-radius:14px;padding:22px;max-width:1040px;display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:26px}
+.theme h4{font-family:var(--fm);font-size:11px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:10px}
+.sw{display:flex;gap:10px;align-items:center;margin-bottom:8px;font-size:13px}
+.sw span{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);flex:none}
+.sw code{font-family:var(--fm);font-size:11.5px;color:var(--muted);display:block}
+.big{font-family:var(--fh);font-size:34px;font-weight:700;text-transform:var(--case);line-height:1}
+@media(max-width:900px){.theme{grid-template-columns:1fr}}
+</style>
+</head>
+<body data-t="B">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+<symbol id="pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+<symbol id="cross" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+<symbol id="cam" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="pill" viewBox="0 0 24 24"><path d="m10.5 20.5 10-10a4.95 4.95 0 1 0-7-7l-10 10a4.95 4.95 0 1 0 7 7Z"/><path d="m8.5 8.5 7 7"/></symbol>
+<symbol id="inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></symbol>
+<symbol id="radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49M7.76 16.24a6 6 0 0 1 0-8.49M19.07 4.93a10 10 0 0 1 0 14.14M4.93 19.07a10 10 0 0 1 0-14.14"/></symbol>
+<symbol id="steth" viewBox="0 0 24 24"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+<symbol id="box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+<symbol id="star" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+</svg>
+
+<div class="bar">
+  <b>Mjeku · UI/UX v0.1</b><span>emër pune · 4.11.2026 · Gentian Voca &amp; Hata</span>
+  <span class="sp"></span>
+  <span>Tema:</span>
+  <button data-set="A">A · Besim</button><button data-set="B" class="on">B · Kutia e barit</button><button data-set="C">C · Kujdestare</button>
+  <span>Zoom:</span><button data-z="0.6">60%</button><button data-z="0.8">80%</button><button data-z="1" class="on">100%</button>
+</div>
+
+<div class="canvas" id="cv">
+
+<section class="sec">
+  <h2>00 · Tema</h2>
+  <p class="note">Tre drejtime për t'u krahasuar me butonat lart. Rekomandimi: <b>B · Kutia e barit</b>, me radarin e kërkesës. Çdo rezultat duket si etiketa e kutisë së barit, ndërsa çdo rol ka ngjyrën e vet.</p>
+  <div class="theme">
+    <div>
+      <h4>Ngjyrat</h4>
+      <div class="sw"><span style="background:var(--accent)"></span><div>Barnatorja / veprimi kryesor<code>--accent</code></div></div>
+      <div class="sw"><span style="background:var(--doc)"></span><div>Mjeku / terminet<code>--doc</code></div></div>
+      <div class="sw"><span style="background:var(--req)"></span><div>Kërkesa "Po kërkoj këtë bar"<code>--req</code></div></div>
+      <div class="sw"><span style="background:var(--off)"></span><div>S'e kanë / joaktiv<code>--off</code></div></div>
+      <div class="sw"><span style="background:var(--ink)"></span><div>Teksti<code>--ink</code></div></div>
+      <div class="sw"><span style="background:var(--bg)"></span><div>Sfondi<code>--bg</code></div></div>
+    </div>
+    <div>
+      <h4>Tipografia</h4>
+      <div class="big">Augmentin 1g</div>
+      <p class="small" style="margin:4px 0 12px">Titujt dhe emrat e barnave · Archivo Narrow</p>
+      <p style="font-size:16px;line-height:1.45">Gjendet në 2 barnatore afër teje, hapur deri në 20:00.</p>
+      <p class="small" style="margin:4px 0 12px">Teksti · Atkinson Hyperlegible, e bërë për lexim të lehtë, edhe për të moshuarit</p>
+      <p style="font-family:var(--fm);font-size:15px">6,80 € · 0,6 km · 4729</p>
+      <p class="small" style="margin-top:4px">Numrat, çmimet, kodet · IBM Plex Mono</p>
+    </div>
+    <div>
+      <h4>Komponentët</h4>
+      <div class="card stripe" style="margin-bottom:10px"><div class="kick">Bari</div><div class="lbl">Augmentin 1g</div><div class="meta">amoksicilinë + acid klavulanik · 14 tableta</div></div>
+      <div class="flex" style="margin-bottom:10px;flex-wrap:wrap"><span class="stamp">E KANË</span><span class="stamp no">S'E KANË</span><span class="stamp q">VJEN TË ENJTEN</span><span class="stamp d">I LIRË 16:30</span></div>
+      <div class="chips" style="margin-bottom:10px"><span class="chip on">Hapur tani</span><span class="chip">≤ 2 km</span><span class="chip">Kujdestare</span></div>
+      <div class="btn" style="margin-bottom:6px">Rezervo</div><div class="btn q">Po kërkoj këtë bar</div>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>01 · Hyrja</h2>
+  <div class="row">
+  <div><div class="cap">S00 · Zgjidh llogarinë <i>· një app, tre role</i></div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body" style="justify-content:center;gap:14px">
+      <div class="logo"><svg class="i"><use href="#cross"/></svg></div>
+      <div><h1>Mjeku</h1><p class="sub">Bari, barnatorja dhe mjeku, afër teje.</p></div>
+      <h3 style="margin-top:8px">Si do ta përdorësh?</h3>
+      <div class="card role" style="border:2px solid var(--ink)"><div class="ic n"><svg class="i"><use href="#user"/></svg></div><div><b>Pacient</b><div class="small">Gjej bar, barnatore dhe mjek</div></div></div>
+      <div class="card role"><div class="ic"><svg class="i"><use href="#pill"/></svg></div><div><b>Barnatore</b><div class="small">Përgjigju kërkesave, merr rezervime</div></div></div>
+      <div class="card role"><div class="ic d"><svg class="i"><use href="#steth"/></svg></div><div><b>Mjek</b><div class="small">Menaxho terminet dhe orarin</div></div></div>
+      <div class="btn">Vazhdo</div>
+      <p class="small" style="text-align:center">Barnatoret dhe mjekët verifikohen me licencë.</p>
+    </div></div></div>
+  </div>
+</section>
+
+<section class="sec">
+  <h2>02 · Pacienti</h2>
+  <p class="note">Zemra e app-it: shkruaj barin, shih kush e ka, rezervoje dhe merre në barnatore. Kur s'e ka askush: "Po kërkoj këtë bar".</p>
+  <div class="row">
+
+  <div><div class="cap">S01 · Kërko <i>· kreu</i></div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="between"><div><p class="sub">Mirëmëngjes,</p><h1>Arta</h1></div><span class="chip flex"><svg class="i s"><use href="#pin"/></svg>Mitrovicë</span></div>
+      <div class="search"><svg class="i"><use href="#search"/></svg>Kërko bar, mjek ose barnatore</div>
+      <div class="grid2">
+        <div class="tile"><div class="ic"><svg class="i"><use href="#pill"/></svg></div>Gjej barin<small>Kush e ka afër</small></div>
+        <div class="tile"><div class="ic d"><svg class="i"><use href="#steth"/></svg></div>Gjej mjekun<small>Termin sot ose nesër</small></div>
+        <div class="tile"><div class="ic"><svg class="i"><use href="#moon"/></svg></div>Kujdestare<small>Hapur sonte</small></div>
+        <div class="tile"><div class="ic q"><svg class="i"><use href="#cam"/></svg></div><span>Foto e recetës<span class="ai">AI</span></span><small>Lexon barnat vetë</small></div>
+      </div>
+      <h3>Rezervimi yt</h3>
+      <div class="card stripe"><div class="between"><div><div class="lbl">Augmentin 1g</div><div class="meta">Barnatorja Ura · deri 18:00</div></div><span class="stamp">GATI</span></div></div>
+    </div>
+    <div class="tabs"><div class="on"><svg class="i"><use href="#search"/></svg>Kërko</div><div><svg class="i"><use href="#radio"/></svg>Kërkesat</div><div><svg class="i"><use href="#steth"/></svg>Mjekët</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  <div><div class="cap">S02 · Rezultatet e barit</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="search f"><svg class="i"><use href="#search"/></svg>Augmentin 1g</div>
+      <div class="card stripe"><div class="kick">Bari · me recetë</div><div class="lbl">Augmentin 1g</div><div class="meta">amoksicilinë + acid klavulanik · 14 tableta</div></div>
+      <div class="chips"><span class="chip on">Hapur tani</span><span class="chip">≤ 2 km</span><span class="chip">Kujdestare</span></div>
+      <h3>2 nga 3 barnatore e kanë</h3>
+      <div class="card"><div class="between"><div><b>Barnatorja Ura</b><div class="meta">0,6 km · hapur deri 20:00</div></div><span class="stamp">E KANË</span></div><div class="between" style="margin-top:8px"><span class="price">6,80 €</span><span class="btn sm">Rezervo</span></div></div>
+      <div class="card"><div class="between"><div><b>Barnatorja Qendra</b><div class="meta">1,2 km · hapur deri 22:00</div></div><span class="stamp">E KANË</span></div><div class="between" style="margin-top:8px"><span class="price">6,90 €</span><span class="btn sm">Rezervo</span></div></div>
+      <div class="card" style="opacity:.75"><div class="between"><div><b>Barnatorja Dardania</b><div class="meta">2,4 km · alternativë: Amoksiklav 1g</div></div><span class="stamp no">S'E KANË</span></div></div>
+    </div>
+  </div></div>
+
+  <div><div class="cap">S03 · Rezervimi u konfirmua</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="flex"><svg class="i"><use href="#back"/></svg><h3>Rezervimi</h3></div>
+      <div class="flex" style="color:var(--accent);font-weight:700"><svg class="i"><use href="#check"/></svg>Barnatorja e konfirmoi</div>
+      <div class="card stripe"><div class="kick">Bari · 1 kuti</div><div class="lbl">Augmentin 1g</div><div class="meta">Barnatorja Ura · Rruga e Urës 12</div></div>
+      <div class="card" style="text-align:center"><div class="kick">Kodi i marrjes</div><div class="code">4729</div><div class="sub">Tregoja farmacistit. Ruhet deri sot në 18:00.</div></div>
+      <div class="card"><div class="between"><span>Çmimi</span><span class="price">6,80 €</span></div><div class="small" style="margin-top:4px">Paguan në barnatore, me para ose kartelë.</div></div>
+      <div class="card soft"><div class="small"><b>Bar me recetë:</b> merre recetën me vete.</div></div>
+      <div class="grid2"><div class="btn g sm">Anulo</div><div class="btn sm"><svg class="i s"><use href="#pin"/></svg>Udhëzimet</div></div>
+    </div>
+  </div></div>
+
+  <div><div class="cap">S04 · Po kërkoj këtë bar <i>· radari</i></div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="flex"><svg class="i"><use href="#back"/></svg><h3>Kërkesa jote</h3></div>
+      <div class="card stripe q"><div class="kick">Po kërkoj këtë bar</div><div class="lbl">Sevelamer 800 mg</div><div class="meta">Dërguar te 9 barnatore brenda 5 km</div></div>
+      <div class="map radar"><i class="r"></i><span></span><span></span><span></span>
+        <div class="me" style="left:46%;top:46%"></div>
+        <div class="pin" style="left:22%;top:22%"></div><div class="pin q" style="left:70%;top:30%"></div><div class="pin o" style="left:62%;top:70%"></div><div class="pin o" style="left:15%;top:68%"></div></div>
+      <div class="between"><h3>Përgjigjet</h3><span class="badge">3 / 9</span></div>
+      <div class="card"><div class="between"><div><b>Barnatorja Ilirida</b><div class="meta">1,8 km · 3 kuti</div></div><span class="stamp">E KANË</span></div><div class="btn sm" style="margin-top:8px">Rezervo</div></div>
+      <div class="card"><div class="between"><div><b>Barnatorja Qendra</b><div class="meta">1,2 km</div></div><span class="stamp q">VJEN TË ENJTEN</span></div></div>
+      <div class="card"><div class="between"><b>Barnatorja Ura</b><span class="stamp no">S'E KANË</span></div></div>
+    </div>
+  </div></div>
+
+  <div><div class="cap">S05 · Gjej mjekun</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <h1>Mjekët</h1>
+      <div class="search"><svg class="i"><use href="#search"/></svg>Specialiteti ose emri</div>
+      <div class="chips"><span class="chip on">Pediatër</span><span class="chip">Kardiolog</span><span class="chip">Dentist</span><span class="chip">Dermatolog</span></div>
+      <div class="card stripe d"><div class="between"><div><b>Dr. Blerta Krasniqi</b><div class="meta">Pediatre · Klinika Shëndeti</div></div><span class="flex price"><svg class="i s"><use href="#star"/></svg>4,8</span></div><div class="between" style="margin-top:8px"><span class="meta">0,9 km · 25 €</span><span class="stamp d">SOT 16:30</span></div></div>
+      <div class="card stripe d"><div class="between"><div><b>Dr. Arben Hoxha</b><div class="meta">Pediatër · Poliklinika Ibri</div></div><span class="flex price"><svg class="i s"><use href="#star"/></svg>4,6</span></div><div class="between" style="margin-top:8px"><span class="meta">1,4 km · 20 €</span><span class="stamp d">NESËR 09:00</span></div></div>
+      <div class="card stripe d"><div class="between"><div><b>Dr. Vjosa Berisha</b><div class="meta">Pediatre · Qendra Mjekësore Ura</div></div><span class="flex price"><svg class="i s"><use href="#star"/></svg>4,9</span></div><div class="between" style="margin-top:8px"><span class="meta">2,1 km · 30 €</span><span class="stamp d">E PREMTE</span></div></div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#search"/></svg>Kërko</div><div><svg class="i"><use href="#radio"/></svg>Kërkesat</div><div class="on"><svg class="i"><use href="#steth"/></svg>Mjekët</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  <div><div class="cap">S06 · Profili i mjekut + termini</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="flex"><svg class="i"><use href="#back"/></svg><h3>Mjeku</h3></div>
+      <div><h1>Dr. Blerta Krasniqi</h1><p class="sub">Pediatre · Klinika Shëndeti · Mitrovicë</p></div>
+      <div class="flex"><span class="stamp d">LICENCË E VERIFIKUAR</span><span class="meta">★ 4,8 (32)</span></div>
+      <div class="card between"><span>Vizita</span><span class="price">25,00 €</span></div>
+      <div class="seg"><div class="on">Sot 4</div><div>Nesër 5</div><div>E premte 6</div></div>
+      <div class="slots"><div class="slot x">15:30</div><div class="slot">16:00</div><div class="slot on">16:30</div><div class="slot">17:00</div><div class="slot x">17:30</div><div class="slot">18:00</div><div class="slot">18:30</div><div class="slot x">19:00</div></div>
+      <div class="search">Arsyeja e vizitës (opsionale)</div>
+      <div class="btn d">Rezervo sot në 16:30</div>
+      <p class="small">Mjeku e konfirmon dhe ti merr njoftim. Anulimi është falas deri 2 orë para.</p>
+    </div>
+  </div></div>
+
+  <div><div class="cap">S07 · Kërkesat <i>· të miat</i></div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <h1>Të miat</h1>
+      <div class="seg"><div class="on">Rezervimet</div><div>Terminet</div><div>Kërkesat</div></div>
+      <div class="card stripe"><div class="between"><div><div class="lbl">Augmentin 1g</div><div class="meta">Barnatorja Ura · kodi 4729</div></div><span class="stamp">GATI</span></div></div>
+      <div class="card stripe q"><div class="between"><div><div class="lbl">Sevelamer 800 mg</div><div class="meta">3 nga 9 u përgjigjën</div></div><span class="stamp q">AKTIVE</span></div></div>
+      <div class="card stripe d"><div class="between"><div><b>Dr. Blerta Krasniqi</b><div class="meta">Sot · 16:30 · për Erën (vajza)</div></div><span class="stamp d">KONFIRMUAR</span></div></div>
+      <div class="card stripe o"><div class="between"><div><div class="lbl">Brufen 400</div><div class="meta">Barnatorja Qendra · 28.10.2026</div></div><span class="stamp no">U MOR</span></div></div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#search"/></svg>Kërko</div><div class="on"><svg class="i"><use href="#radio"/></svg>Kërkesat</div><div><svg class="i"><use href="#steth"/></svg>Mjekët</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  </div>
+</section>
+
+<section class="sec">
+  <h2>03 · Barnatorja</h2>
+  <p class="note">Farmacisti përgjigjet me një prekje. Stoku ndryshohet me një çelës të thjeshtë, më vonë edhe me import nga programi i barnatores. "Çka kërkohet afër teje" është arsyeja pse barnatoret do të paguajnë.</p>
+  <div class="row">
+
+  <div><div class="cap">S08 · Kërkesat afër</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div><p class="sub">Barnatorja Ura</p><h1>Kërkesat</h1></div>
+      <div class="card stripe q"><div class="lbl">Sevelamer 800 mg</div><div class="meta">1,8 km · 4 min më parë</div>
+        <div class="grid3"><span class="btn sm">E kemi</span><span class="btn g sm">S'e kemi</span><span class="btn q sm">Vjen…</span></div></div>
+      <div class="card stripe q"><div class="lbl">Lantus SoloStar</div><div class="meta">0,9 km · 12 min më parë</div>
+        <div class="grid3"><span class="btn sm">E kemi</span><span class="btn g sm">S'e kemi</span><span class="btn q sm">Vjen…</span></div></div>
+      <div class="card stripe o"><div class="between"><div><div class="lbl">Ventolin</div><div class="meta">U përgjigje: E kemi · 6,20 €</div></div><span class="stamp">DËRGUAR</span></div></div>
+    </div>
+    <div class="tabs"><div class="on"><svg class="i"><use href="#inbox"/></svg>Kërkesat</div><div><svg class="i"><use href="#cal"/></svg>Rezervimet</div><div><svg class="i"><use href="#box"/></svg>Stoku</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  <div><div class="cap">S09 · Rezervimet</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <h1>Rezervimet</h1>
+      <div class="seg"><div class="on">Të reja 2</div><div>Gati 3</div><div>Të marra</div></div>
+      <div class="card stripe"><div class="kick">Kodi 4729 · Arta K.</div><div class="lbl">Augmentin 1g × 1</div><div class="meta">Me recetë · para 6 min</div><div class="grid2" style="margin-top:8px"><span class="btn g sm">Refuzo</span><span class="btn sm">Konfirmo</span></div></div>
+      <div class="card stripe"><div class="kick">Kodi 1180 · Driton S.</div><div class="lbl">Brufen 400 × 2</div><div class="meta">Pa recetë · para 14 min</div><div class="grid2" style="margin-top:8px"><span class="btn g sm">Refuzo</span><span class="btn sm">Konfirmo</span></div></div>
+      <p class="small">Rezervimi që nuk merret deri në afat anulohet vetë.</p>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#inbox"/></svg>Kërkesat</div><div class="on"><svg class="i"><use href="#cal"/></svg>Rezervimet</div><div><svg class="i"><use href="#box"/></svg>Stoku</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  <div><div class="cap">S10 · Stoku + çka kërkohet</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div class="between"><h1>Stoku</h1><span class="small">Përditësuar 08:12</span></div>
+      <div class="search"><svg class="i"><use href="#search"/></svg>Shto bar në stok</div>
+      <div class="card"><div class="between"><div><div class="lbl">Augmentin 1g</div><div class="meta">6,80 €</div></div><div class="tog on"></div></div></div>
+      <div class="card"><div class="between"><div><div class="lbl">Brufen 400</div><div class="meta">3,20 €</div></div><div class="tog on"></div></div></div>
+      <div class="card"><div class="between"><div><div class="lbl">Sevelamer 800 mg</div><div class="meta">nuk ka</div></div><div class="tog"></div></div></div>
+      <div class="card soft"><div class="kick">Kërkuar afër teje këtë javë</div><div style="margin-top:4px;font-weight:700">Sevelamer (7) · Ozempic (4) · Lantus (3)</div><div class="small">Barna që nuk i ke në stok.</div></div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#inbox"/></svg>Kërkesat</div><div><svg class="i"><use href="#cal"/></svg>Rezervimet</div><div class="on"><svg class="i"><use href="#box"/></svg>Stoku</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  </div>
+</section>
+
+<section class="sec">
+  <h2>04 · Mjeku</h2>
+  <p class="note">I thjeshtë: profili, orari dhe terminet. Ngjyra blu e mjekut e dallon nga pjesa e barnatoreve.</p>
+  <div class="row">
+
+  <div><div class="cap">S11 · Terminet e sotme</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <div><p class="sub">E mërkurë, 4.11.2026</p><h1>Terminet</h1></div>
+      <div class="card stripe q"><div class="kick">Kërkesë e re</div><b>Liridon M.</b><div class="meta">Nesër · 17:00 · "kontroll i rregullt"</div><div class="grid2" style="margin-top:8px"><span class="btn g sm">Refuzo</span><span class="btn d sm">Prano</span></div></div>
+      <h3>Sot · 4 termine</h3>
+      <div class="card stripe d between"><div><b>16:00 · Mimoza R.</b><div class="meta">Vizitë e parë</div></div><span class="stamp d">ERDHI</span></div>
+      <div class="card stripe d between"><div><b>16:30 · Arta K. (për Erën)</b><div class="meta">Temperaturë, kollë</div></div><span class="stamp d">TANI</span></div>
+      <div class="card stripe d between"><div><b>17:30 · Besnik T.</b><div class="meta">Kontroll</div></div><span class="price">25 €</span></div>
+    </div>
+    <div class="tabs doc"><div class="on"><svg class="i"><use href="#cal"/></svg>Terminet</div><div><svg class="i"><use href="#clock"/></svg>Orari</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  <div><div class="cap">S12 · Orari</div>
+  <div class="phone"><div class="st"><span>9:41</span><span>●●● 5G</span></div>
+    <div class="body">
+      <h1>Orari</h1>
+      <div class="card between"><span>Kohëzgjatja e terminit</span><span class="chip on">30 min</span></div>
+      <div class="card"><div class="between"><b>E hënë</b><div class="tog on"></div></div><div class="meta">15:00 – 19:00</div></div>
+      <div class="card"><div class="between"><b>E martë</b><div class="tog on"></div></div><div class="meta">15:00 – 19:00</div></div>
+      <div class="card"><div class="between"><b>E mërkurë</b><div class="tog on"></div></div><div class="meta">15:00 – 20:00</div></div>
+      <div class="card"><div class="between"><b>E shtunë</b><div class="tog"></div></div><div class="meta">Pushim</div></div>
+      <div class="card stripe q"><div class="kick">Pushimi</div><b>24.12.2026 – 02.01.2027</b><div class="meta">Pacientët nuk mund të rezervojnë</div></div>
+    </div>
+    <div class="tabs doc"><div><svg class="i"><use href="#cal"/></svg>Terminet</div><div class="on"><svg class="i"><use href="#clock"/></svg>Orari</div><div><svg class="i"><use href="#user"/></svg>Profili</div></div>
+  </div></div>
+
+  </div>
+</section>
+
+<p style="font-size:12px;color:#7C7C7C">Të dhënat janë demo: emrat e barnatoreve dhe të mjekëve janë të shpikur. v0.1 · 4.11.2026</p>
+</div>
+
+<script>
+document.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{document.body.dataset.t=b.dataset.set;document.querySelectorAll('[data-set]').forEach(x=>x.classList.toggle('on',x===b))});
+document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{document.getElementById('cv').style.zoom=b.dataset.z;document.querySelectorAll('[data-z]').forEach(x=>x.classList.toggle('on',x===b))});
+</script>
+</body>
+</html>
