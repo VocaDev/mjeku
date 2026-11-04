@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mjeku · UI/UX v0.2</title>
+<title>Mjeku · UI/UX v0.3</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -27,7 +27,7 @@ body{background:#1E1F22;color:#E6E6E6;font-family:system-ui,'Segoe UI',sans-seri
 .sec h2{font-size:13px;font-weight:600;color:#B0B0B0;letter-spacing:.05em;margin-bottom:6px}
 .note{font-size:13px;color:#9A9A9A;margin-bottom:16px;max-width:820px;line-height:1.55}
 .row{display:flex;gap:30px;flex-wrap:wrap;align-items:flex-start}
-.cap{font-size:12px;color:#C4C4C4;margin-bottom:4px}.why{font-size:11.5px;color:#8C8C8C;max-width:320px;margin-bottom:8px;line-height:1.4;min-height:32px}
+.cap{font-size:12px;color:#C4C4C4;margin-bottom:4px}.why{font-size:11.5px;color:#8C8C8C;max-width:320px;margin-bottom:8px;line-height:1.4;min-height:50px}
 /* phone */
 .phone{width:320px;height:692px;border-radius:46px;background:var(--bg);color:var(--ink);font-family:var(--fb);overflow:hidden;position:relative;border:9px solid #0B0B0C;box-shadow:0 12px 34px rgba(0,0,0,.5);display:flex;flex-direction:column;font-size:14px;line-height:1.35}
 .island{position:absolute;top:9px;left:50%;width:92px;height:27px;margin-left:-46px;background:#000;border-radius:20px;z-index:30}
@@ -157,6 +157,26 @@ mark{background:none;color:var(--ink);font-weight:700}
 .big{font-family:var(--fh);font-size:36px;font-weight:700;text-transform:var(--case);line-height:1}
 .changes{max-width:1080px;margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:8px 26px;font-size:12.5px;color:#BDBDBD;line-height:1.45}
 .changes b{color:#fff}
+.otp{display:flex;gap:6px}.otp span{flex:1;height:50px;border:1.5px solid var(--line);border-radius:10px;display:grid;place-items:center;font-size:22px;font-weight:700;background:var(--surface)}.otp span.on{border-color:var(--ink);border-width:2px}
+.fld{display:flex;flex-direction:column;gap:4px}.fld>span{font-size:12px;color:var(--muted);font-weight:700}.fld>div{min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);display:flex;align-items:center;gap:8px;padding:0 12px}
+.steps{display:flex;gap:4px}.steps i{flex:1;height:5px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--accent)}
+.upload{border:1.5px dashed var(--line);border-radius:var(--r);padding:10px 12px;display:flex;gap:10px;align-items:center;background:var(--surface)}
+.chk{width:24px;height:24px;border-radius:7px;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:#fff}.chk.on{background:var(--accent);border-color:var(--accent)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}.stat b{font-family:var(--fh);font-size:26px;display:block;line-height:1.1;font-variant-numeric:tabular-nums}.stat small{font-size:11.5px;color:var(--muted)}
+.bars{display:flex;align-items:flex-end;gap:6px;height:84px;padding-top:6px}.bars div{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;font-size:10px;color:var(--muted)}.bars i{width:100%;background:var(--accent);border-radius:4px 4px 0 0}
+.stars{display:flex;gap:8px;color:var(--req-fill)}.stars svg{width:34px;height:34px;fill:currentColor;stroke:currentColor}.stars svg.e{fill:none;color:var(--line)}
+.dist{display:grid;grid-template-columns:14px 1fr 26px;gap:4px 8px;align-items:center;font-size:11.5px;color:var(--muted)}.dist i{height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:block}.dist i b{display:block;height:100%;background:var(--req-fill)}
+.cam{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 40%,#3a3a3a,#0d0d0d 75%)}
+.paper{position:absolute;left:56px;right:56px;top:150px;height:300px;background:#F4F1E8;border-radius:4px;transform:rotate(-3deg);box-shadow:0 10px 30px rgba(0,0,0,.6);padding:18px 16px;display:flex;flex-direction:column;gap:9px}
+.paper i{display:block;height:6px;border-radius:3px;background:#8a8a8a;opacity:.55}.paper i.h{background:#2a4d8f;opacity:.8;height:8px}
+.corner{position:absolute;width:30px;height:30px;border:4px solid #fff;z-index:3}
+.shutter{position:absolute;left:50%;bottom:44px;width:68px;height:68px;margin-left:-34px;border-radius:50%;border:4px solid #fff;z-index:4}.shutter:after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.doc{border-radius:10px;background:#fff;border:1px solid var(--line);padding:12px;color:#222;display:flex;flex-direction:column;gap:6px;position:relative}
+.doc i{display:block;height:5px;border-radius:3px;background:#c9c9c9}.doc .seal{position:absolute;right:12px;bottom:12px;width:44px;height:44px;border-radius:50%;border:2px solid #2a4d8f;opacity:.6}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;background:var(--line);color:var(--ink);white-space:nowrap}
+.tag.g{background:var(--accent-soft);color:var(--accent-ink)}.tag.q{background:var(--req-soft);color:var(--req)}.tag.d{background:var(--doc-soft);color:var(--doc)}
+.sos{display:flex;gap:10px;align-items:center;border-radius:var(--r);padding:10px 12px;background:#FDE8E8;color:#9B1C1C}
+body[data-t="C"] .sos{background:#3A1717;color:#FCA5A5}
 /* figma-like canvas */
 html,body{height:100%;overflow:hidden}
 .bar .sep{width:1px;height:20px;background:#4A4C52}.bar .hint{color:#8C8C8C;font-size:12px}
@@ -203,7 +223,7 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
 <template id="stat"><div class="island"></div><div class="st"><span>9:41</span><span style="display:flex;gap:5px;align-items:center"><svg viewBox="0 0 18 12" style="width:17px"><use href="#sig"/></svg><svg viewBox="0 0 27 12" style="width:25px"><use href="#bat"/></svg></span></div><div class="home"></div></template>
 
 <div class="bar">
-  <b>Mjeku · UI/UX v0.2</b><span>emër pune · 4.11.2026 · Gentian Voca &amp; Hata</span>
+  <b>Mjeku · UI/UX v0.3</b><span>emër pune · 4.11.2026 · Gentian Voca &amp; Hata</span>
   <span class="sp"></span>
   <span>Tema:</span>
   <button data-set="A">A · Besim</button><button data-set="B" class="on">B · Kutia e barit</button><button data-set="C">C · Kujdestare (natën)</button>
@@ -253,7 +273,7 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
 </section>
 
 <section class="sec">
-  <h2>01 · Hyrja</h2>
+  <h2>01 · Hyrja (të gjitha rolet)</h2>
   <div class="row">
   <div><div class="cap">S00 · Zgjidh llogarinë</div><div class="why">Një app, tre role. Pacienti është zgjedhja e paracaktuar, sepse ata janë shumica.</div>
   <div class="phone"><slot class="s"></slot>
@@ -269,6 +289,41 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
       <p class="sub">Barnatoret dhe mjekët verifikohen me licencë para se të shfaqen.</p>
     </div>
     <div class="foot"><div class="btn">Vazhdo</div></div></div>
+  </div></div>
+  <div><div class="cap">S17 · Hyrja me numër telefoni</div><div class="why">Pa fjalëkalim: numri dhe një kod me SMS. Kështu e njohin të gjithë, edhe të moshuarit.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad" style="padding-top:28px;gap:14px">
+      <div class="lt">Hyr në Mjeku</div><p class="sub" style="font-size:14px">Të dërgojmë një kod me SMS. Nuk të duhet fjalëkalim.</p>
+      <div class="fld"><span>Numri i telefonit</span><div><b>+383</b><span style="width:1px;height:22px;background:var(--line)"></span>44 123 456<span class="caret"></span></div></div>
+      <p class="sub">Duke vazhduar pranon Kushtet e përdorimit dhe Politikën e privatësisë.</p>
+    </div>
+    <div class="foot"><div class="btn">Dërgo kodin</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S18 · Kodi nga SMS</div><div class="why">Gjashtë kuti të mëdha; iOS e plotëson kodin vetë nga SMS-i.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad" style="padding-top:10px;gap:14px">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Numri</span>
+      <div class="lt">Shkruaj kodin</div><p class="sub" style="font-size:14px">E dërguam te +383 44 123 456.</p>
+      <div class="otp"><span>4</span><span>8</span><span>1</span><span class="on"><span class="caret"></span></span><span></span><span></span></div>
+      <p class="sub">Nuk erdhi? Dërgoje përsëri pas 0:42</p>
+    </div>
+    <div class="kb">
+      <div class="kr"><span style="flex-basis:90px">1</span><span style="flex-basis:90px">2</span><span style="flex-basis:90px">3</span></div>
+      <div class="kr"><span style="flex-basis:90px">4</span><span style="flex-basis:90px">5</span><span style="flex-basis:90px">6</span></div>
+      <div class="kr"><span style="flex-basis:90px">7</span><span style="flex-basis:90px">8</span><span style="flex-basis:90px">9</span></div>
+      <div class="kr"><span class="w" style="flex-basis:90px;background:transparent;box-shadow:none"></span><span style="flex-basis:90px">0</span><span class="w" style="flex-basis:90px;background:transparent;box-shadow:none">⌫</span></div>
+    </div></div>
+  </div></div>
+
+  <div><div class="cap">S19 · Leja për lokacionin</div><div class="why">Shpjegojmë para dritares së iOS-it pse e duam lokacionin, dhe japim rrugëdalje pa të.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad" style="padding-top:20px;gap:14px">
+      <div style="height:210px;border-radius:var(--r);overflow:hidden;position:relative"><div class="map"><div class="img"></div><div class="me" style="left:50%;top:50%"></div><div class="mk" style="left:30%;top:35%">e ka</div><div class="mk" style="left:72%;top:42%">e ka</div></div></div>
+      <div class="lt">Ku je?</div>
+      <p style="font-size:15px">Lokacionin e përdorim vetëm për të gjetur barnatoret dhe mjekët afër teje. Nuk e ruajmë historikun e lëvizjeve.</p>
+    </div>
+    <div class="foot"><div class="btn">Lejo lokacionin</div><div class="btn txt" style="width:100%">Zgjidh qytetin vetë</div></div></div>
   </div></div>
   </div>
 </section>
@@ -463,6 +518,122 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
 </section>
 
 <section class="sec">
+  <h2>04b · Pacienti: barnatorja, kujdestaret, receta me AI, profili</h2>
+  <p class="note">Ekranet që plotësojnë rrugën e pacientit: faqja e barnatores, lista e kujdestareve sonte, fotografimi i recetës me AI, profili me familjen dhe numrat e emergjencës, njoftimet dhe vlerësimi pas vizitës.</p>
+  <div class="row">
+
+  <div><div class="cap">S20 · Faqja e barnatores</div><div class="why">Orari i plotë, kujdestaria e radhës dhe dy veprimet që njerëzit bëjnë realisht: thirr ose shko.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div style="height:150px;position:relative;flex:none"><div class="map"><div class="img"></div><div class="mk sel" style="left:50%;top:62%">Ura</div><span class="attr" style="bottom:4px">© OpenStreetMap</span></div><div class="float" style="top:48px"><div class="pill" style="width:44px;padding:0;justify-content:center"><svg class="i"><use href="#back"/></svg></div></div></div>
+      <div class="pad" style="padding-top:12px">
+      <div><div class="t2">Barnatorja Ura</div><div class="sub">Rruga e Urës 12, Mitrovicë</div><div style="margin-top:6px;display:flex;gap:6px"><span class="tag g">Hapur deri 20:00</span><span class="tag">Licencë e verifikuar</span></div></div>
+      <div class="big2"><div class="btn g"><svg class="i"><use href="#phone"/></svg>Thirr</div><div class="btn"><svg class="i"><use href="#nav"/></svg>Rruga, 8 min</div></div>
+      <div class="list">
+        <div class="li"><div class="gr">E hënë – e premte</div><b>08:00 – 20:00</b></div>
+        <div class="li"><div class="gr">E shtunë</div><b>08:00 – 14:00</b></div>
+        <div class="li"><div class="gr">E diel</div><span class="sub">mbyllur</span></div>
+      </div>
+      <div class="list"><div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>Kujdestare</b><div class="m">E shtunë 8.11, 20:00 – 08:00</div></div></div></div>
+      <div class="btn q sm">Po kërkoj një bar këtu</div>
+    </div></div>
+  </div></div>
+
+  <div><div class="cap">S21 · Kujdestare sonte</div><div class="why">Pyetja e orës 23:00: kush është hapur tani? Lista e renditur sipas largësisë, me thirrje direkte.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Kërko</span>
+      <div><div class="lt">Kujdestare sonte</div><p class="sub" style="font-size:13px;margin-top:4px">E mërkurë 4.11, nga 20:00 deri 08:00</p></div>
+      <div class="list">
+        <div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>Barnatorja Qendra</b><div class="m"><svg class="i s"><use href="#walk"/></svg>1,2 km, 15 min</div></div><div class="btn sm g" style="width:44px;padding:0"><svg class="i"><use href="#phone"/></svg></div></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>Barnatorja Ilirida</b><div class="m"><svg class="i s"><use href="#walk"/></svg>1,8 km, 22 min</div></div><div class="btn sm g" style="width:44px;padding:0"><svg class="i"><use href="#phone"/></svg></div></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>Barnatorja Dardania</b><div class="m">Vushtrri, 11 km</div></div><div class="btn sm g" style="width:44px;padding:0"><svg class="i"><use href="#phone"/></svg></div></div>
+      </div>
+      <p class="sub">Barnatoret e konfirmojnë kujdestarinë vetë në app.</p>
+      <div class="sos"><svg class="i"><use href="#phone"/></svg><div><b>Urgjencë?</b><div style="font-size:12.5px">Thirr 112 ose ndihmën e shpejtë 194.</div></div></div>
+    </div></div>
+  </div></div>
+
+  <div><div class="cap">S22 · Fotografo recetën <span class="ai">AI</span></div><div class="why">Korniza tregon ku ta mbash letrën. Fotoja fshihet sapo të lexohen barnat.</div>
+  <div class="phone" style="background:#000"><slot class="s w"></slot>
+    <div class="scr"><div class="cam"></div>
+      <div class="paper"><i class="h" style="width:55%"></i><i style="width:35%"></i><i style="width:80%;margin-top:14px"></i><i style="width:65%"></i><i style="width:75%;margin-top:8px"></i><i style="width:50%"></i><i style="width:70%;margin-top:8px"></i><i style="width:40%"></i><i style="width:30%;margin-top:auto;align-self:flex-end"></i></div>
+      <div class="corner" style="left:34px;top:122px;border-right:0;border-bottom:0;border-radius:10px 0 0 0"></div><div class="corner" style="right:34px;top:122px;border-left:0;border-bottom:0;border-radius:0 10px 0 0"></div><div class="corner" style="left:34px;top:470px;border-right:0;border-top:0;border-radius:0 0 0 10px"></div><div class="corner" style="right:34px;top:470px;border-left:0;border-top:0;border-radius:0 0 10px 0"></div>
+      <div style="position:absolute;top:56px;left:0;right:0;text-align:center;color:#fff;z-index:4"><b style="font-size:15px">Mbaje recetën brenda kornizës</b><div style="font-size:12px;opacity:.75;margin-top:2px">Fotoja fshihet pas leximit</div></div>
+      <div style="position:absolute;left:22px;bottom:62px;color:#fff;z-index:4"><svg class="i l"><use href="#x"/></svg></div>
+      <div class="shutter"></div>
+    </div>
+  </div></div>
+
+  <div><div class="cap">S23 · Barnat e lexuara <span class="ai">AI</span></div><div class="why">AI propozon, njeriu konfirmon: çdo bar mund të ndreqet para kërkimit.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Fotoja</span>
+      <div class="lt">Gjetëm 3 barna</div>
+      <div class="notice"><svg class="i s"><use href="#info"/></svg><span>Kontrolloji me recetën. Leximi automatik mund të gabojë.</span></div>
+      <div class="list">
+        <div class="li"><div class="chk on"><svg class="i s" style="stroke-width:3"><use href="#check"/></svg></div><div class="gr"><b>Augmentin 1 g</b><div class="m">1 kuti, tableta</div></div><span class="navb" style="font-size:13px">Ndrysho</span></div>
+        <div class="li"><div class="chk on"><svg class="i s" style="stroke-width:3"><use href="#check"/></svg></div><div class="gr"><b>Brufen 400 mg</b><div class="m">1 kuti, tableta</div></div><span class="navb" style="font-size:13px">Ndrysho</span></div>
+        <div class="li"><div class="chk"></div><div class="gr"><b>Ventolin?</b><div class="m warn" style="font-weight:400">Nuk u lexua qartë</div></div><span class="navb" style="font-size:13px">Ndrysho</span></div>
+      </div>
+      <div class="btn g sm">+ Shto bar me dorë</div>
+    </div>
+    <div class="foot"><div class="btn">Kërko 2 barnat</div><p class="sub" style="text-align:center;margin-top:6px">Tregojmë barnatoret që i kanë të dyja.</p></div></div>
+  </div></div>
+
+  <div><div class="cap">S24 · Profili</div><div class="why">Familja është në krye, sepse rezervimet dhe terminet bëhen shpesh për të tjerët. Numrat e urgjencës gjithmonë të dukshëm.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div style="display:flex;gap:12px;align-items:center"><div class="av" style="width:52px;height:52px;background:var(--accent-soft);color:var(--accent-ink);font-size:18px">AK</div><div><div class="t2">Arta Krasniqi</div><div class="sub">+383 44 123 456</div></div></div>
+      <div class="sh">Familja</div>
+      <div class="list">
+        <div class="li"><div class="av" style="width:34px;height:34px;font-size:12px">E</div><div class="gr"><b>Era</b><div class="m">vajza, 7 vjeç</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="av" style="width:34px;height:34px;font-size:12px">B</div><div class="gr"><b>Babi (Ramadani)</b><div class="m">72 vjeç</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><span class="navb" style="font-size:14px">+ Shto anëtar</span></div>
+      </div>
+      <div class="list">
+        <div class="li"><div class="gr">Barnatoret e ruajtura</div><span class="sub">2</span><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Njoftimet</div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Gjuha</div><span class="sub">Shqip</span><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Privatësia dhe të dhënat</div><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+      <div class="sos"><svg class="i"><use href="#phone"/></svg><b style="flex:1">Urgjenca 112 · Ndihma e shpejtë 194</b></div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#search"/></svg>Kërko</div><div><svg class="i"><use href="#radio"/></svg>Kërkesat</div><div><svg class="i"><use href="#steth"/></svg>Mjekët</div><div class="on"><svg class="i"><use href="#user"/></svg>Profili</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S25 · Njoftimet</div><div class="why">Çdo njoftim të çon direkt te veprimi; të palexuarat kanë pikë.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Profili</span>
+      <div class="lt">Njoftimet</div>
+      <div class="sh">Sot</div>
+      <div class="list">
+        <div class="li" style="align-items:flex-start"><div class="ico q"><svg class="i"><use href="#radio"/></svg></div><div class="gr"><b>Barnatorja Ilirida e ka Sevelamer 800 mg</b><div class="m">tani · Rezervoje para 20:00</div></div><span style="width:9px;height:9px;border-radius:50%;background:var(--req-fill);margin-top:6px"></span></div>
+        <div class="li" style="align-items:flex-start"><div class="ico"><svg class="i"><use href="#check"/></svg></div><div class="gr"><b>Augmentin 1 g është gati</b><div class="m">09:38 · Barnatorja Ura, kodi 4729</div></div></div>
+        <div class="li" style="align-items:flex-start"><div class="ico d"><svg class="i"><use href="#cal"/></svg></div><div class="gr"><b>Termini për Erën u konfirmua</b><div class="m">09:35 · Sot 16:30</div></div></div>
+      </div>
+      <div class="sh">Dje</div>
+      <div class="list"><div class="li" style="align-items:flex-start"><div class="ico n"><svg class="i"><use href="#clock"/></svg></div><div class="gr"><b>Kujtesë: nesër ke termin</b><div class="m">18:00 · Dr. Blerta Krasniqi</div></div></div></div>
+    </div></div>
+  </div></div>
+
+  <div><div class="cap">S26 · Vlerëso vizitën</div><div class="why">Vjen një orë pas terminit. Yjet me një prekje, etiketat për ata që s'duan të shkruajnë.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="dim"></div>
+      <div class="sheet" style="top:170px;gap:14px"><div class="grab"></div>
+        <div style="display:flex;gap:10px;align-items:center"><div class="av">BK</div><div><b>Si ishte vizita?</b><div class="sub">Dr. Blerta Krasniqi, sot 16:30</div></div></div>
+        <div class="stars"><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24"><use href="#star"/></svg><svg viewBox="0 0 24 24" class="e"><use href="#star"/></svg></div>
+        <div class="chips" style="flex-wrap:wrap"><span class="chip on">E përpiktë</span><span class="chip on">Shpjegoi qartë</span><span class="chip">Pritje e gjatë</span><span class="chip">E sjellshme me fëmijët</span></div>
+        <div class="search" style="height:64px;align-items:flex-start;padding-top:10px">Shkruaj diçka (opsionale)</div>
+        <div class="btn" style="margin-top:auto">Dërgo vlerësimin</div>
+        <p class="sub" style="text-align:center">Shfaqet si "Arta K.", pa emrin e plotë.</p>
+      </div>
+    </div>
+  </div></div>
+
+  </div>
+</section>
+<section class="sec">
   <h2>05 · Barnatorja</h2>
   <p class="note">Farmacisti ka pak kohë: çdo kërkesë merr përgjigje me një prekje. Statusi "Hapur" lart; rezervimet kontrollohen me kod ose QR; "Kërkohet afër teje" tregon çka mungon në stok.</p>
   <div class="row">
@@ -531,6 +702,86 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
 </section>
 
 <section class="sec">
+  <h2>05b · Barnatorja: regjistrimi, orari, kolegët, dorëzimi, statistikat</h2>
+  <p class="note">Barnatorja hyn vetëm pas verifikimit të licencës. "Pyet kolegët" është avantazhi ynë: barnatoret e gjejnë barin mes vete dhe e dërgojnë pacientin te ajo që e ka.</p>
+  <div class="row">
+
+  <div><div class="cap">S27 · Regjistrimi i barnatores</div><div class="why">Tre hapa; licenca ngarkohet me foto. Pa verifikim nuk shfaqet te pacientët.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+      <div class="sub">Hapi 2 nga 3</div>
+      <div class="lt">Licenca</div>
+      <div class="fld"><span>Emri i barnatores</span><div>Barnatorja Ura</div></div>
+      <div class="fld"><span>Numri i licencës</span><div>BL-0000-2024</div></div>
+      <div class="fld"><span>Farmacisti përgjegjës</span><div>Mr. Ph. Drita Gashi</div></div>
+      <div class="upload"><div class="ico"><svg class="i"><use href="#check"/></svg></div><div class="gr" style="flex:1"><b>licenca.jpg</b><div class="sub">U ngarkua</div></div><span class="navb" style="font-size:13px">Ndrysho</span></div>
+    </div>
+    <div class="foot"><div class="btn">Vazhdo te orari</div><p class="sub" style="text-align:center;margin-top:6px">E verifikojmë brenda një dite pune.</p></div></div>
+  </div></div>
+
+  <div><div class="cap">S28 · Orari dhe kujdestaria</div><div class="why">"Hapur tani" me një çelës; kujdestarive u shtohet data dhe shfaqen te "Kujdestare sonte".</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div class="lt">Barnatorja</div>
+      <div class="list"><div class="li"><div class="gr"><b>Hapur tani</b><div class="m">Pacientët të shohin si të hapur</div></div><div class="tog on"></div></div></div>
+      <div class="sh">Orari</div>
+      <div class="list">
+        <div class="li"><div class="gr">E hënë – e premte</div><b>08:00 – 20:00</b><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">E shtunë</div><b>08:00 – 14:00</b><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">E diel</div><span class="sub">mbyllur</span><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+      <div class="sh">Kujdestaritë e ardhshme</div>
+      <div class="list">
+        <div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>E shtunë, 8.11</b><div class="m">20:00 – 08:00</div></div></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#moon"/></svg></div><div class="gr"><b>E enjte, 20.11</b><div class="m">20:00 – 08:00</div></div></div>
+        <div class="li"><span class="navb" style="font-size:14px">+ Shto kujdestari</span></div>
+      </div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#inbox"/></svg>Kërkesat</div><div><svg class="i"><use href="#cal"/></svg>Rezervimet</div><div><svg class="i"><use href="#box"/></svg>Stoku</div><div class="on"><svg class="i"><use href="#user"/></svg>Profili</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S29 · Pyet kolegët</div><div class="why">Farmacisti pyet barnatoret e tjera dhe e dërgon pacientin te ajo që e ka. Vetëm barnatoret e verifikuara e shohin.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Kërkesat</span>
+      <div class="lt">Pyet kolegët</div>
+      <div class="label q"><div class="n">Sevelamer 800 mg</div><div class="g">Dërguar te 6 barnatore, para 3 min</div></div>
+      <div class="list">
+        <div class="li" style="flex-wrap:wrap"><div class="gr"><b>Barnatorja Ilirida</b><div class="m">1,1 km, ka 3 kuti</div></div><span class="stamp">E kanë</span><div class="btn sm g" style="width:100%">Dërgoja pacientin me rezervim</div></div>
+        <div class="li"><div class="gr"><b>Barnatorja Qendra</b><div class="m">0,7 km</div></div><span class="stamp q">Vjen të enjten</span></div>
+        <div class="li"><div class="gr"><b style="color:var(--muted)">4 të tjera</b><div class="m">ende pa përgjigje</div></div></div>
+      </div>
+      <p class="sub">Pacienti merr njoftim me adresën dhe një rezervim të gatshëm.</p>
+    </div></div>
+  </div></div>
+
+  <div><div class="cap">S30 · Dorëzimi në banak</div><div class="why">Pas kodit: kontrolli i recetës dhe një prekje "U dorëzua". Rezervimi mbyllet për të dy palët.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Rezervimet</span>
+      <div style="display:flex;justify-content:space-between;align-items:flex-end"><div class="lt">Kodi 4729</div><span class="tag g">Gati</span></div>
+      <div class="list"><div class="li"><div class="av" style="background:var(--accent-soft);color:var(--accent-ink)">AK</div><div class="gr"><b>Arta K.</b><div class="m">rezervuar sot në 09:36</div></div></div></div>
+      <div class="label"><div class="n">Augmentin 1 g × 1<span class="rx">Rx</span></div><div class="g">6,80 €, paguhet tani</div></div>
+      <div class="list"><div class="li"><div class="chk on"><svg class="i s" style="stroke-width:3"><use href="#check"/></svg></div><div class="gr"><b>Receta u kontrollua</b><div class="m">E detyrueshme për barnat me recetë</div></div></div></div>
+    </div>
+    <div class="foot"><div class="btn">U dorëzua</div><div class="btn txt" style="width:100%">Pacienti nuk erdhi</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S31 · Statistikat</div><div class="why">Arsyeja pse barnatorja do të paguajë: sa pacientë i solli app-i dhe çka kërkohet që s'e ka.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div class="lt">Këtë javë</div>
+      <div class="stats"><div class="stat"><b>23</b><small>rezervime të marra</small></div><div class="stat"><b>41</b><small>kërkesa afër teje</small></div><div class="stat"><b>6 min</b><small>përgjigjja mesatare</small></div><div class="stat"><b>156 €</b><small>shitje nga app-i</small></div></div>
+      <div class="list" style="padding:10px 12px"><b>Rezervimet në ditë</b><div class="bars"><div><i style="height:40%"></i>H</div><div><i style="height:55%"></i>M</div><div><i style="height:35%"></i>M</div><div><i style="height:70%"></i>E</div><div><i style="height:90%"></i>P</div><div><i style="height:60%"></i>Sh</div><div><i style="height:15%;background:var(--off)"></i>D</div></div></div>
+      <div class="list"><div class="li"><div class="gr"><b>Kërkuar, por s'e ke</b><div class="m">Sevelamer 800 mg, 7 herë</div></div><span class="navb" style="font-size:13px">Porosit</span></div></div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#inbox"/></svg>Kërkesat</div><div><svg class="i"><use href="#cal"/></svg>Rezervimet</div><div><svg class="i"><use href="#box"/></svg>Stoku</div><div class="on"><svg class="i"><use href="#user"/></svg>Profili</div></div></div>
+  </div></div>
+
+  </div>
+</section>
+<section class="sec">
   <h2>06 · Mjeku</h2>
   <p class="note">Dita si vijë kohore: kush erdhi, kush është tani, kush vjen. Kërkesat e reja lart me "Prano / Refuzo".</p>
   <div class="row">
@@ -569,7 +820,175 @@ background-color:#1E1F22;background-image:radial-gradient(#3A3C42 1.2px,transpar
   </div>
 </section>
 
-<p style="font-size:12px;color:#8A8A8A;line-height:1.6">Të dhënat janë demo: emrat e barnatoreve, mjekëve dhe pacientëve janë të shpikur; çmimet janë ilustrime. Harta © OpenStreetMap contributors. v0.2 · 4.11.2026</p>
+<section class="sec">
+  <h2>06b · Mjeku: regjistrimi, termini, profili, vlerësimet</h2>
+  <p class="note">Mjeku verifikohet me licencën e Odës së Mjekëve. Shënimet mjekësore nuk ruhen në Mjeku: app-i merret vetëm me terminet.</p>
+  <div class="row">
+
+  <div><div class="cap">S32 · Regjistrimi i mjekut</div><div class="why">Specialiteti dhe licenca para gjithçkaje; profili publik plotësohet pas verifikimit.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <div class="steps"><i class="on"></i><i></i><i></i></div>
+      <div class="sub">Hapi 1 nga 3</div>
+      <div class="lt">Të dhënat profesionale</div>
+      <div class="fld"><span>Emri dhe mbiemri</span><div>Dr. Blerta Krasniqi</div></div>
+      <div class="fld"><span>Specialiteti</span><div style="justify-content:space-between">Pediatri<svg class="i chev"><use href="#chev"/></svg></div></div>
+      <div class="fld"><span>Klinika ose ordinanca</span><div>Klinika Shëndeti, Mitrovicë</div></div>
+      <div class="fld"><span>Numri i licencës (Oda e Mjekëve)</span><div>OMK-00000</div></div>
+      <div class="upload"><div class="ico n"><svg class="i"><use href="#cam"/></svg></div><div style="flex:1"><b>Foto e licencës</b><div class="sub">JPG ose PDF</div></div></div>
+    </div>
+    <div class="foot"><div class="btn d">Vazhdo</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S33 · Detajet e terminit</div><div class="why">Kush vjen, për kë, pse. Tre gjendjet që mjeku i shënon: erdhi, nuk erdhi, shtyje.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb" style="color:var(--doc)"><svg class="i"><use href="#back"/></svg>Dita ime</span>
+      <div><div class="sub">Sot, 16:30 – 17:00</div><div class="lt">Era K., 7 vjeç</div><div class="sub" style="margin-top:2px">E sjell nëna, Arta K.</div></div>
+      <div class="list">
+        <div class="li"><div class="gr">Arsyeja</div><b>Temperaturë, kollë</b></div>
+        <div class="li"><div class="gr">Vizita</div><b>e parë</b></div>
+        <div class="li"><div class="gr">Rezervuar</div><b>sot 09:35</b></div>
+      </div>
+      <div class="btn g sm"><svg class="i s"><use href="#phone"/></svg>Thirr pacientin</div>
+      <p class="sub">Shënimet mjekësore nuk ruhen në Mjeku.</p>
+    </div>
+    <div class="foot"><div class="big2"><div class="btn g">Nuk erdhi</div><div class="btn d">Erdhi</div></div><div class="btn txt" style="width:100%">Shtyje terminin</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S34 · Profili publik</div><div class="why">Mjeku e sheh profilin ashtu siç e sheh pacienti, dhe e ndryshon në vend.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div class="lt">Profili</div>
+      <div style="display:flex;gap:12px;align-items:center"><div class="av" style="width:58px;height:58px;font-size:19px">BK</div><div><div class="t2">Dr. Blerta Krasniqi</div><span class="stamp d" style="font-size:10.5px">Licencë e verifikuar</span></div></div>
+      <div class="list">
+        <div class="li"><div class="gr">Specialiteti</div><b>Pediatri</b><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Çmimi i vizitës</div><b>25 €</b><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Gjuhët</div><b>Shqip, anglisht</b><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="gr">Adresa</div><b>Klinika Shëndeti</b><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+      <div class="list"><div class="li"><div class="gr"><b>Pranoj termine online</b><div class="m">Nëse e fik, profili mbetet, por pa orar</div></div><div class="tog on"></div></div></div>
+      <div class="btn g sm">Shiko si e sheh pacienti</div>
+    </div>
+    <div class="tabs doc"><div><svg class="i"><use href="#cal"/></svg>Dita</div><div><svg class="i"><use href="#clock"/></svg>Orari</div><div class="on"><svg class="i"><use href="#user"/></svg>Profili</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S35 · Vlerësimet</div><div class="why">Mesatarja dhe shpërndarja e yjeve; mjeku mund të përgjigjet publikisht.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb" style="color:var(--doc)"><svg class="i"><use href="#back"/></svg>Profili</span>
+      <div style="display:flex;gap:14px;align-items:center"><div class="lt" style="font-size:44px">4,8</div><div><div class="stars" style="gap:2px"><svg viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#star"/></svg><svg viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#star"/></svg><svg viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#star"/></svg><svg viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#star"/></svg><svg viewBox="0 0 24 24" style="width:16px;height:16px"><use href="#star"/></svg></div><div class="sub">32 vlerësime</div></div></div>
+      <div class="dist"><span>5</span><i><b style="width:78%"></b></i><span>25</span><span>4</span><i><b style="width:16%"></b></i><span>5</span><span>3</span><i><b style="width:6%"></b></i><span>2</span><span>2</span><i><b style="width:0"></b></i><span>0</span><span>1</span><i><b style="width:0"></b></i><span>0</span></div>
+      <div class="list">
+        <div class="li" style="flex-direction:column;align-items:stretch;gap:4px"><div style="display:flex;justify-content:space-between"><b>Arta K.</b><span class="sub">sot</span></div><div style="font-size:13px">E përpiktë dhe shumë e sjellshme me vajzën.</div><span class="navb" style="font-size:13px;color:var(--doc)">Përgjigju</span></div>
+        <div class="li" style="flex-direction:column;align-items:stretch;gap:4px"><div style="display:flex;justify-content:space-between"><b>Driton S.</b><span class="sub">28.10</span></div><div style="font-size:13px">Pritëm 30 minuta, por vizita ishte e mirë.</div><span class="navb" style="font-size:13px;color:var(--doc)">Përgjigju</span></div>
+      </div>
+    </div></div>
+  </div></div>
+
+  </div>
+</section>
+
+<section class="sec">
+  <h2>07 · Admini (Genti)</h2>
+  <p class="note">Roli i katërt, i fshehur nga zgjedhja e llogarisë: hyrja vetëm me llogari admini. Admini verifikon barnatoret dhe mjekët, merret me raportimet, mban katalogun e barnave dhe sheh çka mungon në treg.</p>
+  <div class="row">
+
+  <div><div class="cap">S36 · Paneli</div><div class="why">Çka kërkon veprim sot lart; numrat e platformës poshtë.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div><p class="sub">Admin</p><div class="lt">Mirëmëngjes, Genti</div></div>
+      <div class="list">
+        <div class="li"><div class="ico q"><svg class="i"><use href="#check"/></svg></div><div class="gr"><b>7 verifikime në pritje</b><div class="m">4 barnatore, 3 mjekë</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="ico q"><svg class="i"><use href="#info"/></svg></div><div class="gr"><b>2 raportime të reja</b><div class="m">1 vlerësim, 1 stok i gabuar</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+      <div class="stats"><div class="stat"><b>48</b><small>barnatore aktive</small></div><div class="stat"><b>112</b><small>mjekë</small></div><div class="stat"><b>3.420</b><small>pacientë</small></div><div class="stat"><b>96</b><small>kërkesa sot</small></div></div>
+      <div class="list" style="padding:10px 12px"><b>Kërkesat, 7 ditët e fundit</b><div class="bars"><div><i style="height:45%"></i>H</div><div><i style="height:52%"></i>M</div><div><i style="height:48%"></i>M</div><div><i style="height:66%"></i>E</div><div><i style="height:80%"></i>P</div><div><i style="height:58%"></i>Sh</div><div><i style="height:72%;background:var(--req-fill)"></i>D</div></div></div>
+    </div>
+    <div class="tabs"><div class="on"><svg class="i"><use href="#box"/></svg>Paneli</div><div class="dot"><svg class="i"><use href="#check"/></svg>Verifiko</div><div><svg class="i"><use href="#info"/></svg>Raportime</div><div><svg class="i"><use href="#pill"/></svg>Barnat</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S37 · Verifikimet</div><div class="why">Radha e pritjes, më e vjetra lart, që askush të mos presë shumë.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div class="lt">Verifikimet</div>
+      <div class="seg"><div class="on">Barnatore 4</div><div>Mjekë 3</div></div>
+      <div class="list">
+        <div class="li"><div class="ico"><svg class="i"><use href="#pill"/></svg></div><div class="gr"><b>Barnatorja Ilirida</b><div class="m">Mitrovicë, para 26 orësh</div></div><span class="tag q">Vonesë</span></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#pill"/></svg></div><div class="gr"><b>Barnatorja Ura</b><div class="m">Mitrovicë, para 5 orësh</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#pill"/></svg></div><div class="gr"><b>Barnatorja Dardania</b><div class="m">Vushtrri, para 2 orësh</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+        <div class="li"><div class="ico"><svg class="i"><use href="#pill"/></svg></div><div class="gr"><b>Barnatorja Qendra</b><div class="m">Mitrovicë, para 40 min</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+      <p class="sub">Synimi: çdo kërkesë verifikohet brenda një dite pune.</p>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#box"/></svg>Paneli</div><div class="on"><svg class="i"><use href="#check"/></svg>Verifiko</div><div><svg class="i"><use href="#info"/></svg>Raportime</div><div><svg class="i"><use href="#pill"/></svg>Barnat</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S38 · Verifiko licencën</div><div class="why">Licenca krahas të dhënave; kontrolli te regjistri zyrtar bëhet me dorë dhe shënohet.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Verifikimet</span>
+      <div class="t2">Barnatorja Ilirida</div>
+      <div class="doc"><b style="font-size:12px;color:#2a4d8f">LICENCË PËR BARNATORE</b><i style="width:70%"></i><i style="width:55%"></i><i style="width:80%;margin-top:6px"></i><i style="width:45%"></i><i style="width:60%"></i><div class="seal"></div></div>
+      <div class="list">
+        <div class="li"><div class="gr">Nr. i licencës</div><b>BL-0000-2023</b></div>
+        <div class="li"><div class="gr">Farmacisti</div><b>Mr. Ph. Arben Z.</b></div>
+        <div class="li"><div class="chk on"><svg class="i s" style="stroke-width:3"><use href="#check"/></svg></div><div class="gr"><b>Përputhet me regjistrin e AKPPM-së</b></div></div>
+        <div class="li"><div class="chk"></div><div class="gr"><b>Adresa u kontrollua në hartë</b></div></div>
+      </div>
+    </div>
+    <div class="foot"><div class="big2"><div class="btn g">Refuzo</div><div class="btn">Mirato</div></div><div class="btn txt" style="width:100%">Kërko dokument tjetër</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S39 · Raportimet</div><div class="why">Problemet që prishin besimin: stok i gabuar, vlerësime fyese, profile të dyfishta.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div class="lt">Raportimet</div>
+      <div class="list">
+        <div class="li" style="flex-wrap:wrap"><div class="ico q"><svg class="i"><use href="#box"/></svg></div><div class="gr"><b>Tha "e kemi", por s'e kishte</b><div class="m">Barnatorja Dardania, 3 raportime</div></div><div style="display:flex;gap:6px;width:100%"><span class="btn sm g" style="flex:1">Paralajmëro</span><span class="btn sm g" style="flex:1">Pezullo</span></div></div>
+        <div class="li" style="flex-wrap:wrap"><div class="ico q"><svg class="i"><use href="#star"/></svg></div><div class="gr"><b>Vlerësim fyes</b><div class="m">te Dr. Arben Hoxha, 1 raportim</div></div><div style="display:flex;gap:6px;width:100%"><span class="btn sm g" style="flex:1">Lëre</span><span class="btn sm g" style="flex:1">Fshije</span></div></div>
+        <div class="li"><div class="ico n"><svg class="i"><use href="#user"/></svg></div><div class="gr"><b>Profil i dyfishtë</b><div class="m">"Klinika Shëndeti" 2 herë</div></div><svg class="i chev"><use href="#chev"/></svg></div>
+      </div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#box"/></svg>Paneli</div><div><svg class="i"><use href="#check"/></svg>Verifiko</div><div class="on"><svg class="i"><use href="#info"/></svg>Raportime</div><div><svg class="i"><use href="#pill"/></svg>Barnat</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S40 · Katalogu i barnave</div><div class="why">Një katalog i përbashkët: barnatoret zgjedhin prej tij, kështu "Augmentin 1 g" shkruhet njësoj kudo.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad withtabs">
+      <div style="display:flex;justify-content:space-between;align-items:flex-end"><div class="lt">Barnat</div><span class="sub">2.184 barna</span></div>
+      <div class="search"><svg class="i"><use href="#search"/></svg>Kërko në katalog</div>
+      <div class="list">
+        <div class="li"><div class="gr"><b>Augmentin 1 g</b><div class="m">amoksicilinë + acid klavulanik, Rx</div></div><span class="tag">AKPPM</span></div>
+        <div class="li"><div class="gr"><b>Brufen 400 mg</b><div class="m">ibuprofen, pa recetë</div></div><span class="tag">AKPPM</span></div>
+        <div class="li"><div class="gr"><b>Sevelamer 800 mg</b><div class="m">sevelamer karbonat, Rx</div></div><span class="tag">AKPPM</span></div>
+        <div class="li"><div class="gr"><b>"augmentin 1gr"</b><div class="m">emër i shkruar nga një barnatore</div></div><span class="tag q">Bashko</span></div>
+      </div>
+      <div class="btn g sm">Përditëso nga lista e AKPPM-së</div>
+    </div>
+    <div class="tabs"><div><svg class="i"><use href="#box"/></svg>Paneli</div><div><svg class="i"><use href="#check"/></svg>Verifiko</div><div><svg class="i"><use href="#info"/></svg>Raportime</div><div class="on"><svg class="i"><use href="#pill"/></svg>Barnat</div></div></div>
+  </div></div>
+
+  <div><div class="cap">S41 · Çka mungon në treg</div><div class="why">Kërkesat pa përgjigje pozitive tregojnë mungesat e barnave. Kjo është vlera për institucionet dhe distributorët.</div>
+  <div class="phone"><slot class="s"></slot>
+    <div class="scr"><div class="pad">
+      <span class="navb"><svg class="i"><use href="#back"/></svg>Paneli</span>
+      <div><div class="lt">Çka mungon</div><p class="sub" style="margin-top:4px">7 ditët e fundit, i gjithë Kosova</p></div>
+      <div class="list">
+        <div class="li"><div class="gr"><b>Sevelamer 800 mg</b><div class="m">23 kërkesa, u gjet në 4%</div></div><span class="tag q">Mungesë</span></div>
+        <div class="li"><div class="gr"><b>Ozempic 1 mg</b><div class="m">17 kërkesa, u gjet në 12%</div></div><span class="tag q">Mungesë</span></div>
+        <div class="li"><div class="gr"><b>Lantus SoloStar</b><div class="m">11 kërkesa, u gjet në 45%</div></div><span class="tag">I pakët</span></div>
+        <div class="li"><div class="gr"><b>Augmentin shurup</b><div class="m">9 kërkesa, u gjet në 78%</div></div><span class="tag g">Në rregull</span></div>
+      </div>
+      <div class="btn g sm">Eksporto raportin (PDF)</div>
+      <p class="sub">Vetëm numra të grumbulluar, pa të dhëna të pacientëve.</p>
+    </div></div>
+  </div></div>
+
+  </div>
+</section>
+
+<p style="font-size:12px;color:#8A8A8A;line-height:1.6">Të dhënat janë demo: emrat e barnatoreve, mjekëve dhe pacientëve janë të shpikur; çmimet janë ilustrime. Harta © OpenStreetMap contributors. v0.3 · 4.11.2026</p>
 </div></div>
 
 <script>
