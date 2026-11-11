@@ -1,6 +1,6 @@
 # Propozim: backend-i, login-i dhe MVP-ja e Mjeku-t
 
-**Statusi:** i përditësuar pas komenteve të Hatës. Kur Hata e miraton PR-në, statusi bëhet **Pranuar**.
+**Statusi:** **Pranuar** më 8 nëntor 2026: Hata e miratoi PR #1.
 **Nga:** Genti · **Për:** Hata · **Data:** 6 nëntor 2026, përditësuar më 8 nëntor 2026
 
 > **Si ta lexosh:** seksioni i parë përmbledh vendimet pas komenteve të Hatës te PR #1. Pjesa tjetër është propozimi i plotë, i përditësuar me këto vendime. Nëse diçka nuk të duket në rregull, shkruaj koment në PR.
