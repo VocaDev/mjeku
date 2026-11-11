@@ -17,7 +17,7 @@ import {
   SectionTitle,
   Stamp,
 } from '@/components/ui';
-import { byId, pharmaciesWith, searchMedicines, useDemo } from '@/data/demo';
+import { byId, isOpenReservation, pharmaciesWith, searchMedicines, useDemo } from '@/data/demo';
 import { firstName, greeting, km } from '@/lib/format';
 import { call, directions, showActions } from '@/lib/native';
 import { f, fixed, makeStyles, useColors } from '@/theme';
@@ -34,7 +34,7 @@ export default function PatientHome() {
   const results = useMemo(() => searchMedicines(s, query), [s, query]);
   const onDuty = s.pharmacies.filter((p) => p.onDuty);
   const activeReservations = s.reservations.filter(
-    (r) => r.patientId === user.id && (r.status === 'pending' || r.status === 'ready'),
+    (r) => r.patientId === user.id && isOpenReservation(r),
   ).length;
   const replies = s.requests
     .filter((r) => r.patientId === user.id && r.status === 'open')

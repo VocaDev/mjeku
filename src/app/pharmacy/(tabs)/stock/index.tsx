@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { Icon, MedLabel, Muted, Pill, Screen, Segmented } from '@/components/ui';
-import { searchMedicines, setStock, useDemo } from '@/data/demo';
+import { heldCount, searchMedicines, setStock, useDemo } from '@/data/demo';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -20,6 +20,7 @@ export default function PharmacyStock() {
 
   const qty = (medId: string) => s.stock[phId]?.[medId] ?? 0;
   const demand = (medId: string) => s.requests.filter((r) => r.status === 'open' && r.medId === medId).length;
+  const held = (medId: string) => heldCount(s, phId, medId);
 
   const list = useMemo(() => {
     const base = query.trim() ? searchMedicines(s, query) : s.medicines;
@@ -56,6 +57,7 @@ export default function PharmacyStock() {
       {list.map((m) => {
         const n = qty(m.id);
         const d = demand(m.id);
+        const h = held(m.id);
         return (
           <View key={m.id} style={{ gap: 6 }}>
             <MedLabel
@@ -67,8 +69,8 @@ export default function PharmacyStock() {
                 <View style={st.stepper}>
                   <Pressable
                     onPress={() => step(m.id, n - 1)}
-                    disabled={n === 0}
-                    style={({ pressed }) => [st.stepBtn, (pressed || n === 0) && { opacity: 0.5 }]}
+                    disabled={n <= h}
+                    style={({ pressed }) => [st.stepBtn, (pressed || n <= h) && { opacity: 0.5 }]}
                     hitSlop={4}
                     accessibilityRole="button"
                     accessibilityLabel={`Pakëso ${m.name}`}>
@@ -88,6 +90,15 @@ export default function PharmacyStock() {
                 </View>
               }
             />
+            {h ? (
+              <View style={{ paddingLeft: 6 }}>
+                <Pill
+                  label={h === 1 ? '1 COPË E MBAJTUR PËR REZERVIM' : `${h} COPË TË MBAJTURA PËR REZERVIME`}
+                  color={c.green}
+                  bg={c.greenSoft}
+                />
+              </View>
+            ) : null}
             {d ? (
               <View style={{ paddingLeft: 6 }}>
                 <Pill

@@ -20,13 +20,13 @@ Asgjë këtu nuk pret askënd: punohet me të dhëna demo, në `ui/genti`.
 
 Sipas rregullave te seksioni 3 i PROPOZIMI-001.
 
-- [ ] Statuset: *pret konfirmimin* → *e konfirmuar* → *e marrë*; ose *e refuzuar*, *e anuluar*, *e skaduar*.
-- [ ] Barnatorja i sheh rezervimet e reja me "Konfirmo" dhe "Refuzo", te paneli dhe te tab-i Rezervimet.
-- [ ] Kur barnatorja konfirmon, copa mbahet për pacientin dhe nuk shfaqet më e lirë për të tjerët; nis numërimi i 2 orëve.
-- [ ] Pacientit i shfaqet kodi i marrjes pasi barnatorja e konfirmon.
-- [ ] Pacienti mund ta anulojë deri në dorëzim, dhe copa kthehet në stok.
-- [ ] Pas 2 orësh pa dorëzim, rezervimi skadon vetë dhe copa kthehet. Në demo e kontrollon aplikacioni; në backend do ta bëjë `pg_cron`-i i Hatës.
-- [ ] Dorëzimi me kod e nxjerr copën përfundimisht nga stoku.
+- [x] Statuset: *pret konfirmimin* → *e konfirmuar* → *e marrë*; ose *e refuzuar*, *e anuluar*, *e skaduar*.
+- [x] Barnatorja i sheh rezervimet e reja me "Konfirmo" dhe "Refuzo", te paneli dhe te tab-i Rezervimet.
+- [x] Kur barnatorja konfirmon, copa mbahet për pacientin dhe nuk shfaqet më e lirë për të tjerët; nis numërimi i 2 orëve.
+- [x] Pacientit i shfaqet kodi i marrjes pasi barnatorja e konfirmon.
+- [x] Pacienti mund ta anulojë deri në dorëzim, dhe copa kthehet në stok.
+- [x] Pas 2 orësh pa dorëzim, rezervimi skadon vetë dhe copa kthehet. Në demo e kontrollon aplikacioni; në backend do ta bëjë `pg_cron`-i i Hatës.
+- [x] Dorëzimi me kod e nxjerr copën përfundimisht nga stoku.
 
 Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmacy/(tabs)/reservations/`, `src/app/pharmacy/handover.tsx`, `src/components/status.tsx`.
 

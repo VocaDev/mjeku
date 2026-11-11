@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { ReservationPill } from '@/components/status';
 import { Button, Card, Empty, Eyebrow, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
-import { answerRequest, byId, useDemo } from '@/data/demo';
+import { answerRequest, byId, isOpenReservation, useDemo } from '@/data/demo';
 import { km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useRefresh } from '@/lib/useRefresh';
@@ -22,7 +22,8 @@ export default function PharmacyDashboard() {
   const open = s.requests.filter((r) => r.status === 'open');
   const fresh = open.filter((r) => !r.answers[phId]);
   const answered = open.filter((r) => r.answers[phId]);
-  const active = s.reservations.filter((r) => r.pharmacyId === phId && (r.status === 'pending' || r.status === 'ready'));
+  const active = s.reservations.filter((r) => r.pharmacyId === phId && isOpenReservation(r));
+  const toConfirm = active.filter((r) => r.status === 'pending');
   const outOfStock = s.medicines.filter((m) => (s.stock[phId]?.[m.id] ?? 0) === 0).length;
 
   return (
@@ -34,7 +35,7 @@ export default function PharmacyDashboard() {
 
       <View style={st.stats}>
         <Stat value={fresh.length} label="Kërkesa të reja" color={c.amber} />
-        <Stat value={active.length} label="Rezervime aktive" color={c.green} />
+        <Stat value={toConfirm.length} label="Për konfirmim" color={c.green} />
         <Stat value={outOfStock} label="Pa stok" color={c.red} />
       </View>
 

@@ -1,6 +1,6 @@
 // In-memory demo data + actions shared by all three roles.
 // Everything here is fictional demo data. It resets on reload; Supabase replaces it later.
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 
 export type Medicine = {
   id: string;
@@ -33,7 +33,12 @@ export type Doctor = {
   rating: number;
 };
 
-export type ReservationStatus = 'pending' | 'ready' | 'picked' | 'cancelled';
+/**
+ * Medicine reservation, as agreed in docs/PROPOZIMI-001.md (section 3):
+ * pending -> confirmed (the pharmacy confirms and one box is held for 2 hours) -> picked (handed over with the code).
+ * Or: rejected by the pharmacy, cancelled by the patient before handover, or expired after 2 hours without pickup.
+ */
+export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired';
 export type Reservation = {
   id: string;
   code: string;
@@ -44,7 +49,14 @@ export type Reservation = {
   forWhom: 'self' | 'other';
   status: ReservationStatus;
   createdAt: number;
+  /** Set when the pharmacy confirms. The box is held until expiresAt. */
+  confirmedAt?: number;
+  expiresAt?: number;
+  /** When it was picked up, rejected, cancelled or expired. */
+  closedAt?: number;
 };
+
+export const isOpenReservation = (r: Reservation) => r.status === 'pending' || r.status === 'confirmed';
 
 export type MedRequest = {
   id: string;
@@ -84,6 +96,9 @@ type State = {
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+
+/** How long a confirmed reservation holds the box. */
+export const HOLD_MS = 2 * HOUR;
 
 export function startOfDay(t = Date.now()) {
   const d = new Date(t);
@@ -140,7 +155,9 @@ const seed: State = {
   stock,
   reservations: [
     { id: 'r-s1', code: '3815', medId: 'm2', pharmacyId: 'ph1', patientId: 'p-x1', patientName: 'Liridon K.', forWhom: 'self', status: 'pending', createdAt: now - 12 * MIN },
-    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'ready', createdAt: now - 48 * MIN },
+    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'confirmed', createdAt: now - 50 * MIN, confirmedAt: now - 48 * MIN, expiresAt: now - 48 * MIN + HOLD_MS },
+    // Expires 5 minutes after the app opens, to show the expiry.
+    { id: 'r-s3', code: '2741', medId: 'm1', pharmacyId: 'ph1', patientId: 'p-x13', patientName: 'Besim R.', forWhom: 'self', status: 'confirmed', createdAt: now - 117 * MIN, confirmedAt: now - 115 * MIN, expiresAt: now - 115 * MIN + HOLD_MS },
   ],
   requests: [
     { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open' },
@@ -196,9 +213,20 @@ export function searchMedicines(s: State, query: string): Medicine[] {
   return s.medicines.filter((m) => [m.name, ...m.aliases].some((n) => fold(n).includes(q)));
 }
 
+/** Boxes held for confirmed reservations. They are on the shelf, but not free for other patients. */
+export function heldCount(s: State, pharmacyId: string, medId: string) {
+  return s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.medId === medId && r.status === 'confirmed')
+    .length;
+}
+
+/** Boxes a patient can still reserve: on the shelf minus the held ones. */
+export function availableCount(s: State, pharmacyId: string, medId: string) {
+  return Math.max(0, (s.stock[pharmacyId]?.[medId] ?? 0) - heldCount(s, pharmacyId, medId));
+}
+
 export function pharmaciesWith(s: State, medId: string) {
   return s.pharmacies
-    .map((p) => ({ pharmacy: p, qty: s.stock[p.id]?.[medId] ?? 0 }))
+    .map((p) => ({ pharmacy: p, qty: availableCount(s, p.id, medId) }))
     .filter((x) => x.qty > 0)
     .sort((a, b) => a.pharmacy.km - b.pharmacy.km);
 }
@@ -242,25 +270,67 @@ export function reserve(input: {
   return reservation;
 }
 
-export function cancelReservation(id: string) {
-  setReservationStatus(id, 'cancelled');
+function patchReservation(id: string, from: ReservationStatus[], patch: Partial<Reservation>) {
+  setState((s) => ({
+    ...s,
+    reservations: s.reservations.map((x) => (x.id === id && from.includes(x.status) ? { ...x, ...patch } : x)),
+  }));
 }
 
-export function setReservationStatus(id: string, status: ReservationStatus) {
+export type ConfirmResult = 'ok' | 'no-stock' | 'not-pending';
+
+/** The pharmacy confirms: one box is held for the patient for 2 hours, starting now. */
+export function confirmReservation(id: string, now = Date.now()): ConfirmResult {
+  const r = byId(state.reservations, id);
+  if (!r || r.status !== 'pending') return 'not-pending';
+  if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
+  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
+  return 'ok';
+}
+
+/** The pharmacy can't give it, for example because it ran out. */
+export function rejectReservation(id: string, now = Date.now()) {
+  patchReservation(id, ['pending'], { status: 'rejected', closedAt: now });
+}
+
+/** The patient cancels before handover. A held box is free again. */
+export function cancelReservation(id: string, now = Date.now()) {
+  patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now });
+}
+
+/** Handover with the code: the held box leaves the stock for good. */
+export function handOver(id: string, now = Date.now()) {
   setState((s) => {
     const r = byId(s.reservations, id);
-    if (!r) return s;
-    let stockNext = s.stock;
-    if (status === 'picked' && r.status !== 'picked') {
-      const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
-      stockNext = { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: Math.max(0, qty - 1) } };
-    }
+    if (!r || r.status !== 'confirmed') return s;
+    const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
     return {
       ...s,
-      stock: stockNext,
-      reservations: s.reservations.map((x) => (x.id === id ? { ...x, status } : x)),
+      stock: { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: Math.max(0, qty - 1) } },
+      reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
     };
   });
+}
+
+const isDue = (r: Reservation, now: number) =>
+  r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
+
+/** Confirmed reservations not picked up in 2 hours expire, and their box is free again. The backend does this with pg_cron. */
+export function expireDue(now = Date.now()) {
+  if (!state.reservations.some((r) => isDue(r, now))) return;
+  setState((s) => ({
+    ...s,
+    reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt } : r)),
+  }));
+}
+
+/** Checks for expired reservations every 30 seconds while the app is open. */
+export function useReservationExpiry() {
+  useEffect(() => {
+    expireDue();
+    const timer = setInterval(() => expireDue(), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 }
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {
@@ -307,10 +377,14 @@ export function closeRequest(requestId: string) {
   }));
 }
 
+/** The stock can't go below the boxes held for confirmed reservations. */
 export function setStock(pharmacyId: string, medId: string, qty: number) {
   setState((s) => ({
     ...s,
-    stock: { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [medId]: Math.max(0, qty) } },
+    stock: {
+      ...s.stock,
+      [pharmacyId]: { ...s.stock[pharmacyId], [medId]: Math.max(heldCount(s, pharmacyId, medId), qty) },
+    },
   }));
 }
 

@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { useStackOptions } from '@/components/nav';
+import { useReservationExpiry } from '@/data/demo';
 import { useColors, useIsDark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -53,6 +54,7 @@ export default function RootLayout() {
 // Each role only sees its own area. Signing in or out flips the guards and the router redirects.
 function RootStack() {
   const { user } = useAuth();
+  useReservationExpiry();
   const role = user?.role;
   const options = useStackOptions(false);
 

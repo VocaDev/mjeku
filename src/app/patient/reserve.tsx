@@ -1,4 +1,4 @@
-// Sheet: confirm a reservation, then show the pickup code in place.
+// Sheet: send a reservation. The pharmacy confirms it, and only then the pickup code shows.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -8,7 +8,6 @@ import { Button, Chip, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/compo
 import { byId, reserve, useDemo, type Reservation } from '@/data/demo';
 import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { share } from '@/lib/native';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function ReserveSheet() {
@@ -18,23 +17,21 @@ export default function ReserveSheet() {
   const user = useUser();
   const s = useDemo();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
-  const [done, setDone] = useState<Reservation | null>(null);
+  const [sent, setSent] = useState<Reservation | null>(null);
 
   const med = byId(s.medicines, medId);
   const ph = byId(s.pharmacies, pharmacyId);
   if (!med || !ph) return null;
 
-  if (done) {
+  if (sent) {
     return (
       <SheetBody>
         <View style={{ alignItems: 'center', gap: 6 }}>
-          <Icon ios="checkmark.circle.fill" md="check_circle" color={c.green} size={44} />
-          <Eyebrow color={c.green}>U rezervua</Eyebrow>
-          <Text style={st.code} maxFontSizeMultiplier={1.2} accessibilityLabel={`Kodi ${done.code.split('').join(' ')}`}>
-            {done.code}
-          </Text>
+          <Icon ios="clock.fill" md="schedule" color={c.amber} size={44} />
+          <Eyebrow>U dërgua</Eyebrow>
+          <Text style={st.big}>Pret konfirmimin</Text>
           <Muted style={{ textAlign: 'center' }}>
-            Tregoja këtë kod farmacistit te {ph.name}. Barnatorja e mban barin 2 orë.
+            {ph.name} e konfirmon rezervimin. Pastaj të shfaqet kodi i marrjes, dhe bari mbahet për ty 2 orë.
           </Muted>
         </View>
         <Button
@@ -42,13 +39,8 @@ export default function ReserveSheet() {
           variant="green"
           onPress={() => {
             router.back();
-            router.push({ pathname: '/patient/reservation/[id]', params: { id: done.id } });
+            router.push({ pathname: '/patient/reservation/[id]', params: { id: sent.id } });
           }}
-        />
-        <Button
-          label="Ndaje kodin"
-          variant="ghost"
-          onPress={() => share(`Kodi i marrjes për ${med.name}: ${done.code} (${ph.name}, ${ph.address})`)}
         />
       </SheetBody>
     );
@@ -76,23 +68,25 @@ export default function ReserveSheet() {
       ) : null}
 
       <Button
-        label="Konfirmo rezervimin"
+        label="Dërgo rezervimin"
         variant="green"
         onPress={() => {
           haptic.success();
-          setDone(
+          setSent(
             reserve({ medId: med.id, pharmacyId: ph.id, patientId: user.id, patientName: shortName(user.name), forWhom }),
           );
         }}
       />
-      <Muted style={{ fontSize: 13, textAlign: 'center' }}>Paguan në barnatore kur e merr.</Muted>
+      <Muted style={{ fontSize: 13, textAlign: 'center' }}>
+        Barnatorja e konfirmon rezervimin. Paguan në barnatore kur e merr.
+      </Muted>
     </SheetBody>
   );
 }
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    code: { fontFamily: f.display, fontSize: 64, lineHeight: 70, letterSpacing: 10, color: c.ink },
+    big: { fontFamily: f.display, fontSize: 30, color: c.ink, textTransform: 'uppercase' },
     rx: { flexDirection: 'row', gap: 10, backgroundColor: c.amberSoft, borderRadius: 12, padding: 12 },
     rxText: { flex: 1, fontFamily: f.body, fontSize: 15, lineHeight: 21, color: c.ink },
   }),

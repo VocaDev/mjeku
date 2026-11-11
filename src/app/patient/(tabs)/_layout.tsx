@@ -14,7 +14,7 @@ export default function PatientTabs() {
   const replies = s.requests
     .filter((r) => r.patientId === user.id && r.status === 'open')
     .reduce((n, r) => n + Object.values(r.answers).filter((a) => a === 'has').length, 0);
-  const ready = s.reservations.filter((r) => r.patientId === user.id && r.status === 'ready').length;
+  const ready = s.reservations.filter((r) => r.patientId === user.id && r.status === 'confirmed').length;
   const badge = replies + ready;
 
   return (
