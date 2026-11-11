@@ -1,0 +1,18 @@
+import { Stack } from 'expo-router';
+
+import { useSheetOptions, useStackOptions } from '@/components/nav';
+
+export default function PatientLayout() {
+  const options = useStackOptions(false);
+  const sheet = useSheetOptions();
+  return (
+    <Stack screenOptions={options}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="medicine/[id]" options={{ title: '' }} />
+      <Stack.Screen name="doctor/[id]" options={{ title: '' }} />
+      <Stack.Screen name="reservation/[id]" options={{ title: 'Rezervimi' }} />
+      <Stack.Screen name="reserve" options={sheet} />
+      <Stack.Screen name="book" options={sheet} />
+    </Stack>
+  );
+}

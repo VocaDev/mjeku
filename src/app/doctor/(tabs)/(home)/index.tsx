@@ -1,0 +1,155 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { useUser } from '@/auth/AuthContext';
+import { AppointmentPill } from '@/components/status';
+import { SwipeRow } from '@/components/SwipeRow';
+import { Button, Card, Empty, Eyebrow, Muted, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
+import { freeSlots, setAppointmentStatus, startOfDay, useDemo, type Appointment } from '@/data/demo';
+import { dayLabel, firstName, greeting, hhmm } from '@/lib/format';
+import { haptic } from '@/lib/haptics';
+import { showActions } from '@/lib/native';
+import { useNow } from '@/lib/useNow';
+import { useRefresh } from '@/lib/useRefresh';
+import { f, fixed, makeStyles, useColors } from '@/theme';
+
+const DAY = 86_400_000;
+
+export default function DoctorToday() {
+  const c = useColors();
+  const st = useStyles();
+  const user = useUser();
+  const s = useDemo();
+  const { refreshing, onRefresh } = useRefresh();
+  const now = useNow();
+  const docId = user.linkedId ?? 'd1';
+  const today = startOfDay();
+
+  const todays = s.appointments
+    .filter((a) => a.doctorId === docId && a.start >= today && a.start < today + DAY && a.status !== 'cancelled')
+    .sort((a, b) => a.start - b.start);
+  const done = todays.filter((a) => a.status === 'done').length;
+  const free = freeSlots(s, docId, today).length;
+  const next = todays.find((a) => a.status === 'booked' || a.status === 'arrived');
+
+  const set = (a: Appointment, status: Appointment['status']) => {
+    if (status === 'done') haptic.success();
+    else if (status === 'noshow') haptic.warning();
+    else haptic.tick();
+    setAppointmentStatus(a.id, status);
+  };
+
+  const actions = (a: Appointment) => {
+    if (a.status === 'booked') {
+      return (
+        <View style={st.actions}>
+          <Button label="Erdhi" small variant="blue" onPress={() => set(a, 'arrived')} />
+          <Button label="Nuk erdhi" small variant="ghost" onPress={() => set(a, 'noshow')} />
+        </View>
+      );
+    }
+    if (a.status === 'arrived') {
+      return (
+        <View style={st.actions}>
+          <Button label="Përfundo vizitën" small variant="blue" onPress={() => set(a, 'done')} />
+        </View>
+      );
+    }
+    return null;
+  };
+
+  const menu = (a: Appointment) => {
+    if (a.status === 'booked') {
+      showActions(`${hhmm(a.start)} · ${a.patientName}`, [
+        { label: 'Erdhi', onPress: () => set(a, 'arrived') },
+        { label: 'Nuk erdhi', onPress: () => set(a, 'noshow'), destructive: true },
+      ]);
+    } else if (a.status === 'arrived') {
+      showActions(`${hhmm(a.start)} · ${a.patientName}`, [{ label: 'Përfundo vizitën', onPress: () => set(a, 'done') }]);
+    }
+  };
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <Eyebrow color={c.blue}>
+        {greeting()}, {firstName(user.name)} · {dayLabel(now)}
+      </Eyebrow>
+
+      <View style={st.stats}>
+        <Stat value={todays.length} label="Termine sot" color={c.blue} />
+        <Stat value={done} label="Të kryera" color={c.green} />
+        <Stat value={free} label="Orë të lira" />
+      </View>
+
+      {next ? (
+        <Card style={st.next}>
+          <Eyebrow color={fixed.white}>Në vijim · {hhmm(next.start)}</Eyebrow>
+          <Text style={st.nextName} maxFontSizeMultiplier={1.3}>
+            {next.patientName}
+          </Text>
+          <Text style={st.nextReason}>{next.reason || 'Pa arsye të shënuar'}</Text>
+        </Card>
+      ) : null}
+
+      <SectionTitle>Dita</SectionTitle>
+      {refreshing ? (
+        <>
+          <Skeleton lines={2} />
+          <Skeleton lines={2} />
+        </>
+      ) : todays.length ? (
+        todays.map((a) => {
+          const isNext = a.id === next?.id;
+          const item = (
+            <View style={st.row}>
+              <Text style={[st.time, a.status === 'done' && { color: c.grey }]} maxFontSizeMultiplier={1.3}>
+                {hhmm(a.start)}
+              </Text>
+              <View style={[st.rail, isNext && { backgroundColor: c.blue }]} />
+              <Card
+                style={[st.item, isNext && { borderColor: c.blue, borderWidth: 2 }]}
+                onLongPress={a.status === 'booked' || a.status === 'arrived' ? () => menu(a) : undefined}>
+                <View style={st.rowBetween}>
+                  <Text style={st.name}>{a.patientName}</Text>
+                  <AppointmentPill status={a.status} />
+                </View>
+                <Muted>{a.reason || 'Pa arsye të shënuar'}</Muted>
+                {actions(a)}
+              </Card>
+            </View>
+          );
+          if (a.status === 'booked')
+            return (
+              <SwipeRow key={a.id} label="Erdhi" color={c.blue} onAction={() => set(a, 'arrived')}>
+                {item}
+              </SwipeRow>
+            );
+          if (a.status === 'arrived')
+            return (
+              <SwipeRow key={a.id} label="Përfundo" color={c.green} onAction={() => set(a, 'done')}>
+                {item}
+              </SwipeRow>
+            );
+          return <View key={a.id}>{item}</View>;
+        })
+      ) : (
+        <Empty title="Asnjë termin sot" text="Pacientët mund të caktojnë termine në orët tuaja të lira." />
+      )}
+    </Screen>
+  );
+}
+
+const useStyles = makeStyles((c) =>
+  StyleSheet.create({
+    stats: { flexDirection: 'row', gap: 10 },
+    next: { backgroundColor: c.blue, borderColor: c.blue, gap: 2 },
+    nextName: { fontFamily: f.display, fontSize: 30, lineHeight: 34, color: fixed.white, textTransform: 'uppercase' },
+    nextReason: { fontFamily: f.body, fontSize: 16, color: fixed.white, opacity: 0.85 },
+    row: { flexDirection: 'row', gap: 10 },
+    time: { fontFamily: f.display, fontSize: 18, color: c.ink, width: 48, paddingTop: 16 },
+    rail: { width: 3, borderRadius: 2, backgroundColor: c.line },
+    item: { flex: 1, gap: 4 },
+    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+    name: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink, flex: 1 },
+    actions: { flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+  }),
+);
