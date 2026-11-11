@@ -2,13 +2,16 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
+import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { Button, Card, Empty, Icon, MedLabel, Muted, Pill, Screen, SectionTitle, Skeleton, Stamp } from '@/components/ui';
 import { broadcastRequest, getMedicine, listPatientRequests, pharmaciesWithMedicine } from '@/data/api';
 import { km, shortName, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm, sortByDistance } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 export default function MedicineScreen() {
@@ -18,9 +21,10 @@ export default function MedicineScreen() {
   const user = useUser();
 
   const { data: med } = useQuery(() => getMedicine(id), [id]);
-  const { data: list } = useQuery(() => pharmaciesWithMedicine(id), [id]);
+  const { data: found } = useQuery(() => pharmaciesWithMedicine(id), [id]);
+  const { coords } = useLocation();
   const { data: requests } = useQuery(() => listPatientRequests(user.id), [user.id]);
-  if (med === undefined || !list) {
+  if (med === undefined || !found) {
     return (
       <Screen>
         <Skeleton />
@@ -36,6 +40,7 @@ export default function MedicineScreen() {
     );
   }
 
+  const list = sortByDistance(found, coords, (a) => a.pharmacy);
   const openRequest = requests?.find((r) => r.medId === med.id);
   const reserve = (pharmacyId: string) =>
     router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
@@ -67,10 +72,10 @@ export default function MedicineScreen() {
                     { label: 'Udhëzime', onPress: () => directions(p.name, p.address) },
                   ])
                 }
-                accessibilityLabel={`${p.name}, ${km(p.km)}, rezervo`}>
+                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}, rezervo`}>
                 <View style={st.rowBetween}>
                   <Text style={st.phName}>{p.name}</Text>
-                  <Text style={st.km}>{km(p.km)}</Text>
+                  <Text style={st.km}>{km(distanceKm(coords, p))}</Text>
                 </View>
                 <Muted>
                   {p.address} · {p.hours}

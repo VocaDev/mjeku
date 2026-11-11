@@ -6,8 +6,10 @@ import { Button, Card, Chip, Empty, Eyebrow, Icon, Muted, Screen, SectionTitle, 
 import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
 import { hhmm, km, relativeDay } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 const DAY = 86_400_000;
@@ -16,6 +18,7 @@ export default function DoctorBooking() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { coords } = useLocation();
   const today = startOfDay();
 
   const [day, setDay] = useState(today);
@@ -57,7 +60,7 @@ export default function DoctorBooking() {
         <Eyebrow color={c.blue}>{doctor.specialty}</Eyebrow>
         <Title>{doctor.name}</Title>
         <Muted>
-          {doctor.clinic} · {km(doctor.km)} · ★ {doctor.rating.toFixed(1)} · vizita {doctor.price} €
+          {doctor.clinic} · {km(distanceKm(coords, doctor))} · ★ {doctor.rating.toFixed(1)} · vizita {doctor.price} €
         </Muted>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button

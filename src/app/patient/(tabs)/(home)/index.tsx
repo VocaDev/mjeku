@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
+import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import {
   Card,
@@ -19,8 +20,10 @@ import {
 } from '@/components/ui';
 import { getPatientSummary, listMedicines, listOnDutyPharmacies, searchMedicines } from '@/data/api';
 import { firstName, greeting, km } from '@/lib/format';
+import { distanceKm, sortByDistance } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 const POPULAR = ['m1', 'm2', 'm8', 'm9', 'm5'];
@@ -32,7 +35,9 @@ export default function PatientHome() {
   const [query, setQuery] = useState('');
 
   const { data: results } = useQuery(() => searchMedicines(query), [query]);
-  const { data: onDuty = [] } = useQuery(listOnDutyPharmacies, []);
+  const { data: onDutyList = [] } = useQuery(listOnDutyPharmacies, []);
+  const { coords } = useLocation();
+  const onDuty = sortByDistance(onDutyList, coords, (p) => p);
   const { data: medicines = [] } = useQuery(listMedicines, []);
   const { data: summary } = useQuery(() => getPatientSummary(user.id), [user.id]);
   const activeReservations = summary?.activeReservations ?? 0;
@@ -128,6 +133,8 @@ export default function PatientHome() {
               </Card>
             </View>
 
+            <LocationNote />
+
             <SectionTitle>Kujdestare tani</SectionTitle>
             {onDuty.map((p) => (
               <Card
@@ -139,10 +146,10 @@ export default function PatientHome() {
                     { label: 'Udhëzime', onPress: () => directions(p.name, p.address) },
                   ])
                 }
-                accessibilityLabel={`${p.name}, ${km(p.km)}`}>
+                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}`}>
                 <View style={st.rowBetween}>
                   <Text style={st.phName}>{p.name}</Text>
-                  <Text style={st.km}>{km(p.km)}</Text>
+                  <Text style={st.km}>{km(distanceKm(coords, p))}</Text>
                 </View>
                 <Muted>
                   {p.address} · {p.hours}

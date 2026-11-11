@@ -15,8 +15,10 @@ import {
 } from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm } from '@/lib/location';
 import { addToCalendar, share, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles, useColors } from '@/theme';
@@ -25,6 +27,7 @@ export default function Mine() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
+  const { coords } = useLocation();
   const { data, refresh } = useQuery(
     () =>
       Promise.all([
@@ -71,7 +74,7 @@ export default function Mine() {
                 <View key={p.id} style={st.answer}>
                   <View style={{ flex: 1 }}>
                     <Text style={st.answerName}>{p.name} e ka</Text>
-                    <Muted>{km(p.km)}</Muted>
+                    <Muted>{km(distanceKm(coords, p))}</Muted>
                   </View>
                   <Button
                     label="Rezervo"

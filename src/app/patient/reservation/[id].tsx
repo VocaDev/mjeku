@@ -7,8 +7,10 @@ import { Button, Card, Empty, Eyebrow, Icon, MedLabel, Muted, Screen, Skeleton }
 import { cancelReservation, getReservation, isOpenReservation, type Reservation } from '@/data/api';
 import { hhmm, km, timeLeft } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm } from '@/lib/location';
 import { share } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -30,6 +32,7 @@ export default function ReservationScreen() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { coords } = useLocation();
   const now = useNow(30_000);
   const { data: r } = useQuery(() => getReservation(id), [id]);
 
@@ -96,7 +99,7 @@ export default function ReservationScreen() {
       <Card style={{ gap: 4 }}>
         <Text style={st.phName}>{ph.name}</Text>
         <Muted>
-          {ph.address} · {km(ph.km)}
+          {ph.address} · {km(distanceKm(coords, ph))}
         </Muted>
         <Muted>Orari: {ph.hours}</Muted>
         <Muted>

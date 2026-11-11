@@ -8,7 +8,9 @@ import { Button, Chip, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/compo
 import { getMedicine, getPharmacy, reserve, type Reservation } from '@/data/api';
 import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm } from '@/lib/location';
 import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function ReserveSheet() {
@@ -16,6 +18,7 @@ export default function ReserveSheet() {
   const st = useStyles();
   const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
   const user = useUser();
+  const { coords } = useLocation();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
   const [sent, setSent] = useState<Reservation | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,7 +55,7 @@ export default function ReserveSheet() {
       <Eyebrow>Rezervo te {ph.name}</Eyebrow>
       <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.green} />
       <Muted>
-        {ph.address} · {km(ph.km)} · {ph.hours}
+        {ph.address} · {km(distanceKm(coords, ph))} · {ph.hours}
       </Muted>
 
       <Eyebrow>Për kë?</Eyebrow>
