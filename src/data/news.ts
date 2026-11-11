@@ -1,17 +1,9 @@
-// Demo news for the feed. Not real articles: replaced later by real sources (RSS/API) with links.
+// Live health news, read by the app from the sources' public RSS feeds.
+// Rules for Mjeku: show only a short excerpt, the source's name and a link to the original.
+// No full articles and no photos. Later a backend job (Supabase + AI summaries in Albanian) takes this over.
+import { XMLParser } from 'fast-xml-parser';
 
 export type NewsScope = 'kosove' | 'rajoni' | 'bote';
-
-export type NewsItem = {
-  id: string;
-  scope: NewsScope;
-  category: string;
-  title: string;
-  summary: string;
-  source: string;
-  hoursAgo: number;
-  likes: number;
-};
 
 export const SCOPE_LABEL: Record<NewsScope, string> = {
   kosove: 'Kosovë',
@@ -19,115 +11,229 @@ export const SCOPE_LABEL: Record<NewsScope, string> = {
   bote: 'Botë',
 };
 
-export const NEWS: NewsItem[] = [
+export type NewsSource = {
+  id: string;
+  name: string;
+  url: string;
+  scope: NewsScope;
+  lang: 'sq' | 'en';
+  category: string;
+  /** A general news feed: keep only the health stories. */
+  healthOnly?: boolean;
+  /** Drop items whose title matches, e.g. veterinary news from EMA. */
+  skip?: RegExp;
+};
+
+// All feeds checked on 11 November 2026.
+export const NEWS_SOURCES: NewsSource[] = [
+  { id: 'kallxo', name: 'Kallxo', url: 'https://kallxo.com/shendeti/feed/', scope: 'kosove', lang: 'sq', category: 'Shëndeti' },
+  { id: 'telegrafi', name: 'Telegrafi', url: 'https://telegrafi.com/feed/', scope: 'kosove', lang: 'sq', category: 'Shëndeti', healthOnly: true },
+  { id: 'insajderi', name: 'Insajderi', url: 'https://insajderi.org/feed/', scope: 'kosove', lang: 'sq', category: 'Shëndeti', healthOnly: true },
+  { id: 'akbpm', name: 'AKBPM, Shqipëri', url: 'https://akbpm.gov.al/feed/', scope: 'rajoni', lang: 'sq', category: 'Barnat' },
+  { id: 'ishp', name: 'ISHP, Shqipëri', url: 'https://www.ishp.gov.al/feed/', scope: 'rajoni', lang: 'sq', category: 'Shëndet publik' },
   {
-    id: 'n1',
-    scope: 'kosove',
-    category: 'Mungesa',
-    title: 'Euthyrox 50 mcg mungon në disa barnatore',
-    summary:
-      'Disa barnatore në veri raportojnë se nuk e kanë në stok. Nëse nuk e gjen, përdor "Po kërkoj këtë bar" dhe barnatoret afër të përgjigjen direkt. Mos e ndërprit terapinë pa folur me mjekun.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 1,
-    likes: 214,
-  },
-  {
-    id: 'n2',
-    scope: 'kosove',
-    category: 'Vaksina',
-    title: 'Nis vaksinimi kundër gripit sezonal',
-    summary:
-      'Vaksina rekomandohet sidomos për moshat mbi 65 vjeç, gratë shtatzëna dhe të sëmurët kronikë. Pyet në QKMF-në e komunës tënde për orarin dhe nëse duhet termin.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 3,
-    likes: 532,
-  },
-  {
-    id: 'n3',
+    id: 'ema',
+    name: 'EMA',
+    url: 'https://www.ema.europa.eu/en/news.xml',
     scope: 'bote',
-    category: 'Antibiotikët',
-    title: 'Rezistenca ndaj antibiotikëve, rrezik global',
-    summary:
-      'OBSH e radhit rezistencën antimikrobike ndër kërcënimet më të mëdha për shëndetin publik. Antibiotiku nuk shëron gripin as ftohjen, sepse ato shkaktohen nga viruset. Merre vetëm me recetë dhe përfundoje terapinë.',
-    source: 'Përmbledhje · OBSH',
-    hoursAgo: 5,
-    likes: 1290,
+    lang: 'en',
+    category: 'Barnat',
+    // Office news and committee meetings are for professionals, not for ordinary people.
+    skip: /veterinar|CVMP|animal|closed on|meeting highlights|agenda|minutes|holiday/i,
   },
-  {
-    id: 'n4',
-    scope: 'rajoni',
-    category: 'Receta digjitale',
-    title: 'Receta elektronike po bëhet standard në Ballkan',
-    summary:
-      'Gjithnjë e më shumë vende të rajonit po kalojnë nga receta në letër te receta digjitale. Për pacientin kjo do të thotë më pak humbje letrash dhe barnatore që e shohin recetën menjëherë.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 8,
-    likes: 187,
-  },
-  {
-    id: 'n5',
-    scope: 'kosove',
-    category: 'Këshillë',
-    title: '5 pyetje për farmacistin para se ta marrësh barin',
-    summary:
-      'Si dhe kur merret? Para apo pas ngrënies? Çfarë nuk duhet ta përziej me të? Çfarë bëj nëse e harroj një dozë? A ka efekte anësore që duhet t\'i raportoj? Farmacisti është falas: pyete.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 12,
-    likes: 876,
-  },
-  {
-    id: 'n6',
-    scope: 'bote',
-    category: 'Teknologji',
-    title: 'AI po ndihmon mjekët të lexojnë radiografitë',
-    summary:
-      'Spitale në Evropë dhe SHBA po testojnë softuer që shënon zonat e dyshimta në radiografi dhe mamografi. Vendimin e merr gjithmonë mjeku; AI shërben si sy i dytë.',
-    source: 'Përmbledhje ndërkombëtare',
-    hoursAgo: 20,
-    likes: 643,
-  },
-  {
-    id: 'n7',
-    scope: 'rajoni',
-    category: 'Antibiotikët',
-    title: 'Ballkani, ndër konsumatorët më të mëdhenj të antibiotikëve',
-    summary:
-      'Raportet evropiane e vendosin rajonin ndër vendet me përdorimin më të lartë të antibiotikëve. Shumë prej tyre merren pa recetë, për sëmundje virale ku nuk ndihmojnë fare.',
-    source: 'Përmbledhje · raporte evropiane',
-    hoursAgo: 26,
-    likes: 402,
-  },
-  {
-    id: 'n8',
-    scope: 'kosove',
-    category: 'Barnatore',
-    title: 'Si e gjen barnatoren kujdestare natën',
-    summary:
-      'Te Kreu i aplikacionit shfaqen barnatoret kujdestare afër teje. Telefono para se të nisesh, sidomos për barna me recetë. Për urgjenca thirr 112, për ndihmë mjekësore 194.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 30,
-    likes: 318,
-  },
-  {
-    id: 'n9',
-    scope: 'bote',
-    category: 'Shpjegim',
-    title: 'Barnat GLP-1: pse flet e gjithë bota për to',
-    summary:
-      'Fillimisht për diabetin e tipit 2, sot përdoren edhe për trajtimin e obezitetit. Kanë efekte anësore dhe kërkojnë ndjekje nga mjeku; nuk janë bar për dobësim pa recetë.',
-    source: 'Përmbledhje ndërkombëtare',
-    hoursAgo: 40,
-    likes: 2104,
-  },
-  {
-    id: 'n10',
-    scope: 'bote',
-    category: 'Këshillë',
-    title: 'Si ta ruash insulinën kur udhëton',
-    summary:
-      'Insulina që po përdor rri në temperaturë dhome, larg diellit. Rezervën mbaje në frigorifer, jo në ngrirje. Në aeroplan merre në çantën e dorës, bashkë me recetën.',
-    source: 'Redaksia Mjeku',
-    hoursAgo: 52,
-    likes: 265,
-  },
+  { id: 'ecdc', name: 'ECDC', url: 'https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed', scope: 'bote', lang: 'en', category: 'Shëndet publik' },
 ];
+
+export type NewsItem = {
+  id: string;
+  sourceId: string;
+  source: string;
+  scope: NewsScope;
+  lang: 'sq' | 'en';
+  category: string;
+  title: string;
+  summary: string;
+  url: string;
+  publishedAt: number;
+};
+
+const MAX_PER_SOURCE = 12;
+const MAX_AGE_MS = 60 * 24 * 60 * 60_000;
+const SUMMARY_CHARS = 260;
+const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile Mjeku/1.0';
+
+// ---------- text helpers ----------
+
+/** Lower case without accents, so "Shëndetësi" matches "shendet". */
+export const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '');
+
+// Word roots of health stories in Albanian, matched on folded text.
+const HEALTH =
+  /\b(shendet|spital|mjek|barn|ilac|vaksin|grip|semundj|pacient|farmac|epidemi|pandemi|kancer|diabet|infarkt|ambulanc|kirurg|infermier|qkuk|shskuk|akppm|ikshpk|qkmf|alergji|vitamin|antibiotik)\w*/;
+
+// Stories that mention health in passing but are not about it.
+const NOT_HEALTH = /horoskop|showbiz|big brother|lotari|kuiz|recet[ae] gatimi/;
+
+/** For general news feeds: the TITLE must be about health, not just one word in the text. */
+export const isHealthStory = (title: string) => {
+  const t = fold(title);
+  return HEALTH.test(t) && !NOT_HEALTH.test(t);
+};
+
+/** "DITA BOTËRORE E SHIKIMIT" -> "Dita botërore e shikimit". Mixed-case titles stay as they are. */
+export function tidyTitle(title: string): string {
+  const letters = title.replace(/[^\p{L}]/gu, '');
+  if (letters.length < 12 || letters !== letters.toUpperCase()) return title;
+  const lower = title.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+const NAMED: Record<string, string> = {
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—',
+  lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', euml: 'ë', Euml: 'Ë', ccedil: 'ç', Ccedil: 'Ç',
+};
+
+export function decodeEntities(s: string): string {
+  return s
+    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&([a-z]+);/gi, (m, name: string) => NAMED[name] ?? m);
+}
+
+/** HTML from a feed to one line of plain text, without WordPress footers. */
+export function plainText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/The post .+? appeared first on .+$/i, '')
+    .replace(/\[(…|\.\.\.)\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function clip(text: string, max = SUMMARY_CHARS): string {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const space = cut.lastIndexOf(' ');
+  return `${cut.slice(0, space > max * 0.6 ? space : max).replace(/[\s,;:.–-]+$/, '')}…`;
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 0, feb: 1, mar: 2, apr: 3, may: 4, jun: 5, jul: 6, aug: 7, sep: 8, oct: 9, nov: 10, dec: 11,
+};
+
+/** RSS dates ("Fri, 06 Nov 2026 14:20:00 +0100") and ISO dates, without relying on Date.parse for RFC 822. */
+export function parseDate(s: string): number {
+  const m = /(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(?:(GMT|UTC|UT|Z)|([+-])(\d{2}):?(\d{2}))?/.exec(s);
+  if (m) {
+    const month = MONTHS[m[2].toLowerCase()];
+    if (month !== undefined) {
+      const utc = Date.UTC(+m[3], month, +m[1], +m[4], +m[5], +(m[6] ?? 0));
+      const offset = m[8] ? (m[8] === '+' ? 1 : -1) * (+m[9] * 60 + +m[10]) * 60_000 : 0;
+      return utc - offset;
+    }
+  }
+  const iso = Date.parse(s);
+  return Number.isNaN(iso) ? 0 : iso;
+}
+
+// ---------- feed parsing ----------
+
+const parser = new XMLParser({
+  ignoreAttributes: false,
+  attributeNamePrefix: '@_',
+  textNodeName: '#text',
+  trimValues: true,
+  isArray: (name) => name === 'item' || name === 'entry',
+});
+
+type Node = Record<string, unknown>;
+
+const text = (v: unknown): string => {
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return String(v);
+  if (Array.isArray(v)) return text(v[0]);
+  if (typeof v === 'object') return text((v as Node)['#text']);
+  return '';
+};
+
+const atomLink = (v: unknown): string => {
+  const links = Array.isArray(v) ? v : [v];
+  for (const l of links) {
+    if (typeof l === 'string') return l;
+    if (l && typeof l === 'object' && typeof (l as Node)['@_href'] === 'string') return (l as Node)['@_href'] as string;
+  }
+  return '';
+};
+
+/** Turns one RSS or Atom document into news items. Never throws on odd items; it skips them. */
+export function parseFeed(xml: string, source: NewsSource, now = Date.now()): NewsItem[] {
+  const doc = parser.parse(xml) as Node;
+  const channel = (doc.rss as Node | undefined)?.channel as Node | undefined;
+  const raw = ((channel?.item as Node[] | undefined) ?? ((doc.feed as Node | undefined)?.entry as Node[] | undefined) ?? []) as Node[];
+
+  const items: NewsItem[] = [];
+  for (const it of raw) {
+    const title = tidyTitle(plainText(text(it.title)));
+    const url = text(it.link) || atomLink(it.link) || text(it.guid);
+    if (!title || !url.startsWith('http')) continue;
+    if (source.skip?.test(title)) continue;
+
+    const body = plainText(text(it.description) || text(it['content:encoded']) || text(it.summary) || text(it.content));
+    if (source.healthOnly && !isHealthStory(title)) continue;
+
+    const publishedAt = parseDate(text(it.pubDate) || text(it.published) || text(it.updated) || text(it['dc:date']));
+    if (publishedAt && now - publishedAt > MAX_AGE_MS) continue;
+
+    items.push({
+      id: url,
+      sourceId: source.id,
+      source: source.name,
+      scope: source.scope,
+      lang: source.lang,
+      category: source.category,
+      title,
+      summary: clip(body && body !== title ? body : ''),
+      url,
+      publishedAt,
+    });
+  }
+  return items.slice(0, MAX_PER_SOURCE);
+}
+
+export async function fetchSource(source: NewsSource, timeoutMs = 12_000): Promise<NewsItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(source.url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml', 'User-Agent': UA },
+    });
+    if (!res.ok) throw new Error(`${source.name}: HTTP ${res.status}`);
+    return parseFeed(await res.text(), source);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Newest first, the same story only once. */
+export function mergeNews(lists: NewsItem[][]): NewsItem[] {
+  const seen = new Set<string>();
+  return lists
+    .flat()
+    .sort((a, b) => b.publishedAt - a.publishedAt)
+    .filter((n) => {
+      const key = fold(n.title).replace(/[^a-z0-9]/g, '');
+      if (seen.has(key) || seen.has(n.url)) return false;
+      seen.add(key);
+      seen.add(n.url);
+      return true;
+    });
+}
