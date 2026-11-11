@@ -12,7 +12,7 @@ Hata e lexoi propozimin dhe u pajtua me qasjen. Pas komenteve të saj vendosëm:
 1. **Hata e udhëheq projektin.** Ajo e planifikon punën dhe ka fjalën e fundit për vendimet teknike. Genti punon kryesisht në aplikacionin mobile dhe i rishikon PR-të. Të dy kontribuojmë në frontend dhe në backend sipas nevojës.
 2. **Supabase për MVP-në**, me PostgreSQL, PostGIS, Auth, RLS, Realtime dhe Storage. Skema, logjika e biznesit dhe kontratat API projektohen që NestJS-i të mund të shtohet më vonë, pa e rindërtuar sistemin.
 3. **Databaza ndryshon vetëm me migrime**, dhe operacionet kritike (rezervimet, stoku dhe terminet) kanë teste.
-4. **Login-i: email-i para SMS-it.** Pacientët hyjnë me email + kod me 6 shifra, që Supabase e ka të gatshëm dhe falas. Hyrjen me telefon + SMS e shtojmë para lançimit, sepse kërkon ofrues SMS me pagesë. Mjekët dhe barnatoret hyjnë me email + fjalëkalim, me verifikim të licencës dhe miratim nga administratori.
+4. **Login-i vetëm me email.** Të gjitha rolet hyjnë me email + fjalëkalim, që Supabase e ka të gatshëm dhe falas. Mjekët dhe barnatoret kalojnë edhe verifikimin e licencës dhe miratimin nga administratori. *Ndryshuar më 11 nëntor 2026: pacientët nuk hyjnë më me kod.*
 5. **Rezervimin e barit e konfirmon barnatorja.** Rregullat janë te seksioni 3.
 6. **Kërkimi i mjekëve dhe rezervimi i termineve mbeten në MVP.**
 7. **Branch-et:** për momentin punojmë në `ui/hata` dhe `ui/genti`. Asgjë nuk shkon direkt në `main`; integrimi bëhet vetëm me PR dhe code review.
@@ -38,7 +38,7 @@ ROADMAP.md është një punë e mirë dhe e menduar me seriozitet, sidomos pjes�
 | | Supabase | NestJS |
 |---|---|---|
 | Koha deri te demo | javë | muaj |
-| Login me kod (email ose SMS) | gati | ndërtohet |
+| Login me email | gati | ndërtohet |
 | PostGIS ("afër meje") | ✅ | ✅ |
 | Realtime | gati | Socket.IO |
 | Skedarët (receta, licenca) | gati | S3 + kod |
@@ -87,10 +87,10 @@ Kështu arkitektura e ROADMAP.md bëhet faza 2 e produktit, jo punë e humbur.
 
 ROADMAP.md supozon email + fjalëkalim, ndërsa aplikacioni demo përdorte numrin e telefonit + kod.
 
-**Vendimi:**
+**Vendimi** (ndryshuar më 11 nëntor 2026):
 
-- **Pacientët:** email + kod me 6 shifra, pa fjalëkalim. Supabase e ka të gatshëm dhe falas, ndërsa ekrani i kodit në aplikacion mbetet i njëjtë. Para lançimit shtojmë edhe hyrjen me telefon + SMS, që është më e lehtë për të moshuarit, por kërkon një ofrues SMS (Twilio, MessageBird ose Vonage) që paguhet për çdo mesazh.
-- **Barnatoret dhe mjekët:** email + fjalëkalim, sepse janë llogari profesionale. Profili i tyre publikohet vetëm pasi administratori e verifikon licencën dhe e miraton.
+- **Të gjitha rolet:** email + fjalëkalim. Supabase e ka të gatshëm dhe falas, dhe me email vijnë vetëm konfirmimi i llogarisë dhe ndryshimi i fjalëkalimit. Hyrjen me telefon + SMS mund ta shtojmë më vonë, nëse duhet, por kërkon një ofrues SMS që paguhet për çdo mesazh.
+- **Barnatoret dhe mjekët:** profili i tyre publikohet vetëm pasi administratori e verifikon licencën dhe e miraton.
 - **Kujdes me email-in:** dërguesi i integruar i Supabase-it është vetëm për testim. Ai dërgon vetëm te adresat e ekipit tonë dhe vetëm 2 email-e në orë. Për zhvillim dhe për demon mjafton, ndërsa para përdoruesve të vërtetë lidhim një shërbim email-i (SMTP) tonin.
 - **Për demon:** llogari test, si tani.
 
@@ -100,7 +100,7 @@ Kërkimi i mjekut dhe rezervimi i terminit ekzistojnë tashmë në Kosovë (Gjej
 
 **Pacienti**
 
-1. Hyrja me email + kod
+1. Hyrja me email + fjalëkalim
 2. Kërkimi i barit (emri tregtar ose gjenerik) dhe barnatoret afër që e kanë
 3. Rezervimi i barit me kod marrjeje, i konfirmuar nga barnatorja
 4. "Po kërkoj këtë bar": kërkesa shkon te barnatoret afër, ato përgjigjen "E kemi / Nuk e kemi"

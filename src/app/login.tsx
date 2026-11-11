@@ -1,31 +1,22 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, Eyebrow, Muted, Screen, Title } from '@/components/ui';
-import {
-  ROLE_LABEL,
-  TEST_OTP,
-  TEST_PASSWORD,
-  TEST_USERS,
-  findTestUser,
-  looksLikeEmail,
-  usesPassword,
-  type Role,
-} from '@/config/test-users';
+import { ROLE_LABEL, TEST_PASSWORD, TEST_USERS, findTestUser, looksLikeEmail, type Role } from '@/config/test-users';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
 const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor';
 
+// Every role signs in with email + password (docs/PROPOZIMI-001.md, section 2).
 export default function Login() {
   const c = useColors();
   const st = useStyles();
   const { signIn } = useAuth();
   const params = useLocalSearchParams<{ role?: string }>();
   const role: Role = isRole(params.role) ? params.role : 'patient';
-  const withPassword = usesPassword(role);
   const test = TEST_USERS[role];
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -33,44 +24,27 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const fail = (message: string) => {
-    haptic.error();
-    setError(message);
-  };
-
   const submit = () => {
     const user = findTestUser(role, email);
-    if (!user) {
-      fail(`Ky email nuk është llogari test për rolin "${ROLE_LABEL[role]}".`);
+    if (!user || password !== TEST_PASSWORD) {
+      haptic.error();
+      setError('Email-i ose fjalëkalimi nuk është i saktë.');
       return;
     }
     setError(null);
-    if (!withPassword) {
-      // Patients get a 6-digit code by email.
-      router.push({ pathname: '/verify', params: { role, email: user.email } });
-      return;
-    }
-    if (password !== TEST_PASSWORD) {
-      fail('Fjalëkalimi nuk është i saktë.');
-      return;
-    }
     haptic.success();
     // The route guard in _layout sends the user to their own dashboard.
     signIn(user);
   };
 
-  const ready = looksLikeEmail(email) && (!withPassword || password.length > 0);
+  const ready = looksLikeEmail(email) && password.length > 0;
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <Eyebrow color={roleColor(c, role)}>{ROLE_LABEL[role]}</Eyebrow>
         <Title>Hyr me email</Title>
-        <Muted>
-          {withPassword
-            ? 'Hyr me email-in dhe fjalëkalimin e llogarisë profesionale.'
-            : 'Do të të dërgojmë një kod me email. Nuk ka nevojë për fjalëkalim.'}
-        </Muted>
+        <Muted>Hyr me email-in dhe fjalëkalimin e llogarisë sate.</Muted>
 
         <TextInput
           value={email}
@@ -81,47 +55,45 @@ export default function Login() {
           placeholder="emri@shembull.com"
           placeholderTextColor={c.grey}
           keyboardType="email-address"
-          textContentType={withPassword ? 'username' : 'emailAddress'}
+          textContentType="username"
           autoComplete="email"
           autoCapitalize="none"
           autoCorrect={false}
-          returnKeyType={withPassword ? 'next' : 'send'}
+          returnKeyType="next"
           autoFocus
-          style={[st.input, error && !withPassword && { borderColor: c.red }]}
+          style={[st.input, error && { borderColor: c.red }]}
           accessibilityLabel="Email-i"
-          onSubmitEditing={() => (withPassword ? passwordRef.current?.focus() : submit())}
+          onSubmitEditing={() => passwordRef.current?.focus()}
         />
 
-        {withPassword ? (
-          <TextInput
-            ref={passwordRef}
-            value={password}
-            onChangeText={(t) => {
-              setPassword(t);
-              setError(null);
-            }}
-            placeholder="Fjalëkalimi"
-            placeholderTextColor={c.grey}
-            secureTextEntry
-            textContentType="password"
-            autoComplete="password"
-            autoCapitalize="none"
-            autoCorrect={false}
-            returnKeyType="go"
-            style={[st.input, error && { borderColor: c.red }]}
-            accessibilityLabel="Fjalëkalimi"
-            onSubmitEditing={submit}
-          />
-        ) : null}
+        <TextInput
+          ref={passwordRef}
+          value={password}
+          onChangeText={(t) => {
+            setPassword(t);
+            setError(null);
+          }}
+          placeholder="Fjalëkalimi"
+          placeholderTextColor={c.grey}
+          secureTextEntry
+          textContentType="password"
+          autoComplete="password"
+          autoCapitalize="none"
+          autoCorrect={false}
+          returnKeyType="go"
+          style={[st.input, error && { borderColor: c.red }]}
+          accessibilityLabel="Fjalëkalimi"
+          onSubmitEditing={submit}
+        />
 
         {error ? <Text style={st.error}>{error}</Text> : null}
 
-        <Button label={withPassword ? 'Hyr' : 'Dërgo kodin'} onPress={submit} disabled={!ready} />
+        <Button label="Hyr" onPress={submit} disabled={!ready} />
 
         <Card style={st.testCard}>
           <Eyebrow>Llogari test</Eyebrow>
           <Text style={st.testLine}>
-            {test.name} · {test.email} · {withPassword ? `fjalëkalimi ${TEST_PASSWORD}` : `kodi ${TEST_OTP}`}
+            {test.name} · {test.email} · fjalëkalimi {TEST_PASSWORD}
           </Text>
           <Button
             label="Plotëso llogarinë test"
@@ -129,7 +101,7 @@ export default function Login() {
             small
             onPress={() => {
               setEmail(test.email);
-              if (withPassword) setPassword(TEST_PASSWORD);
+              setPassword(TEST_PASSWORD);
               setError(null);
             }}
           />

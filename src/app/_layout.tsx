@@ -63,7 +63,6 @@ function RootStack() {
       <Stack.Protected guard={!user}>
         <Stack.Screen name="index" />
         <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="verify" options={{ headerShown: true, title: '' }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'patient'}>
         <Stack.Screen name="patient" />

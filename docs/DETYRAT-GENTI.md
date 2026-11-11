@@ -35,7 +35,7 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 ### 3. Një skedar i vetëm për të dhënat, dhe lista për Hatën
 
 - [ ] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
-- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: dërgo kodin, verifiko kodin, hyr me fjalëkalim, dil.
+- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
 - [ ] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
 
 **Gati kur:** asnjë ekran nuk e përdor `demo.ts` drejtpërdrejt, dhe Hata e ka marrë listën.
@@ -49,7 +49,7 @@ Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 - [ ] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
 - [ ] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
 - [ ] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
-- [ ] Login-i: "Dërgo kodin përsëri", "Ndrysho email-in" dhe "Kam harruar fjalëkalimin".
+- [ ] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin".
 
 ### 5. "Afër meje" dhe harta
 
@@ -61,7 +61,7 @@ Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 ## Pret Hatën
 
 - [ ] Lidhja me projektin e saj Supabase (URL-ja dhe çelësi publik).
-- [ ] Login-i i vërtetë me email: kodi për pacientët dhe fjalëkalimi për profesionistët.
+- [ ] Login-i i vërtetë me email + fjalëkalim për të gjitha rolet.
 - [ ] Funksionet e `api.ts` kalojnë nga të dhënat demo te Supabase, pasi skema e saj të bëhet merge.
 - [ ] Realtime për "Po kërkoj këtë bar" dhe njoftimet push.
 
