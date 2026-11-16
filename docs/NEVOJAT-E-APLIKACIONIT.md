@@ -56,8 +56,8 @@ Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksi
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Bëhet `rejected`, ruhet `closedAt`. Stoku nuk ndryshon.
 
-**`cancelReservation(id)`** · MVP 3, 11
-Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
+**`cancelReservation(id, by?)`** · MVP 3, 11
+Merr: id dhe `by` (`'patient'` ose `'pharmacy'`, parazgjedhje `'patient'`; aplikacioni e dërgon vetëm që të dijë kë ta njoftojë, me Supabase vjen nga sesioni). Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). Bëhet `cancelled`. Nëse ishte `confirmed`, copa mbajtur lirohet. Nuk anulohet pasi është `picked`, `rejected` ose `expired`.
 
 **`handOverReservation(id)`** · MVP 11
@@ -223,6 +223,45 @@ Merr: id dhe fushat e reja. Kthen: si `addMedicine`, plus `'not-found'`.
 **`removeMedicine(id)`** · MVP 15
 Merr: id. Kthen: `'ok'`, `'not-found'` ose `'in-use'`.
 Rregulla: vetëm admini. Një bar që një rezervim ose kërkesë e përmend, ose që ndonjë barnatore e ka ende në raft, nuk fshihet (`'in-use'`): historiku i pacientëve duhet të mbetet i lexueshëm.
+
+## Njoftimet brenda aplikacionit
+
+MVP 8. Çdo njeri ka listën e vet. Push-i në telefon vjen me backend-in (Expo Push nga një Edge Function); për ta, çdo rresht i listës duhet të dërgohet edhe si push. Njoftimi shkruhet në të njëjtin transaksion me ngjarjen që e shkakton.
+
+**Kush është marrësi (`recipientId`):** për pacientin dhe adminin, id e llogarisë; për barnatoren dhe mjekun, id e barnatores ose e mjekut që llogaria menaxhon (`linkedId`). Me Supabase është thjesht `auth.uid()` (ose pronari i profilit) dhe argumenti zhduket nga funksionet; `recipientOf(user)` e merr nga llogaria vetëm për demon.
+
+**`listNotifications(recipientId)`** · MVP 8
+Merr: marrësin (nga sesioni). Kthen: njoftimet e tij, më të rejat të parat: `id`, `kind` (`reservation`, `request`, `appointment`, `verification`, `info`), `title`, `body`, `at`, `read`, `route` (ekrani ku të çon).
+Rregulla: vetëm i zoti i sheh. RLS: `recipient_id = auth.uid()` ose pronari i profilit.
+
+**`getUnreadCount(recipientId)`** · MVP 8
+Kthen: sa janë pa lexuar, për pikën te zilja. Një thirrje e lehtë.
+
+**`markNotificationRead(id)`** · MVP 8
+Kthen: `'ok'` ose `'not-allowed'`. Vetëm i zoti e shënon të lexuar.
+
+**`markAllNotificationsRead(recipientId)`** · MVP 8
+Shënon të gjitha të lexuara. Kthen asgjë.
+
+**`recipientOf(user)`** · vetëm demo
+Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i vërtetë.
+
+**Cilat ngjarje shkruajnë njoftim** (demo sot; me Supabase trigger-at ose funksionet SQL që i bëjnë ndryshimet):
+
+| Ngjarja | Marrësi | Teksti |
+|---|---|---|
+| `reserve` | barnatorja | "Rezervim i ri" |
+| `confirmReservation` | pacienti | "Rezervimi u konfirmua", me kodin dhe orën deri kur merret |
+| `rejectReservation` | pacienti | "Rezervimi u refuzua" |
+| `cancelReservation` | pala tjetër (barnatorja ose pacienti) | "Rezervimi u anulua" |
+| `handOverReservation` | pacienti | "Bari u dorëzua" |
+| `expireReservations` | pacienti dhe barnatorja | "Rezervimi skadoi" |
+| `broadcastRequest` | çdo barnatore e verifikuar afër | "Kërkesë e re" |
+| `answerRequest` "E kemi" (herën e parë) | pacienti | "E kemi!" |
+| `bookAppointment` | mjeku dhe pacienti | "Termin i ri" / "Termini u caktua" |
+| `cancelAppointment` | mjeku | "Termini u anulua" |
+| `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
+| `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 
 ## Ndihmëset dhe lajmet (pa backend)
 

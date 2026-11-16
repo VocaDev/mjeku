@@ -18,6 +18,7 @@ import {
 } from '../config/test-users';
 import * as demo from './demo';
 import type {
+  AppNotification,
   Appointment,
   AppointmentStatus,
   BookResult,
@@ -28,6 +29,7 @@ import type {
   MedRequest,
   Medicine,
   MedicineInput,
+  NotificationKind,
   MedicineWrite,
   Pharmacy,
   RemoveMedicineResult,
@@ -44,7 +46,7 @@ import type {
 
 export type { Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor, License, MedRequest, Medicine, Pharmacy };
 export type { DayHours, MedicineInput, MedicineWrite, RemoveMedicineResult, SetHoursResult, StockMovement, StockReason };
-export type { VerificationKind, VerificationStatus, WorkingHours };
+export type { AppNotification, NotificationKind, VerificationKind, VerificationStatus, WorkingHours };
 export { SLOT_OPTIONS } from './demo';
 export type { Reservation, ReservationStatus } from './demo';
 export type { Role } from '../config/test-users';
@@ -154,9 +156,12 @@ export async function rejectReservation(id: string): Promise<ActionResult> {
   return result(demo.rejectReservation(id));
 }
 
-/** The patient (or the pharmacy) cancels a pending or confirmed reservation. A held box is free again. */
-export async function cancelReservation(id: string): Promise<ActionResult> {
-  return result(demo.cancelReservation(id));
+/**
+ * The patient (or the pharmacy) cancels a pending or confirmed reservation. A held box is free again.
+ * `by` only says whom to notify; Supabase knows it from the session.
+ */
+export async function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patient'): Promise<ActionResult> {
+  return result(demo.cancelReservation(id, by));
 }
 
 /** Handover at the counter, with the code: only a confirmed reservation, and the box leaves the stock for good. */
@@ -726,6 +731,32 @@ export async function updateMedicine(id: string, input: MedicineInput): Promise<
 /** Removes a medicine nobody has used. `in-use` when a reservation or request refers to it or a pharmacy still has it on the shelf. */
 export async function removeMedicine(id: string): Promise<RemoveMedicineResult> {
   return demo.removeMedicine(id);
+}
+
+// ---------- notifications ----------
+
+/**
+ * Whose notifications to read for a signed-in person: the pharmacy or doctor record for a pharmacy or doctor account,
+ * the account itself for a patient or the admin. With Supabase this is just the session's user and the argument goes away.
+ */
+export const recipientOf = (user: User): string => user.linkedId ?? user.id;
+
+/** A person's notifications, newest first. They come from reservations, requests, appointments and verification. */
+export async function listNotifications(recipientId: string): Promise<AppNotification[]> {
+  return demo.getState().notifications.filter((n) => n.recipientId === recipientId);
+}
+
+/** How many are unread: the dot on the bell. */
+export async function getUnreadCount(recipientId: string): Promise<number> {
+  return demo.getState().notifications.filter((n) => n.recipientId === recipientId && !n.read).length;
+}
+
+export async function markNotificationRead(id: string): Promise<ActionResult> {
+  return result(demo.markRead(id));
+}
+
+export async function markAllNotificationsRead(recipientId: string): Promise<void> {
+  demo.markAllRead(recipientId);
 }
 
 // ---------- news (live RSS, see news.ts) ----------
