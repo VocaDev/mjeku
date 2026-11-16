@@ -44,12 +44,14 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 
 Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 
-- [ ] Regjistrimi i barnatores dhe i mjekut, me ngarkimin e licencës. Profili mbetet "Në verifikim" derisa ta miratojë admini (MVP 9).
-- [ ] Admini, roli i katërt: radha e verifikimit, kontrolli i licencës dhe katalogu i barnave (MVP 14 dhe 15), me një llogari test (`admin@mjeku.test`).
-- [ ] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
-- [ ] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
-- [ ] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
-- [ ] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin".
+- [x] Regjistrimi i barnatores dhe i mjekut, me ngarkimin e licencës. Profili mbetet "Në verifikim" derisa ta miratojë admini (MVP 9). Ngarkimi është i simuluar (demo).
+- [x] Admini, roli i katërt: radha e verifikimit, kontrolli i licencës dhe katalogu i barnave (MVP 14 dhe 15), me një llogari test (`admin@mjeku.test`).
+- [x] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
+- [x] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
+- [x] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
+- [x] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin" (demo: nuk dërgohet email).
+
+Kodi: `src/app/admin/`, `src/app/register.tsx`, `src/app/forgot.tsx`, `src/app/doctor/(tabs)/hours/`, `src/app/pharmacy/stock-history.tsx`, `src/components/NotificationsScreen.tsx`. Të dhënat: `src/data/api.ts` dhe `docs/NEVOJAT-E-APLIKACIONIT.md`.
 
 ### 5. "Afër meje" dhe harta
 

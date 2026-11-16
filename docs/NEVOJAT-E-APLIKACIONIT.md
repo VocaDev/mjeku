@@ -272,6 +272,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexojnë asnjë të dhënë nga databaza:
 
 - **`HOLD_MS`**: 2 orë, sa mbahet një rezervim i konfirmuar. Duhet të përputhet me backend-in.
+- **`SLOT_OPTIONS`**: gjatësitë e terminit që mjeku mund t'i zgjedhë (15, 20, 30, 45, 60 minuta). Duhet të përputhet me kontrollin në `setWorkingHours`.
 - **`startOfDay(t?)`**: mesnata vendore e një ore.
 - **`isOpenReservation(r)`**: `pending` ose `confirmed`.
 - **`ROLE_LABEL`**, **`looksLikeEmail(text)`**, **`MIN_PASSWORD_LENGTH`**: emrat e roleve dhe kontrolli i formës së fjalëkalimit e email-it.
