@@ -11,6 +11,7 @@ export default function PatientLayout() {
       <Stack.Screen name="medicine/[id]" options={{ title: '' }} />
       <Stack.Screen name="doctor/[id]" options={{ title: '' }} />
       <Stack.Screen name="reservation/[id]" options={{ title: 'Rezervimi' }} />
+      <Stack.Screen name="notifications" options={{ title: 'Njoftimet' }} />
       <Stack.Screen name="reserve" options={sheet} />
       <Stack.Screen name="book" options={sheet} />
     </Stack>

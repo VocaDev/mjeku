@@ -1,5 +1,6 @@
 // Native navigation chrome: large-title headers, tab stacks and sheet presentation.
 import { Stack } from 'expo-router';
+import type { ReactNode } from 'react';
 
 import { f, useColors } from '@/theme';
 
@@ -33,12 +34,12 @@ export function useSheetOptions() {
   };
 }
 
-/** A tab's own stack, so the tab root gets a native large title. */
-export function TabStack({ title }: { title: string }) {
+/** A tab's own stack, so the tab root gets a native large title. `right` is a button at the right of the header (the bell). */
+export function TabStack({ title, right }: { title: string; right?: () => ReactNode }) {
   const options = useStackOptions();
   return (
     <Stack screenOptions={options}>
-      <Stack.Screen name="index" options={{ title: title.toUpperCase() }} />
+      <Stack.Screen name="index" options={{ title: title.toUpperCase(), headerRight: right }} />
     </Stack>
   );
 }
