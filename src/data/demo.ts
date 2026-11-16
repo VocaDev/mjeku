@@ -11,6 +11,22 @@ export type Medicine = {
   aliases: string[];
 };
 
+/** A pharmacy or doctor profile is public only after the admin has checked the licence (MVP 9, 14). */
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+
+/** The licence a pharmacy or doctor uploaded when registering. The file itself is a demo name; Supabase Storage keeps the real one. */
+export type License = {
+  number: string;
+  /** Name of the uploaded file (demo: nothing is really uploaded). */
+  fileName: string;
+  /** Pharmacist in charge, or the doctor's own name. */
+  responsible: string;
+  submittedAt: number;
+  decidedAt?: number;
+  /** Why the admin refused it. */
+  note?: string;
+};
+
 export type Pharmacy = {
   id: string;
   name: string;
@@ -19,6 +35,8 @@ export type Pharmacy = {
   hours: string;
   onDuty: boolean;
   phone: string;
+  verification: VerificationStatus;
+  license?: License;
 };
 
 export type Doctor = {
@@ -31,6 +49,8 @@ export type Doctor = {
   km: number;
   price: number;
   rating: number;
+  verification: VerificationStatus;
+  license?: License;
 };
 
 /**
@@ -121,21 +141,25 @@ const medicines: Medicine[] = [
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
 ];
 
-const pharmacies: Pharmacy[] = [
+type Verified<T> = Omit<T, 'verification' | 'license'>;
+const verified = <T extends object>(list: Verified<T>[]) =>
+  list.map((x) => ({ ...x, verification: 'verified' as const })) as unknown as T[];
+
+const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph1', name: 'Barnatorja Qendra', address: 'Rr. Mbretëresha Teutë 12', km: 0.4, hours: '07:30–22:00', onDuty: true, phone: '028 000 101' },
   { id: 'ph2', name: 'Barnatorja Ibri', address: 'Rr. Adem Jashari 3', km: 0.9, hours: '08:00–20:00', onDuty: false, phone: '028 000 102' },
   { id: 'ph3', name: 'Barnatorja Shëndeti', address: 'Sheshi Minatori 5', km: 1.3, hours: '08:00–21:00', onDuty: false, phone: '028 000 103' },
   { id: 'ph4', name: 'Barnatorja Tavnik', address: 'Rr. Xhevdet Ahmeti 9', km: 2.1, hours: '24 orë', onDuty: true, phone: '028 000 104' },
   { id: 'ph5', name: 'Barnatorja Kroi', address: 'Rr. Bislim Bajgora 20', km: 3.4, hours: '08:00–19:00', onDuty: false, phone: '028 000 105' },
-];
+]);
 
-const doctors: Doctor[] = [
+const doctors: Doctor[] = verified<Doctor>([
   { id: 'd1', name: 'Dr. Arta Krasniqi', specialty: 'Mjeke familjare', clinic: 'Ordinanca Krasniqi', address: 'Rr. Ismail Qemali 4', phone: '028 000 201', km: 0.6, price: 15, rating: 4.8 },
   { id: 'd2', name: 'Dr. Blerim Hoxha', specialty: 'Kardiolog', clinic: 'Klinika Zemra', address: 'Rr. Fehmi Lladrovci 7', phone: '028 000 202', km: 1.1, price: 30, rating: 4.7 },
   { id: 'd3', name: 'Dr. Vjosa Berisha', specialty: 'Pediatre', clinic: 'Pediatria Fëmija', address: 'Rr. Skënderbeu 15', phone: '028 000 203', km: 1.8, price: 20, rating: 4.9 },
   { id: 'd4', name: 'Dr. Ilir Gashi', specialty: 'Dermatolog', clinic: 'Derma Plus', address: 'Rr. Ilir Konushevci 2', phone: '028 000 204', km: 2.5, price: 25, rating: 4.5 },
   { id: 'd5', name: 'Dr. Fjolla Rexhepi', specialty: 'Gjinekologe', clinic: 'Klinika Nëna', address: 'Rr. Shemsi Ahmeti 11', phone: '028 000 205', km: 3.0, price: 25, rating: 4.6 },
-];
+]);
 
 // m6 (Euthyrox) and m10 (Lantus) are out of stock everywhere, to show the "Po kërkoj këtë bar" flow.
 const stock: State['stock'] = {
@@ -148,10 +172,42 @@ const stock: State['stock'] = {
 
 const now = Date.now();
 
+// Registrations waiting for the admin (the queue in the admin area). They are not public until approved.
+const pendingPharmacies: Pharmacy[] = [
+  {
+    id: 'ph6', name: 'Barnatorja Ilirida', address: 'Rr. Zahir Pajaziti 8', km: 2.8, hours: '08:00–20:00', onDuty: false, phone: '028 000 106',
+    verification: 'pending',
+    license: { number: 'BL-0000-2023', fileName: 'licenca-ilirida.jpg', responsible: 'Mr. Ph. Arben Zeqiri', submittedAt: now - 26 * HOUR },
+  },
+  {
+    id: 'ph7', name: 'Barnatorja Ura', address: 'Rr. Mbretëresha Teutë 40', km: 0.7, hours: '08:00–21:00', onDuty: false, phone: '028 000 107',
+    verification: 'pending',
+    license: { number: 'BL-0000-2024', fileName: 'licenca-ura.jpg', responsible: 'Mr. Ph. Drita Gashi', submittedAt: now - 5 * HOUR },
+  },
+  {
+    id: 'ph8', name: 'Barnatorja Dardania', address: 'Rr. Dardania 3, Vushtrri', km: 9.5, hours: '08:00–19:00', onDuty: false, phone: '028 000 108',
+    verification: 'pending',
+    license: { number: 'BL-0000-2025', fileName: 'licenca-dardania.pdf', responsible: 'Mr. Ph. Lirim Hasani', submittedAt: now - 2 * HOUR },
+  },
+];
+
+const pendingDoctors: Doctor[] = [
+  {
+    id: 'd6', name: 'Dr. Blerta Krasniqi', specialty: 'Pediatre', clinic: 'Klinika Shëndeti', address: 'Rr. Ibrahim Rugova 6', phone: '028 000 206', km: 1.5, price: 20, rating: 0,
+    verification: 'pending',
+    license: { number: 'OMK-04127', fileName: 'licenca-omk.jpg', responsible: 'Dr. Blerta Krasniqi', submittedAt: now - 7 * HOUR },
+  },
+  {
+    id: 'd7', name: 'Dr. Arben Hoxha', specialty: 'Ortoped', clinic: 'Ortho Mitrovica', address: 'Rr. Nëna Terezë 14', phone: '028 000 207', km: 2.2, price: 30, rating: 0,
+    verification: 'pending',
+    license: { number: 'OMK-03385', fileName: 'licenca-hoxha.pdf', responsible: 'Dr. Arben Hoxha', submittedAt: now - 30 * HOUR },
+  },
+];
+
 const seed: State = {
   medicines,
-  pharmacies,
-  doctors,
+  pharmacies: [...pharmacies, ...pendingPharmacies],
+  doctors: [...doctors, ...pendingDoctors],
   stock,
   reservations: [
     { id: 'r-s1', code: '3815', medId: 'm2', pharmacyId: 'ph1', patientId: 'p-x1', patientName: 'Liridon K.', forWhom: 'self', status: 'pending', createdAt: now - 12 * MIN },
@@ -229,6 +285,7 @@ export function availableCount(s: State, pharmacyId: string, medId: string) {
 
 export function pharmaciesWith(s: State, medId: string) {
   return s.pharmacies
+    .filter((p) => p.verification === 'verified')
     .map((p) => ({ pharmacy: p, qty: availableCount(s, p.id, medId) }))
     .filter((x) => x.qty > 0)
     .sort((a, b) => a.pharmacy.km - b.pharmacy.km);
@@ -355,6 +412,7 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
   if (!open || open.status !== 'open') return false;
+  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return false;
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
@@ -434,14 +492,168 @@ export function setAppointmentStatus(id: string, status: Exclude<AppointmentStat
 
 // ---------- accounts ----------
 
-/** Patients who registered in this session. The test accounts live in src/config/test-users.ts. */
-export type Account = { id: string; name: string; email: string; password: string };
+/** Accounts created in this session. The test accounts live in src/config/test-users.ts. */
+export type AccountRole = 'patient' | 'pharmacy' | 'doctor';
+export type Account = {
+  id: string;
+  role: AccountRole;
+  name: string;
+  email: string;
+  password: string;
+  /** The pharmacy or doctor record a pharmacy or doctor account manages. */
+  linkedId?: string;
+};
 const accounts: Account[] = [];
 
 export const findAccount = (email: string) => accounts.find((a) => a.email === email);
 
 export function addAccount(input: { name: string; email: string; password: string }): Account {
-  const account: Account = { id: uid('u'), ...input };
+  const account: Account = { id: uid('u'), role: 'patient', ...input };
   accounts.push(account);
   return account;
+}
+
+type LicenseInput = { number: string; fileName: string; responsible: string };
+
+/** A new pharmacy account with its pharmacy profile. The profile is `pending` until the admin approves it. */
+export function addPharmacyAccount(input: {
+  email: string;
+  password: string;
+  ownerName: string;
+  name: string;
+  address: string;
+  phone: string;
+  license: LicenseInput;
+}): { account: Account; pharmacy: Pharmacy } {
+  const pharmacy: Pharmacy = {
+    id: uid('ph'),
+    name: input.name,
+    address: input.address,
+    phone: input.phone,
+    km: 1.5,
+    hours: '08:00–20:00',
+    onDuty: false,
+    verification: 'pending',
+    license: { ...input.license, submittedAt: Date.now() },
+  };
+  const account: Account = {
+    id: uid('u'),
+    role: 'pharmacy',
+    name: input.ownerName,
+    email: input.email,
+    password: input.password,
+    linkedId: pharmacy.id,
+  };
+  accounts.push(account);
+  setState((s) => ({ ...s, pharmacies: [...s.pharmacies, pharmacy] }));
+  return { account, pharmacy };
+}
+
+/** A new doctor account with its doctor profile. The profile is `pending` until the admin approves it. */
+export function addDoctorAccount(input: {
+  email: string;
+  password: string;
+  name: string;
+  specialty: string;
+  clinic: string;
+  address: string;
+  phone: string;
+  price: number;
+  license: LicenseInput;
+}): { account: Account; doctor: Doctor } {
+  const doctor: Doctor = {
+    id: uid('d'),
+    name: input.name,
+    specialty: input.specialty,
+    clinic: input.clinic,
+    address: input.address,
+    phone: input.phone,
+    km: 1.5,
+    price: input.price,
+    rating: 0,
+    verification: 'pending',
+    license: { ...input.license, submittedAt: Date.now() },
+  };
+  const account: Account = {
+    id: uid('u'),
+    role: 'doctor',
+    name: input.name,
+    email: input.email,
+    password: input.password,
+    linkedId: doctor.id,
+  };
+  accounts.push(account);
+  setState((s) => ({ ...s, doctors: [...s.doctors, doctor] }));
+  return { account, doctor };
+}
+
+// ---------- admin: verification and the medicine catalogue ----------
+
+export type VerificationKind = 'pharmacy' | 'doctor';
+
+/** Admin decision on a pending registration. Only a `pending` profile with a licence can be decided. Returns whether it changed. */
+export function decideVerification(
+  kind: VerificationKind,
+  id: string,
+  decision: 'verified' | 'rejected',
+  note?: string,
+  now = Date.now(),
+): boolean {
+  const list: (Pharmacy | Doctor)[] = kind === 'pharmacy' ? state.pharmacies : state.doctors;
+  const profile = list.find((x) => x.id === id);
+  if (!profile || profile.verification !== 'pending' || !profile.license) return false;
+  const next = {
+    ...profile,
+    verification: decision,
+    license: { ...profile.license, decidedAt: now, note: decision === 'rejected' ? note : undefined },
+  };
+  setState((s) =>
+    kind === 'pharmacy'
+      ? { ...s, pharmacies: s.pharmacies.map((x) => (x.id === id ? (next as Pharmacy) : x)) }
+      : { ...s, doctors: s.doctors.map((x) => (x.id === id ? (next as Doctor) : x)) },
+  );
+  return true;
+}
+
+export type MedicineInput = { name: string; strength: string; form: string; rx: boolean; aliases: string[] };
+
+/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
+const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
+
+export type MedicineWrite =
+  | { ok: true; medicine: Medicine }
+  | { ok: false; reason: 'missing-name' | 'duplicate' | 'not-found' };
+
+export function addMedicine(input: MedicineInput): MedicineWrite {
+  if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
+  const medicine: Medicine = { ...input, id: uid('m') };
+  if (state.medicines.some((m) => medicineKey(m) === medicineKey(medicine))) return { ok: false, reason: 'duplicate' };
+  setState((s) => ({ ...s, medicines: [...s.medicines, medicine] }));
+  return { ok: true, medicine };
+}
+
+export function updateMedicine(id: string, input: MedicineInput): MedicineWrite {
+  const old = byId(state.medicines, id);
+  if (!old) return { ok: false, reason: 'not-found' };
+  if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
+  const medicine: Medicine = { ...input, id };
+  if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
+    return { ok: false, reason: 'duplicate' };
+  }
+  setState((s) => ({ ...s, medicines: s.medicines.map((m) => (m.id === id ? medicine : m)) }));
+  return { ok: true, medicine };
+}
+
+export type RemoveMedicineResult = 'ok' | 'not-found' | 'in-use';
+
+/** A medicine that a reservation or request refers to, or that a pharmacy still has on the shelf, stays in the catalogue. */
+export function removeMedicine(id: string): RemoveMedicineResult {
+  if (!byId(state.medicines, id)) return 'not-found';
+  const used =
+    state.reservations.some((r) => r.medId === id) ||
+    state.requests.some((r) => r.medId === id) ||
+    Object.values(state.stock).some((shelf) => (shelf[id] ?? 0) > 0);
+  if (used) return 'in-use';
+  setState((s) => ({ ...s, medicines: s.medicines.filter((m) => m.id !== id) }));
+  return 'ok';
 }

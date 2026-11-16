@@ -23,15 +23,22 @@ import type {
   BookResult,
   ConfirmResult,
   Doctor,
+  License,
   MedRequest,
   Medicine,
+  MedicineInput,
+  MedicineWrite,
   Pharmacy,
+  RemoveMedicineResult,
   Reservation,
+  VerificationKind,
+  VerificationStatus,
 } from './demo';
 
 // ---------- types and helpers screens can use ----------
 
-export type { Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor, MedRequest, Medicine, Pharmacy };
+export type { Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor, License, MedRequest, Medicine, Pharmacy };
+export type { MedicineInput, MedicineWrite, RemoveMedicineResult, VerificationKind, VerificationStatus };
 export type { Reservation, ReservationStatus } from './demo';
 export type { Role } from '../config/test-users';
 export { HOLD_MS, isOpenReservation, startOfDay } from './demo';
@@ -91,7 +98,7 @@ export async function pharmaciesWithMedicine(medId: string): Promise<PharmacyAva
 export async function listOnDutyPharmacies(): Promise<Pharmacy[]> {
   return demo
     .getState()
-    .pharmacies.filter((p) => p.onDuty)
+    .pharmacies.filter((p) => p.onDuty && p.verification === 'verified')
     .sort((a, b) => a.km - b.km);
 }
 
@@ -240,6 +247,7 @@ export async function listPatientRequests(patientId: string): Promise<PatientReq
 /** The open requests a pharmacy can see (answered or not), newest first. */
 export async function listPharmacyRequests(pharmacyId: string): Promise<PharmacyRequest[]> {
   const s = demo.getState();
+  if (demo.byId(s.pharmacies, pharmacyId)?.verification !== 'verified') return [];
   return s.requests
     .filter((r) => r.status === 'open')
     .flatMap((r) => {
@@ -294,8 +302,9 @@ export async function getPatientSummary(patientId: string): Promise<PatientSumma
 
 export async function getPharmacySummary(pharmacyId: string): Promise<PharmacySummary> {
   const s = demo.getState();
+  const verified = demo.byId(s.pharmacies, pharmacyId)?.verification === 'verified';
   return {
-    newRequests: s.requests.filter((r) => r.status === 'open' && !r.answers[pharmacyId]).length,
+    newRequests: verified ? s.requests.filter((r) => r.status === 'open' && !r.answers[pharmacyId]).length : 0,
     toConfirm: s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.status === 'pending').length,
     outOfStock: s.medicines.filter((m) => (s.stock[pharmacyId]?.[m.id] ?? 0) === 0).length,
   };
@@ -354,7 +363,8 @@ const DAY = 86_400_000;
 export async function listDoctors(): Promise<DoctorListing[]> {
   const s = demo.getState();
   const today = demo.startOfDay();
-  return [...s.doctors]
+  return s.doctors
+    .filter((d) => d.verification === 'verified')
     .sort((a, b) => a.km - b.km)
     .map((d) => {
       let nextFree: number | null = null;
@@ -428,13 +438,15 @@ export type SignInResult = { ok: true; user: User } | { ok: false; reason: 'inva
 
 export type RegisterInput = { name: string; email: string; password: string };
 
-export type RegisterResult =
-  | { ok: true; user: User }
-  | { ok: false; reason: 'missing-name' | 'invalid-email' | 'weak-password' | 'email-taken' };
+type AccountProblem = 'missing-name' | 'invalid-email' | 'weak-password' | 'email-taken';
+
+export type RegisterResult = { ok: true; user: User } | { ok: false; reason: AccountProblem };
 
 export const MIN_PASSWORD_LENGTH = 6;
 
-const ROLES: Role[] = ['patient', 'pharmacy', 'doctor'];
+const ROLES: Role[] = ['patient', 'pharmacy', 'doctor', 'admin'];
+
+const toUser = (a: demo.Account): User => ({ id: a.id, role: a.role, name: a.name, email: a.email, linkedId: a.linkedId });
 
 /** Sign in with email + password. The message for a wrong email and a wrong password is the same on purpose. */
 export async function signIn({ email, password, role }: Credentials): Promise<SignInResult> {
@@ -443,22 +455,111 @@ export async function signIn({ email, password, role }: Credentials): Promise<Si
   if (test && password === TEST_PASSWORD) return { ok: true, user: test };
 
   const account = demo.findAccount(mail);
-  if (account && account.password === password && (!role || role === 'patient')) {
-    return { ok: true, user: { id: account.id, role: 'patient', name: account.name, email: account.email } };
+  if (account && account.password === password && (!role || role === account.role)) {
+    return { ok: true, user: toUser(account) };
   }
   return { ok: false, reason: 'invalid' };
 }
 
-/** Creates a patient account. Pharmacy and doctor accounts come with the license upload (MVP 9). */
+/** What every new account needs: a name, an email nobody uses yet, and a password that is long enough. */
+function accountProblem(name: string, mail: string, password: string): AccountProblem | null {
+  if (!name.trim()) return 'missing-name';
+  if (!looksLikeEmail(mail)) return 'invalid-email';
+  if (password.length < MIN_PASSWORD_LENGTH) return 'weak-password';
+  const taken = ROLES.some((r) => findTestUser(r, mail)) || !!demo.findAccount(mail);
+  return taken ? 'email-taken' : null;
+}
+
+/** Creates a patient account. Pharmacy and doctor accounts need a licence: see `registerPharmacy` and `registerDoctor`. */
 export async function register({ name, email, password }: RegisterInput): Promise<RegisterResult> {
   const mail = normalizeEmail(email);
-  if (!name.trim()) return { ok: false, reason: 'missing-name' };
-  if (!looksLikeEmail(mail)) return { ok: false, reason: 'invalid-email' };
-  if (password.length < MIN_PASSWORD_LENGTH) return { ok: false, reason: 'weak-password' };
-  const taken = ROLES.some((r) => findTestUser(r, mail)) || !!demo.findAccount(mail);
-  if (taken) return { ok: false, reason: 'email-taken' };
+  const problem = accountProblem(name, mail, password);
+  if (problem) return { ok: false, reason: problem };
   const account = demo.addAccount({ name: name.trim(), email: mail, password });
-  return { ok: true, user: { id: account.id, role: 'patient', name: account.name, email: account.email } };
+  return { ok: true, user: toUser(account) };
+}
+
+export type RegisterProviderResult =
+  | { ok: true; user: User }
+  | { ok: false; reason: AccountProblem | 'missing-details' | 'missing-license' };
+
+export type RegisterPharmacyInput = {
+  /** The pharmacist in charge: the person who signs in. */
+  responsible: string;
+  email: string;
+  password: string;
+  pharmacyName: string;
+  address: string;
+  phone: string;
+  licenseNumber: string;
+  /** Name of the uploaded licence file, from `attachLicense`. */
+  licenseFile: string;
+};
+
+export type RegisterDoctorInput = {
+  name: string;
+  email: string;
+  password: string;
+  specialty: string;
+  clinic: string;
+  address: string;
+  phone: string;
+  /** Visit price in €. Optional: 20 when left out. */
+  price?: number;
+  licenseNumber: string;
+  licenseFile: string;
+};
+
+/**
+ * Registers a pharmacy: the account, the pharmacy profile and its licence. The profile is `pending` ("Në verifikim")
+ * and invisible to patients until an admin approves it (MVP 9, 14). The person is signed in straight away.
+ */
+export async function registerPharmacy(input: RegisterPharmacyInput): Promise<RegisterProviderResult> {
+  const mail = normalizeEmail(input.email);
+  const problem = accountProblem(input.responsible, mail, input.password);
+  if (problem) return { ok: false, reason: problem };
+  if (!input.pharmacyName.trim() || !input.address.trim()) return { ok: false, reason: 'missing-details' };
+  if (!input.licenseNumber.trim() || !input.licenseFile.trim()) return { ok: false, reason: 'missing-license' };
+  const { account } = demo.addPharmacyAccount({
+    email: mail,
+    password: input.password,
+    ownerName: input.responsible.trim(),
+    name: input.pharmacyName.trim(),
+    address: input.address.trim(),
+    phone: input.phone.trim(),
+    license: { number: input.licenseNumber.trim(), fileName: input.licenseFile, responsible: input.responsible.trim() },
+  });
+  return { ok: true, user: toUser(account) };
+}
+
+/** Registers a doctor the same way: `pending` until an admin approves the licence. */
+export async function registerDoctor(input: RegisterDoctorInput): Promise<RegisterProviderResult> {
+  const mail = normalizeEmail(input.email);
+  const problem = accountProblem(input.name, mail, input.password);
+  if (problem) return { ok: false, reason: problem };
+  if (!input.specialty.trim() || !input.clinic.trim()) return { ok: false, reason: 'missing-details' };
+  if (!input.licenseNumber.trim() || !input.licenseFile.trim()) return { ok: false, reason: 'missing-license' };
+  const price = input.price && input.price > 0 ? Math.round(input.price) : 20;
+  const { account } = demo.addDoctorAccount({
+    email: mail,
+    password: input.password,
+    name: input.name.trim(),
+    specialty: input.specialty.trim(),
+    clinic: input.clinic.trim(),
+    address: input.address.trim(),
+    phone: input.phone.trim(),
+    price,
+    license: { number: input.licenseNumber.trim(), fileName: input.licenseFile, responsible: input.name.trim() },
+  });
+  return { ok: true, user: toUser(account) };
+}
+
+/**
+ * The licence "upload". Demo: nothing is really uploaded, it hands back a file name as if the person had picked a photo.
+ * Supabase: uploads the picked file to a private Storage bucket and returns its path.
+ */
+export async function attachLicense(kind: VerificationKind): Promise<{ fileName: string }> {
+  return { fileName: kind === 'pharmacy' ? 'licenca-barnatorja.jpg' : 'licenca-oda-e-mjekeve.jpg' };
 }
 
 /** Ends the session. */
@@ -470,6 +571,124 @@ export async function signOut(): Promise<void> {
 export async function getDemoAccount(role: Role): Promise<{ name: string; email: string; password: string }> {
   const user = TEST_USERS[role];
   return { name: user.name, email: user.email, password: TEST_PASSWORD };
+}
+
+// ---------- admin: verification queue ----------
+
+/** One registration in the admin's queue: a pharmacy or a doctor with the licence they uploaded. */
+export type VerificationItem = {
+  kind: VerificationKind;
+  id: string;
+  name: string;
+  /** Address for a pharmacy, specialty and clinic for a doctor. */
+  subtitle: string;
+  status: VerificationStatus;
+  licenseNumber: string;
+  licenseFile: string;
+  /** Pharmacist in charge, or the doctor. */
+  responsible: string;
+  submittedAt: number;
+  decidedAt?: number;
+  /** Why it was refused. */
+  note?: string;
+};
+
+function verificationItem(kind: VerificationKind, p: Pharmacy | Doctor): VerificationItem | null {
+  if (!p.license) return null;
+  return {
+    kind,
+    id: p.id,
+    name: p.name,
+    subtitle: kind === 'pharmacy' ? (p as Pharmacy).address : `${(p as Doctor).specialty} · ${(p as Doctor).clinic}`,
+    status: p.verification,
+    licenseNumber: p.license.number,
+    licenseFile: p.license.fileName,
+    responsible: p.license.responsible,
+    submittedAt: p.license.submittedAt,
+    decidedAt: p.license.decidedAt,
+    note: p.license.note,
+  };
+}
+
+function allVerificationItems(): VerificationItem[] {
+  const s = demo.getState();
+  return [
+    ...s.pharmacies.map((p) => verificationItem('pharmacy', p)),
+    ...s.doctors.map((d) => verificationItem('doctor', d)),
+  ].filter(present);
+}
+
+/**
+ * The registrations with a given status. `pending` (the queue): oldest first, so nobody waits too long.
+ * Approved and refused: the latest decision first.
+ */
+export async function listVerifications(status: VerificationStatus = 'pending'): Promise<VerificationItem[]> {
+  const items = allVerificationItems().filter((i) => i.status === status);
+  return status === 'pending'
+    ? items.sort((a, b) => a.submittedAt - b.submittedAt)
+    : items.sort((a, b) => (b.decidedAt ?? 0) - (a.decidedAt ?? 0));
+}
+
+export async function getVerification(kind: VerificationKind, id: string): Promise<VerificationItem | null> {
+  return allVerificationItems().find((i) => i.kind === kind && i.id === id) ?? null;
+}
+
+/** What the admin checked by hand before approving: the licence against the official register, and the address. */
+export type VerificationChecks = { registry: boolean; address: boolean };
+
+/** The admin approves a pending registration. Both checks must be done. The profile becomes public. */
+export async function approveVerification(
+  kind: VerificationKind,
+  id: string,
+  checks: VerificationChecks,
+): Promise<ActionResult> {
+  if (!checks.registry || !checks.address) return 'not-allowed';
+  return result(demo.decideVerification(kind, id, 'verified'));
+}
+
+/** The admin refuses a pending registration, with the reason the person will see. */
+export async function rejectVerification(kind: VerificationKind, id: string, reason: string): Promise<ActionResult> {
+  if (!reason.trim()) return 'not-allowed';
+  return result(demo.decideVerification(kind, id, 'rejected', reason.trim()));
+}
+
+export type AdminSummary = {
+  pendingPharmacies: number;
+  pendingDoctors: number;
+  activePharmacies: number;
+  activeDoctors: number;
+  /** "Po kërkoj këtë bar" requests open right now. */
+  openRequests: number;
+  /** Medicines in the catalogue. */
+  medicines: number;
+};
+
+export async function getAdminSummary(): Promise<AdminSummary> {
+  const s = demo.getState();
+  return {
+    pendingPharmacies: s.pharmacies.filter((p) => p.verification === 'pending').length,
+    pendingDoctors: s.doctors.filter((d) => d.verification === 'pending').length,
+    activePharmacies: s.pharmacies.filter((p) => p.verification === 'verified').length,
+    activeDoctors: s.doctors.filter((d) => d.verification === 'verified').length,
+    openRequests: s.requests.filter((r) => r.status === 'open').length,
+    medicines: s.medicines.length,
+  };
+}
+
+// ---------- admin: medicine catalogue ----------
+
+/** Adds a medicine to the shared catalogue. `duplicate` when the same name and strength is already there. */
+export async function addMedicine(input: MedicineInput): Promise<MedicineWrite> {
+  return demo.addMedicine(input);
+}
+
+export async function updateMedicine(id: string, input: MedicineInput): Promise<MedicineWrite> {
+  return demo.updateMedicine(id, input);
+}
+
+/** Removes a medicine nobody has used. `in-use` when a reservation or request refers to it or a pharmacy still has it on the shelf. */
+export async function removeMedicine(id: string): Promise<RemoveMedicineResult> {
+  return demo.removeMedicine(id);
 }
 
 // ---------- news (live RSS, see news.ts) ----------

@@ -122,7 +122,7 @@ Rregulla: numër i plotë ≥ 0. **Stoku nuk zbret kurrë poshtë copave të mba
 
 **`listDoctors()`** · MVP 6
 Merr: asgjë. Kthen: mjekët me specializim, klinikë, adresë, çmim, vlerësim, distancë dhe `nextFree` (fillimi i orës së parë të lirë brenda 7 ditëve, ose `null`), më i afërti i pari.
-Rregulla: vetëm mjekët e verifikuar nga admini (MVP 14).
+Rregulla: vetëm mjekët e verifikuar nga admini (MVP 14); një mjek `pending` ose `rejected` nuk shfaqet.
 
 **`getDoctor(id)`** · MVP 6
 Merr: id. Kthen: mjekun ose `null`.
@@ -154,17 +154,63 @@ Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët, p
 
 **`signIn({ email, password, role? })`** · MVP 1
 Merr: email, fjalëkalim dhe, nëse jepet, rolin e zgjedhur te ekrani i parë. Kthen: `{ ok: true, user }` (`id`, `role`, `name`, `email`, `linkedId`) ose `{ ok: false, reason: 'invalid' }`.
-Rregulla: Supabase Auth me email + fjalëkalim. Mesazhi është i njëjtë për email të gabuar dhe fjalëkalim të gabuar. Nëse jepet `role`, roli i profilit duhet të përputhet, përndryshe `invalid`. `linkedId` është barnatorja ose mjeku që llogaria e menaxhon. Barnatoret dhe mjekët e paverifikuar hyjnë, por profili shfaqet "Në verifikim" (MVP 9).
+Rregulla: Supabase Auth me email + fjalëkalim. Mesazhi është i njëjtë për email të gabuar dhe fjalëkalim të gabuar. Nëse jepet `role`, roli i profilit duhet të përputhet, përndryshe `invalid`. `linkedId` është barnatorja ose mjeku që llogaria e menaxhon. Barnatoret dhe mjekët e paverifikuar hyjnë, por profili shfaqet "Në verifikim" (MVP 9), ose "Refuzuar" me arsyen. Rolet: `patient`, `pharmacy`, `doctor`, `admin`.
 
 **`register({ name, email, password })`** · MVP 1 (pacienti); 9 më vonë
 Merr: emrin, email-in, fjalëkalimin. Kthen: `{ ok: true, user }` ose `{ ok: false, reason }` me `'missing-name'`, `'invalid-email'`, `'weak-password'` (nën 6 shenja, `MIN_PASSWORD_LENGTH`) ose `'email-taken'`.
-Rregulla: email-i është unik, pa dallim shkronjash. Krijon profilin me rolin `patient`. Regjistrimi i barnatores dhe i mjekut, me licencën, vjen me MVP 9 dhe do një funksion të ri. Kujdes: email-i i integruar i Supabase dërgon vetëm 2 në orë (shih seksionin 2 të PROPOZIMI-001).
+Rregulla: email-i është unik, pa dallim shkronjash. Krijon profilin me rolin `patient`. Regjistrimi i barnatores dhe i mjekut, me licencën, është te seksioni "Regjistrimi me licencë dhe admini". Kujdes: email-i i integruar i Supabase dërgon vetëm 2 në orë (shih seksionin 2 të PROPOZIMI-001).
 
 **`signOut()`** · MVP 1
 Merr: asgjë. Kthen: asgjë. Mbyll sesionin.
 
 **`getDemoAccount(role)`** · vetëm demo
 Kthen llogarinë test të një roli (emri, email-i, fjalëkalimi) për butonin "Plotëso llogarinë test". Nuk ka nevojë për backend: del kur të bëhet login-i i vërtetë.
+
+## Regjistrimi me licencë dhe admini
+
+Barnatoret dhe mjekët regjistrohen me licencë; profili i tyre mbetet **"Në verifikim"** (`pending`) dhe nuk shfaqet te pacientët derisa admini ta miratojë (MVP 9, 14). Profili ka një nga tri gjendjet: `pending`, `verified`, `rejected` (`VerificationStatus`). Admini është roli i katërt (`admin`); llogaria e tij krijohet nga ekipi, jo nga regjistrimi.
+
+**`registerPharmacy(input)`** · MVP 9
+Merr: `responsible` (farmacisti përgjegjës, personi që hyn), `email`, `password`, `pharmacyName`, `address`, `phone`, `licenseNumber`, `licenseFile`. Kthen: `{ ok: true, user }` (me `linkedId` = barnatorja e re) ose `{ ok: false, reason }` me `'missing-name'`, `'invalid-email'`, `'weak-password'`, `'email-taken'`, `'missing-details'` (emri ose adresa bosh) ose `'missing-license'` (numri ose skedari mungon).
+Rregulla: në një transaksion krijon llogarinë, profilin e barnatores (`pending`) dhe rreshtin e licencës (numri, skedari, kush e dorëzoi, kur). Personi hyn menjëherë, por profili nuk del te kërkimi, te kujdestaret, as te kërkesat "Po kërkoj" derisa të miratohet. Admini njoftohet (shih njoftimet).
+
+**`registerDoctor(input)`** · MVP 9
+Merr: `name`, `email`, `password`, `specialty`, `clinic`, `address`, `phone`, `price` (opsionale, 20 € nëse mungon), `licenseNumber`, `licenseFile`. Kthen: si `registerPharmacy`.
+Rregulla: njësoj; mjeku nuk del te `listDoctors` derisa të miratohet.
+
+**`attachLicense(kind)`** · MVP 9, vetëm demo
+Merr: `'pharmacy'` ose `'doctor'`. Kthen: `{ fileName }`. Demo: nuk ngarkon asgjë, kthen një emër skedari sikur personi të kishte zgjedhur foto. Me Supabase: ngarkon skedarin e zgjedhur në një bucket Storage **privat** dhe kthen rrugën e tij; vetëm admini dhe pronari e lexojnë.
+
+**`listVerifications(status?)`** · MVP 14
+Merr: `'pending'` (parazgjedhje), `'verified'` ose `'rejected'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
+Rregulla: vetëm admini.
+
+**`getVerification(kind, id)`** · MVP 14
+Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
+
+**`approveVerification(kind, id, checks)`** · MVP 14
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet.
+
+**`rejectVerification(kind, id, reason)`** · MVP 14
+Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `pending`. Profili bëhet `rejected`; arsyen e sheh pronari te profili i vet. Pronari njoftohet.
+
+**`getAdminSummary()`** · MVP 14
+Kthen: `pendingPharmacies`, `pendingDoctors`, `activePharmacies`, `activeDoctors`, `openRequests`, `medicines`. Numra të thjeshtë, pa të dhëna pacientësh.
+
+## Katalogu i barnave (admini)
+
+**`addMedicine(input)`** · MVP 15
+Merr: `name`, `strength`, `form`, `rx`, `aliases`. Kthen: `{ ok: true, medicine }` ose `{ ok: false, reason }` me `'missing-name'` ose `'duplicate'`.
+Rregulla: vetëm admini. E njëjta ndërthurje emër + doza, pa dallim shkronjash, hapësirash e pikash ("Augmentin 1 g" = "augmentin 1g"), nuk futet dy herë: katalogu është i përbashkët, që emri të shkruhet njësoj kudo. Për kërkimin në databazë: unique mbi emrin dhe dozën e normalizuar.
+
+**`updateMedicine(id, input)`** · MVP 15
+Merr: id dhe fushat e reja. Kthen: si `addMedicine`, plus `'not-found'`.
+
+**`removeMedicine(id)`** · MVP 15
+Merr: id. Kthen: `'ok'`, `'not-found'` ose `'in-use'`.
+Rregulla: vetëm admini. Një bar që një rezervim ose kërkesë e përmend, ose që ndonjë barnatore e ka ende në raft, nuk fshihet (`'in-use'`): historiku i pacientëve duhet të mbetet i lexueshëm.
 
 ## Ndihmëset dhe lajmet (pa backend)
 

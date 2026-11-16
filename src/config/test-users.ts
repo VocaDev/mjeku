@@ -3,7 +3,7 @@
 // Values come from .env.local (EXPO_PUBLIC_*). The defaults below are used when a variable is missing.
 // EXPO_PUBLIC_* values are bundled into the app, so never put real secrets here.
 
-export type Role = 'patient' | 'pharmacy' | 'doctor';
+export type Role = 'patient' | 'pharmacy' | 'doctor' | 'admin';
 
 export type TestUser = {
   id: string;
@@ -39,6 +39,12 @@ export const TEST_USERS: Record<Role, TestUser> = {
     email: env(process.env.EXPO_PUBLIC_TEST_DOCTOR_EMAIL, 'mjeku@mjeku.test'),
     linkedId: 'd1',
   },
+  admin: {
+    id: 'u-admin',
+    role: 'admin',
+    name: env(process.env.EXPO_PUBLIC_TEST_ADMIN_NAME, 'Admin Demo'),
+    email: env(process.env.EXPO_PUBLIC_TEST_ADMIN_EMAIL, 'admin@mjeku.test'),
+  },
 };
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
@@ -54,4 +60,5 @@ export const ROLE_LABEL: Record<Role, string> = {
   patient: 'Pacient',
   pharmacy: 'Barnatore',
   doctor: 'Mjek',
+  admin: 'Admin',
 };
