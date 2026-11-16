@@ -9,7 +9,7 @@ import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
-const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor';
+const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor' || r === 'admin';
 
 // Every role signs in with email + password (docs/PROPOZIMI-001.md, section 2).
 export default function Login() {

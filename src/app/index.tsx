@@ -30,6 +30,13 @@ const ROLES: { role: Role; title: string; text: string; ios: SFSymbol; md: Andro
     ios: 'stethoscope',
     md: 'stethoscope',
   },
+  {
+    role: 'admin',
+    title: 'Jam admin',
+    text: 'Verifiko licencat e barnatoreve dhe të mjekëve dhe mbaj katalogun e barnave.',
+    ios: 'checkmark.shield.fill',
+    md: 'admin_panel_settings',
+  },
 ];
 
 // While we develop, tapping a role signs in straight away as its test account.

@@ -73,6 +73,9 @@ function RootStack() {
       <Stack.Protected guard={role === 'doctor'}>
         <Stack.Screen name="doctor" />
       </Stack.Protected>
+      <Stack.Protected guard={role === 'admin'}>
+        <Stack.Screen name="admin" />
+      </Stack.Protected>
     </Stack>
   );
 }
