@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { ReservationPill } from '@/components/status';
+import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button, Card, Empty, Eyebrow, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
 import {
   answerRequest,
@@ -48,6 +49,8 @@ export default function PharmacyDashboard() {
         <Eyebrow color={c.green}>{ph?.name ?? 'Barnatorja'}</Eyebrow>
         {ph?.onDuty ? <Pill label="KUJDESTARE SOT" color={c.green} bg={c.greenSoft} /> : null}
       </View>
+
+      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
 
       <View style={st.stats}>
         <Stat value={fresh.length} label="Kërkesa të reja" color={c.amber} />

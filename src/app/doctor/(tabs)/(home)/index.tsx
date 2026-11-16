@@ -3,8 +3,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill } from '@/components/status';
 import { SwipeRow } from '@/components/SwipeRow';
+import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button, Card, Empty, Eyebrow, Muted, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
-import { listDoctorAppointments, listFreeSlots, setAppointmentStatus, startOfDay, type Appointment } from '@/data/api';
+import { getDoctor, listDoctorAppointments, listFreeSlots, setAppointmentStatus, startOfDay, type Appointment } from '@/data/api';
 import { dayLabel, firstName, greeting, hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { showActions } from '@/lib/native';
@@ -23,12 +24,12 @@ export default function DoctorToday() {
   const docId = user.linkedId ?? 'd1';
   const today = startOfDay();
   const { data, refresh } = useQuery(
-    () => Promise.all([listDoctorAppointments(docId, today, today + DAY), listFreeSlots(docId, today)]),
+    () => Promise.all([listDoctorAppointments(docId, today, today + DAY), listFreeSlots(docId, today), getDoctor(docId)]),
     [docId, today, now],
   );
   const { refreshing, onRefresh } = useRefresh(refresh);
 
-  const [todays = [], slots = []] = data ?? [];
+  const [todays = [], slots = [], doctor] = data ?? [];
   const done = todays.filter((a) => a.status === 'done').length;
   const free = slots.length;
   const next = todays.find((a) => a.status === 'booked' || a.status === 'arrived');
@@ -75,6 +76,8 @@ export default function DoctorToday() {
       <Eyebrow color={c.blue}>
         {greeting()}, {firstName(user.name)} · {dayLabel(now)}
       </Eyebrow>
+
+      <VerificationBanner status={doctor?.verification} note={doctor?.license?.note} who="doctor" />
 
       <View style={st.stats}>
         <Stat value={todays.length} label="Termine sot" color={c.blue} />
