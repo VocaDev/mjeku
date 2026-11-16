@@ -60,7 +60,19 @@ export default function MedicineScreen() {
 
         {list.length ? (
           <>
-            <SectionTitle>{list.length === 1 ? '1 barnatore e ka' : `${list.length} barnatore e kanë`}</SectionTitle>
+            <LocationNote />
+            <SectionTitle
+              right={
+                <Button
+                  label="Harta"
+                  small
+                  variant="ghost"
+                  icon={<Icon ios="map.fill" md="map" color={c.ink} size={18} />}
+                  onPress={() => router.push({ pathname: '/patient/medicine/map', params: { medId: med.id } })}
+                />
+              }>
+              {list.length === 1 ? '1 barnatore e ka' : `${list.length} barnatore e kanë`}
+            </SectionTitle>
             {list.map(({ pharmacy: p, qty }) => (
               <Card
                 key={p.id}
