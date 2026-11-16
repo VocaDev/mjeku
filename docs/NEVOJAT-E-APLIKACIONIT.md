@@ -172,6 +172,10 @@ Rregulla: Supabase Auth me email + fjalëkalim. Mesazhi është i njëjtë për 
 Merr: emrin, email-in, fjalëkalimin. Kthen: `{ ok: true, user }` ose `{ ok: false, reason }` me `'missing-name'`, `'invalid-email'`, `'weak-password'` (nën 6 shenja, `MIN_PASSWORD_LENGTH`) ose `'email-taken'`.
 Rregulla: email-i është unik, pa dallim shkronjash. Krijon profilin me rolin `patient`. Regjistrimi i barnatores dhe i mjekut, me licencën, është te seksioni "Regjistrimi me licencë dhe admini". Kujdes: email-i i integruar i Supabase dërgon vetëm 2 në orë (shih seksionin 2 të PROPOZIMI-001).
 
+**`requestPasswordReset(email)`** · MVP 1 ("Kam harruar fjalëkalimin")
+Merr: email-in. Kthen: `{ ok: true }` ose `{ ok: false, reason: 'invalid-email' }` kur email-i nuk ka formën e duhur.
+Rregulla: kthen `ok` për çdo email me formë të saktë, qoftë me llogari ose pa, që askush të mos zbulojë kush ka llogari. Supabase dërgon një lidhje (`resetPasswordForEmail`) që hapet te aplikacioni dhe lejon fjalëkalimin e ri. Kujdes me kufirin prej 2 email-esh në orë të dërguesit të integruar (seksioni 2 i PROPOZIMI-001). Demo: nuk dërgohet asgjë.
+
 **`signOut()`** · MVP 1
 Merr: asgjë. Kthen: asgjë. Mbyll sesionin.
 

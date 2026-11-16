@@ -2,10 +2,15 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 
 import {
   register as apiRegister,
+  registerDoctor as apiRegisterDoctor,
+  registerPharmacy as apiRegisterPharmacy,
   signIn as apiSignIn,
   signOut as apiSignOut,
   type Credentials,
+  type RegisterDoctorInput,
   type RegisterInput,
+  type RegisterPharmacyInput,
+  type RegisterProviderResult,
   type RegisterResult,
   type SignInResult,
   type User,
@@ -19,6 +24,10 @@ type AuthState = {
   signIn: (credentials: Credentials) => Promise<SignInResult>;
   /** Creates a patient account and signs it in. */
   register: (input: RegisterInput) => Promise<RegisterResult>;
+  /** Registers a pharmacy with its licence and signs the pharmacist in; the profile stays "Në verifikim" until an admin approves it. */
+  registerPharmacy: (input: RegisterPharmacyInput) => Promise<RegisterProviderResult>;
+  /** Registers a doctor with the licence and signs them in; the profile stays "Në verifikim" until an admin approves it. */
+  registerDoctor: (input: RegisterDoctorInput) => Promise<RegisterProviderResult>;
   signOut: () => Promise<void>;
 };
 
@@ -45,6 +54,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       register: async (input) => {
         const res = await apiRegister(input);
+        if (res.ok) start(res.user);
+        return res;
+      },
+      registerPharmacy: async (input) => {
+        const res = await apiRegisterPharmacy(input);
+        if (res.ok) start(res.user);
+        return res;
+      },
+      registerDoctor: async (input) => {
+        const res = await apiRegisterDoctor(input);
         if (res.ok) start(res.user);
         return res;
       },

@@ -1,4 +1,4 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
 
@@ -17,8 +17,9 @@ export default function Login() {
   const st = useStyles();
   const { signIn } = useAuth();
   const params = useLocalSearchParams<{ role?: string }>();
-  const role: Role = isRole(params.role) ? params.role : 'patient';
-  const { data: test } = useQuery(() => getDemoAccount(role), [role]);
+  // Without a role ("Hyr me email" on the first screen) any account can sign in.
+  const role: Role | undefined = isRole(params.role) ? params.role : undefined;
+  const { data: test } = useQuery(async () => (role ? getDemoAccount(role) : null), [role]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState('');
@@ -42,7 +43,7 @@ export default function Login() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <Eyebrow color={roleColor(c, role)}>{ROLE_LABEL[role]}</Eyebrow>
+        <Eyebrow color={roleColor(c, role ?? 'patient')}>{role ? ROLE_LABEL[role] : 'Llogaria'}</Eyebrow>
         <Title>Hyr me email</Title>
         <Muted>Hyr me email-in dhe fjalëkalimin e llogarisë sate.</Muted>
 
@@ -89,6 +90,16 @@ export default function Login() {
         {error ? <Text style={st.error}>{error}</Text> : null}
 
         <Button label="Hyr" onPress={() => void submit()} disabled={!ready} />
+
+        <Button label="Kam harruar fjalëkalimin" variant="ghost" small onPress={() => router.push('/forgot')} />
+        {role !== 'admin' ? (
+          <Button
+            label="Nuk ke llogari? Regjistrohu"
+            variant="ghost"
+            small
+            onPress={() => router.push({ pathname: '/register', params: role ? { role } : {} })}
+          />
+        ) : null}
 
         {test ? (
           <Card style={st.testCard}>

@@ -3,7 +3,7 @@ import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
-import { Body, Card, Icon, Muted, Screen } from '@/components/ui';
+import { Body, Button, Card, Icon, Muted, Screen } from '@/components/ui';
 import { getDemoAccount, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
@@ -87,6 +87,11 @@ export default function RoleChooser() {
         </Card>
       ))}
 
+      <View style={st.links}>
+        <Button label="Hyr me email" variant="ghost" small style={{ flex: 1 }} onPress={() => router.push('/login')} />
+        <Button label="Regjistrohu" variant="ghost" small style={{ flex: 1 }} onPress={() => router.push('/register')} />
+      </View>
+
       <Muted style={{ textAlign: 'center', marginTop: 12, fontSize: 13 }}>
         {QUICK_LOGIN
           ? 'Zhvillim: prek një rol dhe hyn direkt si llogari test · të dhënat janë demo'
@@ -104,6 +109,7 @@ const useStyles = makeStyles((c) =>
     ask: { fontFamily: f.bodyBold, fontSize: 15, color: c.muted, marginTop: 18 },
     roleCard: { flexDirection: 'row', alignItems: 'center', gap: 14 },
     roleIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    links: { flexDirection: 'row', gap: 10, marginTop: 6 },
     roleTitle: { fontFamily: f.bodyBold, fontSize: 19, color: c.ink },
   }),
 );

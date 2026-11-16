@@ -596,6 +596,17 @@ export async function registerDoctor(input: RegisterDoctorInput): Promise<Regist
   return { ok: true, user: toUser(account) };
 }
 
+export type PasswordResetResult = { ok: true } | { ok: false; reason: 'invalid-email' };
+
+/**
+ * "Kam harruar fjalëkalimin": asks for a link to set a new password. It always answers `ok` for an email that looks
+ * right, whether or not an account exists, so nobody can find out who has an account. Demo: nothing is sent.
+ * Supabase: `auth.resetPasswordForEmail` (the built-in email sender allows only 2 an hour, see PROPOZIMI-001 section 2).
+ */
+export async function requestPasswordReset(email: string): Promise<PasswordResetResult> {
+  return looksLikeEmail(email) ? { ok: true } : { ok: false, reason: 'invalid-email' };
+}
+
 /**
  * The licence "upload". Demo: nothing is really uploaded, it hands back a file name as if the person had picked a photo.
  * Supabase: uploads the picked file to a private Storage bucket and returns its path.
