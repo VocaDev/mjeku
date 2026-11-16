@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill } from '@/components/status';
-import { Card, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
+import { Card, Empty, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { listDoctorAppointments, listFreeSlots, startOfDay } from '@/data/api';
 import { dayLabel, hhmm, relativeDay } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
@@ -17,7 +17,7 @@ export default function DoctorWeek() {
   const docId = user.linkedId ?? 'd1';
   const today = startOfDay();
 
-  const days = Array.from({ length: 7 }, (_, i) => today + i * DAY).filter((d) => new Date(d).getDay() !== 0);
+  const days = Array.from({ length: 7 }, (_, i) => today + i * DAY);
   const { data, refresh } = useQuery(
     () =>
       Promise.all(
@@ -33,14 +33,15 @@ export default function DoctorWeek() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <Muted>7 ditët në vijim.</Muted>
+      <Muted>7 ditët në vijim. Ditët pa orar dhe pa termine fshihen; orarin e ndryshon te tab-i Orari.</Muted>
       {!data ? (
         <>
           <Skeleton lines={2} />
           <Skeleton lines={2} />
         </>
       ) : null}
-      {data?.map(({ day: d, list, free }) => {
+      {data && !data.some((x) => x.list.length || x.free) ? <Empty title="Asnjë ditë pune" text="Cakto ditët dhe orët e punës te tab-i Orari." /> : null}
+      {data?.filter((x) => x.list.length || x.free).map(({ day: d, list, free }) => {
         return (
           <View key={d} style={{ gap: 8 }}>
             <SectionTitle right={<Muted>{free} orë të lira</Muted>}>

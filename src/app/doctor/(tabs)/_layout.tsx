@@ -28,6 +28,10 @@ export default function DoctorTabs() {
         <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
         <NativeTabs.Trigger.Label>Terminet</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="hours">
+        <NativeTabs.Trigger.Icon sf="clock.badge.checkmark.fill" md="edit_calendar" />
+        <NativeTabs.Trigger.Label>Orari</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
         <NativeTabs.Trigger.Icon sf="person.crop.circle" md="person" />
         <NativeTabs.Trigger.Label>Profili</NativeTabs.Trigger.Label>
