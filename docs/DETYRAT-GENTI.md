@@ -55,8 +55,8 @@ Kodi: `src/app/admin/`, `src/app/register.tsx`, `src/app/forgot.tsx`, `src/app/d
 
 ### 5. "Afër meje" dhe harta
 
-- [ ] Leja për lokacionin (`expo-location`) dhe distancat nga pozita e vërtetë, me koordinata te barnatoret dhe te mjekët demo.
-- [ ] Harta me barnatoret që e kanë barin (`react-native-maps`, që punon në Expo Go).
+- [x] Leja për lokacionin (`expo-location`) dhe distancat nga pozita e vërtetë, me koordinata te barnatoret dhe te mjekët demo.
+- [x] Harta me barnatoret që e kanë barin (`react-native-maps`, që punon në Expo Go).
 
 **Gati kur:** listat renditen sipas distancës nga ku ndodhem, dhe harta i tregon barnatoret.
 

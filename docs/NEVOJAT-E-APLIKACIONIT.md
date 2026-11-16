@@ -267,6 +267,18 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 
+## Vendndodhja
+
+Sot aplikacioni e llogarit vetë distancën. Kërkon lejen e lokacionit (`expo-location`, vetëm kur aplikacioni është i hapur), merr pozitën e telefonit dhe e krahason me koordinatat demo të çdo barnatoreje e mjeku (`src/data/geo.ts`, me formulën haversine te `src/lib/location.ts`). Nëse pacienti nuk e lejon, listat maten nga qendra e Mitrovicës dhe ekrani e thotë këtë.
+
+Me backend-in kjo kalon te serveri:
+
+- **Barnatoret dhe mjekët kanë koordinata në databazë.** Një kolonë `location geography(Point, 4326)` (PostGIS) te barnatoret dhe te mjekët, me indeks GiST. Koordinatat vendosen kur barnatorja ose mjeku regjistrohet (adresa e verifikuar nga admini).
+- **`nearby_pharmacies(lat, lng, medicine_id?, radius_km?)`** kthen barnatoret e verifikuara me `distance_km` të llogaritur me `ST_Distance` dhe të renditura sipas tij, me `qty` të lirë nëse jepet `medicine_id`. Njëlloj për mjekët (`nearby_doctors`). Kjo zëvendëson `pharmaciesWithMedicine`, `listOnDutyPharmacies` dhe `listDoctors` në pjesën e distancës dhe të renditjes.
+- **Aplikacioni dërgon pozitën si parametra** (`lat`, `lng`) dhe nuk e ruan te serveri. `km` te `Pharmacy` dhe `Doctor` bëhet `distanceKm`, e llogaritur nga ajo thirrje. Atëherë `distanceKm`, `sortByDistance` dhe `src/data/geo.ts` fshihen.
+- **Hartën** e ushqen e njëjta thirrje: kthen edhe `latitude` e `longitude` të barnatores, që aplikacioni i vendos si shënjues (`react-native-maps`).
+- Rrezja e "Po kërkoj këtë bar" (5 km) llogaritet po me `ST_DWithin` nga pozita e pacientit në çastin e kërkesës.
+
 ## Ndihmëset dhe lajmet (pa backend)
 
 Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexojnë asnjë të dhënë nga databaza:
@@ -281,6 +293,6 @@ Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexoj
 
 ## Pyetje për Hatën
 
-1. Distanca: `km` sot është numër i thjeshtë. Me PostGIS, a e kthen backend-i `km` të llogaritur nga pozita e pacientit (`nearby_pharmacies()`), apo e llogarit aplikacioni?
+1. Distanca: sot e llogarit aplikacioni (shih "Vendndodhja"). Propozimi ynë është që backend-i ta kthejë nga pozita e pacientit (`nearby_pharmacies()`). A e pranon Hata?
 2. Kodi i marrjes: e kontrollon serveri te `handOverReservation`, apo mjafton që barnatorja ta gjejë rezervimin me kodin nga lista e saj?
 3. "E kemi" që vendos stok 1: e mbajmë edhe në backend, apo barnatorja e përditëson stokun vetë?
