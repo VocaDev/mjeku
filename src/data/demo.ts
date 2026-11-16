@@ -140,6 +140,22 @@ export type Appointment = {
   status: AppointmentStatus;
 };
 
+/** Why the stock of a medicine changed: the pharmacy set it, a handover took one box, or an "E kemi" answer put one box in. */
+export type StockReason = 'manual' | 'handover' | 'request';
+
+/** One change of a pharmacy's stock: who, when and old -> new (MVP 12). */
+export type StockMovement = {
+  id: string;
+  pharmacyId: string;
+  medId: string;
+  before: number;
+  after: number;
+  reason: StockReason;
+  /** Who did it: the pharmacist's name, or what caused it ("Dorëzim, kodi 6602"). */
+  by: string;
+  at: number;
+};
+
 export type State = {
   medicines: Medicine[];
   pharmacies: Pharmacy[];
@@ -149,6 +165,8 @@ export type State = {
   reservations: Reservation[];
   requests: MedRequest[];
   appointments: Appointment[];
+  /** Every stock change, newest first. */
+  stockHistory: StockMovement[];
 };
 
 // ---------- seed ----------
@@ -259,6 +277,13 @@ const seed: State = {
   requests: [
     { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open' },
     { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open' },
+  ],
+  stockHistory: [
+    { id: 'sm-s1', pharmacyId: 'ph1', medId: 'm4', before: 3, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 3 * HOUR },
+    { id: 'sm-s2', pharmacyId: 'ph1', medId: 'm1', before: 32, after: 40, reason: 'manual', by: 'Farm. Drita Morina', at: now - 20 * HOUR },
+    { id: 'sm-s3', pharmacyId: 'ph1', medId: 'm7', before: 12, after: 11, reason: 'handover', by: 'Dorëzim, kodi 4108', at: now - 26 * HOUR },
+    { id: 'sm-s4', pharmacyId: 'ph1', medId: 'm2', before: 20, after: 25, reason: 'manual', by: 'Farm. Drita Morina', at: now - 50 * HOUR },
+    { id: 'sm-s5', pharmacyId: 'ph1', medId: 'm10', before: 1, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 74 * HOUR },
   ],
   appointments: [
     { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: at(0, 9, 0), reason: 'Kontroll i tensionit', status: 'done' },
@@ -415,13 +440,26 @@ export function handOver(id: string, now = Date.now()): boolean {
   if (!r || r.status !== 'confirmed') return false;
   setState((s) => {
     const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
-    return {
-      ...s,
-      stock: { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: Math.max(0, qty - 1) } },
-      reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
-    };
+    const after = Math.max(0, qty - 1);
+    return withMovement(
+      {
+        ...s,
+        stock: { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: after } },
+        reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
+      },
+      { pharmacyId: r.pharmacyId, medId: r.medId, before: qty, after, reason: 'handover', by: `Dorëzim, kodi ${r.code}`, at: now },
+    );
   });
   return true;
+}
+
+/** Adds a row to the stock history when the quantity really changed. */
+function withMovement(
+  s: State,
+  m: { pharmacyId: string; medId: string; before: number; after: number; reason: StockReason; by: string; at: number },
+): State {
+  if (m.before === m.after) return s;
+  return { ...s, stockHistory: [{ ...m, id: uid('sm') }, ...s.stockHistory] };
 }
 
 const isDue = (r: Reservation, now: number) =>
@@ -464,17 +502,26 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
     const req = byId(s.requests, requestId);
     if (!req) return s;
     const qty = s.stock[pharmacyId]?.[req.medId] ?? 0;
-    const stockNext =
-      answer === 'has' && qty === 0
-        ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } }
-        : s.stock;
-    return {
-      ...s,
-      stock: stockNext,
-      requests: s.requests.map((r) =>
-        r.id === requestId ? { ...r, answers: { ...r.answers, [pharmacyId]: answer } } : r,
-      ),
-    };
+    const puts = answer === 'has' && qty === 0;
+    const stockNext = puts ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } } : s.stock;
+    return withMovement(
+      {
+        ...s,
+        stock: stockNext,
+        requests: s.requests.map((r) =>
+          r.id === requestId ? { ...r, answers: { ...r.answers, [pharmacyId]: answer } } : r,
+        ),
+      },
+      {
+        pharmacyId,
+        medId: req.medId,
+        before: qty,
+        after: puts ? 1 : qty,
+        reason: 'request',
+        by: 'Përgjigje "E kemi" te një kërkesë',
+        at: Date.now(),
+      },
+    );
   });
   return true;
 }
@@ -489,13 +536,20 @@ export function closeRequest(requestId: string): boolean {
   return true;
 }
 
-/** The stock can't go below the boxes held for confirmed reservations. Returns the quantity that was stored. */
-export function setStock(pharmacyId: string, medId: string, qty: number): number {
-  const stored = Math.max(heldCount(state, pharmacyId, medId), qty);
-  setState((s) => ({
-    ...s,
-    stock: { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [medId]: stored } },
-  }));
+/**
+ * The stock can't go below the boxes held for confirmed reservations. Returns the quantity that was stored.
+ * A change is written to the stock history with `by` (the pharmacy's name when not given).
+ */
+export function setStock(pharmacyId: string, medId: string, qty: number, by?: string, now = Date.now()): number {
+  const stored = Math.max(heldCount(state, pharmacyId, medId), Math.max(0, Math.floor(qty)));
+  const before = state.stock[pharmacyId]?.[medId] ?? 0;
+  const who = by?.trim() || byId(state.pharmacies, pharmacyId)?.name || 'Barnatorja';
+  setState((s) =>
+    withMovement(
+      { ...s, stock: { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [medId]: stored } } },
+      { pharmacyId, medId, before, after: stored, reason: 'manual', by: who, at: now },
+    ),
+  );
   return stored;
 }
 

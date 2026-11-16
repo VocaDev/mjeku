@@ -33,6 +33,8 @@ import type {
   RemoveMedicineResult,
   Reservation,
   SetHoursResult,
+  StockMovement,
+  StockReason,
   VerificationKind,
   VerificationStatus,
   WorkingHours,
@@ -41,7 +43,7 @@ import type {
 // ---------- types and helpers screens can use ----------
 
 export type { Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor, License, MedRequest, Medicine, Pharmacy };
-export type { DayHours, MedicineInput, MedicineWrite, RemoveMedicineResult, SetHoursResult };
+export type { DayHours, MedicineInput, MedicineWrite, RemoveMedicineResult, SetHoursResult, StockMovement, StockReason };
 export type { VerificationKind, VerificationStatus, WorkingHours };
 export { SLOT_OPTIONS } from './demo';
 export type { Reservation, ReservationStatus } from './demo';
@@ -339,9 +341,26 @@ export async function getStock(pharmacyId: string, query = ''): Promise<StockLin
   }));
 }
 
-/** Sets the quantity on the shelf. It can't go below the held boxes. Returns the quantity that was stored. */
-export async function setStock(pharmacyId: string, medId: string, qty: number): Promise<number> {
-  return demo.setStock(pharmacyId, medId, qty);
+/**
+ * Sets the quantity on the shelf. It can't go below the held boxes. Returns the quantity that was stored.
+ * The change goes to the stock history. `by` is who made it (demo: the pharmacist's name; Supabase: the session's user).
+ */
+export async function setStock(pharmacyId: string, medId: string, qty: number, by?: string): Promise<number> {
+  return demo.setStock(pharmacyId, medId, qty, by);
+}
+
+/** One row of the stock history, with the medicine. */
+export type StockMovementDetail = StockMovement & { medicine: Medicine };
+
+/** Every change of the pharmacy's stock, newest first: who, when and old -> new. With `medId`, only that medicine (MVP 12). */
+export async function listStockHistory(pharmacyId: string, medId?: string): Promise<StockMovementDetail[]> {
+  const s = demo.getState();
+  return s.stockHistory
+    .filter((m) => m.pharmacyId === pharmacyId && (!medId || m.medId === medId))
+    .flatMap((m) => {
+      const medicine = demo.byId(s.medicines, m.medId);
+      return medicine ? [{ ...m, medicine }] : [];
+    });
 }
 
 // ---------- doctors and appointments ----------

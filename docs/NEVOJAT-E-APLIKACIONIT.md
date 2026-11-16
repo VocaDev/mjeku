@@ -116,7 +116,11 @@ Rregulla: vetëm barnatorja e vet. Barnat pa rresht stoku shfaqen me `qty` 0.
 
 **`setStock(pharmacyId, medId, qty)`** · MVP 12
 Merr: barnatoren, barin, sasinë e re. Kthen: sasinë që u ruajt.
-Rregulla: numër i plotë ≥ 0. **Stoku nuk zbret kurrë poshtë copave të mbajtura:** ruhet `max(held, qty)`. Çdo ndryshim shkruan te historiku i stokut (para, pas, kush, kur).
+Rregulla: numër i plotë ≥ 0. **Stoku nuk zbret kurrë poshtë copave të mbajtura:** ruhet `max(held, qty)`. Çdo ndryshim shkruan te historiku i stokut (para, pas, kush, kur); nëse sasia nuk ndryshon, nuk shkruhet asgjë. Aplikacioni dërgon edhe `by` (emri i farmacistit) vetëm sepse demo nuk ka sesion; me Supabase hiqet nga hyrja dhe vjen nga `auth.uid()`.
+
+**`listStockHistory(pharmacyId, medId?)`** · MVP 12
+Merr: barnatoren (nga sesioni) dhe, nëse do, një bar. Kthen: ndryshimet e stokut, më të rejat të parat: `medicine`, `before`, `after`, `reason` (`manual` = barnatorja e ndryshoi, `handover` = një dorëzim mori 1 copë, `request` = përgjigja "E kemi" vuri 1 copë), `by` (kush ose çfarë e shkaktoi) dhe `at`.
+Rregulla: vetëm barnatorja e vet. Historiku nuk ndryshohet e nuk fshihet (në databazë: tabelë që vetëm shtohet, `inventory_movements` te ROADMAP.md). Shkruhet nga i njëjti transaksion që e ndryshon stokun: `setStock`, `handOverReservation` dhe `answerRequest`. Rezervimi që skadon ose anulohet nuk e ndryshon stokun, prandaj nuk shkruan rresht.
 
 ## Mjekët dhe terminet
 
