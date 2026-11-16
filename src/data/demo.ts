@@ -39,6 +39,42 @@ export type Pharmacy = {
   license?: License;
 };
 
+/** One working day: from and to are minutes after midnight (09:00 = 540). */
+export type DayHours = { from: number; to: number };
+
+/**
+ * When a doctor works: one interval per weekday (`days[0]` is Sunday, like `Date.getDay()`, `null` = not working)
+ * and how long an appointment lasts. Free slots are computed from this (MVP 13).
+ */
+export type WorkingHours = { slotMinutes: number; days: (DayHours | null)[] };
+
+/** Appointment lengths a doctor can choose, in minutes. */
+export const SLOT_OPTIONS = [15, 20, 30, 45, 60];
+
+const MIN_OF_DAY = 24 * 60;
+
+/** Monday to Saturday, 09:00-16:00, 30-minute appointments: what every doctor had before they could set their own. */
+export const defaultWorkingHours = (): WorkingHours => ({
+  slotMinutes: 30,
+  days: [null, ...Array.from({ length: 6 }, () => ({ from: 9 * 60, to: 16 * 60 }))],
+});
+
+/** Whether the hours make sense: a known length, and every working day starts before it ends and fits at least one appointment. */
+export function validWorkingHours(w: WorkingHours): boolean {
+  if (!SLOT_OPTIONS.includes(w.slotMinutes) || w.days.length !== 7) return false;
+  return w.days.every(
+    (d) =>
+      d === null ||
+      (Number.isInteger(d.from) &&
+        Number.isInteger(d.to) &&
+        d.from >= 0 &&
+        d.to <= MIN_OF_DAY &&
+        d.from % 5 === 0 &&
+        d.to % 5 === 0 &&
+        d.to - d.from >= w.slotMinutes),
+  );
+}
+
 export type Doctor = {
   id: string;
   name: string;
@@ -51,6 +87,7 @@ export type Doctor = {
   rating: number;
   verification: VerificationStatus;
   license?: License;
+  workingHours: WorkingHours;
 };
 
 /**
@@ -97,6 +134,8 @@ export type Appointment = {
   patientId: string;
   patientName: string;
   start: number;
+  /** How long it lasts. Appointments from before doctors set their hours are 30. */
+  minutes?: number;
   reason: string;
   status: AppointmentStatus;
 };
@@ -141,7 +180,7 @@ const medicines: Medicine[] = [
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
 ];
 
-type Verified<T> = Omit<T, 'verification' | 'license'>;
+type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
 const verified = <T extends object>(list: Verified<T>[]) =>
   list.map((x) => ({ ...x, verification: 'verified' as const })) as unknown as T[];
 
@@ -159,7 +198,7 @@ const doctors: Doctor[] = verified<Doctor>([
   { id: 'd3', name: 'Dr. Vjosa Berisha', specialty: 'Pediatre', clinic: 'Pediatria Fëmija', address: 'Rr. Skënderbeu 15', phone: '028 000 203', km: 1.8, price: 20, rating: 4.9 },
   { id: 'd4', name: 'Dr. Ilir Gashi', specialty: 'Dermatolog', clinic: 'Derma Plus', address: 'Rr. Ilir Konushevci 2', phone: '028 000 204', km: 2.5, price: 25, rating: 4.5 },
   { id: 'd5', name: 'Dr. Fjolla Rexhepi', specialty: 'Gjinekologe', clinic: 'Klinika Nëna', address: 'Rr. Shemsi Ahmeti 11', phone: '028 000 205', km: 3.0, price: 25, rating: 4.6 },
-]);
+]).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
 
 // m6 (Euthyrox) and m10 (Lantus) are out of stock everywhere, to show the "Po kërkoj këtë bar" flow.
 const stock: State['stock'] = {
@@ -195,11 +234,13 @@ const pendingDoctors: Doctor[] = [
   {
     id: 'd6', name: 'Dr. Blerta Krasniqi', specialty: 'Pediatre', clinic: 'Klinika Shëndeti', address: 'Rr. Ibrahim Rugova 6', phone: '028 000 206', km: 1.5, price: 20, rating: 0,
     verification: 'pending',
+    workingHours: defaultWorkingHours(),
     license: { number: 'OMK-04127', fileName: 'licenca-omk.jpg', responsible: 'Dr. Blerta Krasniqi', submittedAt: now - 7 * HOUR },
   },
   {
     id: 'd7', name: 'Dr. Arben Hoxha', specialty: 'Ortoped', clinic: 'Ortho Mitrovica', address: 'Rr. Nëna Terezë 14', phone: '028 000 207', km: 2.2, price: 30, rating: 0,
     verification: 'pending',
+    workingHours: defaultWorkingHours(),
     license: { number: 'OMK-03385', fileName: 'licenca-hoxha.pdf', responsible: 'Dr. Arben Hoxha', submittedAt: now - 30 * HOUR },
   },
 ];
@@ -293,19 +334,25 @@ export function pharmaciesWith(s: State, medId: string) {
 
 export const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id);
 
-const SLOT_START = 9;
-const SLOT_END = 16;
+/** Whether an appointment of `minutes` starting at `start` lies inside the doctor's working hours for that day. */
+export function fitsWorkingHours(w: WorkingHours, start: number, minutes: number): boolean {
+  const day = startOfDay(start);
+  const hours = w.days[new Date(day).getDay()];
+  if (!hours) return false;
+  return start >= day + hours.from * MIN && start + minutes * MIN <= day + hours.to * MIN;
+}
 
-/** Free 30-minute slots for a doctor on a given day (dayStart = local midnight). */
+/** Free slots for a doctor on a given day (dayStart = local midnight), from the hours the doctor set. Past slots and the next 15 minutes are left out. */
 export function freeSlots(s: State, doctorId: string, dayStart: number): number[] {
-  const taken = new Set(
-    s.appointments
-      .filter((a) => a.doctorId === doctorId && a.status !== 'cancelled')
-      .map((a) => a.start),
-  );
+  const doctor = byId(s.doctors, doctorId);
+  const hours = doctor?.workingHours.days[new Date(dayStart).getDay()];
+  if (!doctor || !hours) return [];
+  const step = doctor.workingHours.slotMinutes * MIN;
+  const booked = s.appointments.filter((a) => a.doctorId === doctorId && a.status !== 'cancelled');
   const slots: number[] = [];
-  for (let t = dayStart + SLOT_START * HOUR; t < dayStart + SLOT_END * HOUR; t += 30 * MIN) {
-    if (t > Date.now() + 15 * MIN && !taken.has(t)) slots.push(t);
+  for (let t = dayStart + hours.from * MIN; t + step <= dayStart + hours.to * MIN; t += step) {
+    const taken = booked.some((a) => a.start < t + step && t < a.start + (a.minutes ?? 30) * MIN);
+    if (t > Date.now() + 15 * MIN && !taken) slots.push(t);
   }
   return slots;
 }
@@ -454,7 +501,7 @@ export function setStock(pharmacyId: string, medId: string, qty: number): number
 
 export type BookResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' };
 
-/** Books a slot. A slot that is already booked (and not cancelled) can't be booked again. */
+/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. */
 export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
@@ -462,13 +509,39 @@ export function bookAppointment(input: {
   start: number;
   reason: string;
 }): BookResult {
-  const taken = state.appointments.some(
-    (a) => a.doctorId === input.doctorId && a.start === input.start && a.status !== 'cancelled',
-  );
-  if (taken) return { ok: false, reason: 'slot-taken' };
-  const appointment: Appointment = { ...input, id: uid('a'), status: 'booked' };
+  const doctor = byId(state.doctors, input.doctorId);
+  if (!doctor || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
+    return { ok: false, reason: 'slot-taken' };
+  }
+  const appointment: Appointment = {
+    ...input,
+    id: uid('a'),
+    minutes: doctor.workingHours.slotMinutes,
+    status: 'booked',
+  };
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
   return { ok: true, appointment };
+}
+
+export type SetHoursResult = { ok: true; outsideHours: number } | { ok: false; reason: 'invalid' | 'not-found' };
+
+/**
+ * The doctor sets the working days and hours. Appointments already booked stay, even outside the new hours;
+ * `outsideHours` says how many upcoming ones are, so the doctor can deal with them.
+ */
+export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Date.now()): SetHoursResult {
+  if (!byId(state.doctors, doctorId)) return { ok: false, reason: 'not-found' };
+  if (!validWorkingHours(hours)) return { ok: false, reason: 'invalid' };
+  const next: WorkingHours = { slotMinutes: hours.slotMinutes, days: hours.days.map((d) => (d ? { ...d } : null)) };
+  setState((s) => ({ ...s, doctors: s.doctors.map((d) => (d.id === doctorId ? { ...d, workingHours: next } : d)) }));
+  const outsideHours = state.appointments.filter(
+    (a) =>
+      a.doctorId === doctorId &&
+      (a.status === 'booked' || a.status === 'arrived') &&
+      a.start > now &&
+      !fitsWorkingHours(next, a.start, a.minutes ?? 30),
+  ).length;
+  return { ok: true, outsideHours };
 }
 
 /** The statuses an appointment can move from, for each new status. */
@@ -572,6 +645,7 @@ export function addDoctorAccount(input: {
     price: input.price,
     rating: 0,
     verification: 'pending',
+    workingHours: defaultWorkingHours(),
     license: { ...input.license, submittedAt: Date.now() },
   };
   const account: Account = {

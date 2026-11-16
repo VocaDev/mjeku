@@ -22,6 +22,7 @@ import type {
   AppointmentStatus,
   BookResult,
   ConfirmResult,
+  DayHours,
   Doctor,
   License,
   MedRequest,
@@ -31,14 +32,18 @@ import type {
   Pharmacy,
   RemoveMedicineResult,
   Reservation,
+  SetHoursResult,
   VerificationKind,
   VerificationStatus,
+  WorkingHours,
 } from './demo';
 
 // ---------- types and helpers screens can use ----------
 
 export type { Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor, License, MedRequest, Medicine, Pharmacy };
-export type { MedicineInput, MedicineWrite, RemoveMedicineResult, VerificationKind, VerificationStatus };
+export type { DayHours, MedicineInput, MedicineWrite, RemoveMedicineResult, SetHoursResult };
+export type { VerificationKind, VerificationStatus, WorkingHours };
+export { SLOT_OPTIONS } from './demo';
 export type { Reservation, ReservationStatus } from './demo';
 export type { Role } from '../config/test-users';
 export { HOLD_MS, isOpenReservation, startOfDay } from './demo';
@@ -379,14 +384,27 @@ export async function getDoctor(id: string): Promise<Doctor | null> {
   return demo.byId(demo.getState().doctors, id) ?? null;
 }
 
-/** Free 30-minute slots for a doctor on one day (`dayStart` = local midnight), in the future only. */
+/** Free slots for a doctor on one day (`dayStart` = local midnight), from the hours the doctor set, in the future only. */
 export async function listFreeSlots(doctorId: string, dayStart: number): Promise<number[]> {
   return demo.freeSlots(demo.getState(), doctorId, dayStart);
 }
 
-/** Books a free slot. `slot-taken` if somebody booked it first: a slot is never booked twice. */
+/** Books a free slot. `slot-taken` if somebody booked it first or it is not one of the doctor's free slots: a slot is never booked twice. */
 export async function bookAppointment(input: BookInput): Promise<BookResult> {
   return demo.bookAppointment(input);
+}
+
+/** The days and hours a doctor works, and how long an appointment lasts. */
+export async function getWorkingHours(doctorId: string): Promise<WorkingHours | null> {
+  return demo.byId(demo.getState().doctors, doctorId)?.workingHours ?? null;
+}
+
+/**
+ * The doctor sets their own working days and hours (MVP 13). Free slots follow from them.
+ * Appointments already booked stay; `outsideHours` counts the upcoming ones that fall outside the new hours.
+ */
+export async function setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult> {
+  return demo.setWorkingHours(doctorId, hours);
 }
 
 /** The patient cancels a booked appointment. The slot is free again. */

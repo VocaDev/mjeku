@@ -129,11 +129,19 @@ Merr: id. Kthen: mjekun ose `null`.
 
 **`listFreeSlots(doctorId, dayStart)`** · MVP 7, 13
 Merr: mjekun dhe fillimin e ditës (mesnata vendore). Kthen: fillimet e orëve të lira.
-Rregulla: sot orët janë çdo 30 minuta, 09:00–16:00; kur mjeku të caktojë vetë orarin (MVP 13), orët vijnë nga orari i tij. Një orë është e lirë vetëm nëse s'ka termin `booked`/`arrived`/`done`/`noshow` në të (i anuluari e liron) dhe fillon më shumë se 15 minuta nga tani.
+Rregulla: orët vijnë nga orari që mjeku e ka caktuar vetë (`getWorkingHours`): ditët e punës, nga-deri për secilën, dhe gjatësia e terminit (15, 20, 30, 45 ose 60 min). Dita pa orar nuk ka orë të lira. Një orë është e lirë vetëm nëse s'ka termin `booked`/`arrived`/`done`/`noshow` në të (i anuluari e liron) dhe fillon më shumë se 15 minuta nga tani.
+
+**`getWorkingHours(doctorId)`** · MVP 13
+Merr: mjekun. Kthen: `{ slotMinutes, days }` ose `null`. `days` ka 7 vende (0 = e diel, si `Date.getDay()`); secili është `{ from, to }` në minuta pas mesnatës (09:00 = 540) ose `null` kur mjeku nuk punon atë ditë. Mjeku i ri fillon me të hënën–të shtunën 09:00–16:00, termine 30 min.
+Rregulla: e lexon kushdo që e sheh profilin e mjekut; orët e lira e përdorin vetë.
+
+**`setWorkingHours(doctorId, hours)`** · MVP 13
+Merr: mjekun (nga sesioni) dhe `hours` në formën e mësipërme. Kthen: `{ ok: true, outsideHours }` ose `{ ok: false, reason }` me `'invalid'` ose `'not-found'`.
+Rregulla: vetëm mjeku i vet. E vlefshme: gjatësia është një nga 15/20/30/45/60, çdo ditë pune fillon para se të mbarojë, në hapa 5 minutash, dhe nxë të paktën një termin. **Terminet që janë caktuar tashmë nuk preken**, edhe nëse bien jashtë orarit të ri; `outsideHours` tregon sa terminet e ardhshme (`booked`/`arrived`) janë jashtë orarit, që mjeku t'i trajtojë vetë. Çdo termin ruan gjatësinë e vet kur caktohet, kështu që ndryshimi i gjatësisë nuk e prish të vjetrin. Një orë është e lirë vetëm nëse nuk përputhet me asnjë termin tjetër (jo vetëm fillim i njëjtë).
 
 **`bookAppointment(input)`** · MVP 7
 Merr: `doctorId`, `start`, `reason` (deri 120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
-Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`.
+Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut.
 
 **`cancelAppointment(id)`** · MVP 7
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
