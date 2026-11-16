@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
@@ -27,12 +28,12 @@ export default function PharmacyStock() {
 
   const step = (medId: string, next: number) => {
     haptic.tick();
-    void setStock(phId, medId, next);
+    void setStock(phId, medId, next, user.name);
   };
 
   return (
     <Screen>
-      <Muted>Pacientët ju gjejnë vetëm për barnat që keni në stok. Mbajeni të saktë.</Muted>
+      <Muted>Pacientët ju gjejnë vetëm për barnat që keni në stok. Mbajeni të saktë. Çdo ndryshim ruhet te historiku (ora lart djathtas); prek një bar për historikun e tij.</Muted>
 
       <TextInput
         value={query}
@@ -56,6 +57,7 @@ export default function PharmacyStock() {
               strength={m.strength}
               form={m.form}
               stripe={n === 0 ? c.red : n <= 2 ? c.amber : c.green}
+              onPress={() => router.push({ pathname: '/pharmacy/stock-history', params: { medId: m.id } })}
               right={
                 <View style={st.stepper}>
                   <Pressable

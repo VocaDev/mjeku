@@ -135,7 +135,7 @@ export default function PharmacyReservations() {
                 destructive: true,
                 onPress: () => {
                   haptic.warning();
-                  void cancelReservation(r.id);
+                  void cancelReservation(r.id, 'pharmacy');
                 },
               },
             ])
