@@ -34,9 +34,9 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 
 ### 3. Një skedar i vetëm për të dhënat, dhe lista për Hatën
 
-- [ ] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
-- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
-- [ ] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
+- [x] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
+- [x] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
+- [x] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
 
 **Gati kur:** asnjë ekran nuk e përdor `demo.ts` drejtpërdrejt, dhe Hata e ka marrë listën.
 

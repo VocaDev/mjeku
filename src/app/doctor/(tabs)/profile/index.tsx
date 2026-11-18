@@ -1,12 +1,12 @@
 import { useUser } from '@/auth/AuthContext';
 import { ProfileScreen } from '@/components/ProfileScreen';
 import { Card, Eyebrow, Muted } from '@/components/ui';
-import { byId, useDemo } from '@/data/demo';
+import { getDoctor } from '@/data/api';
+import { useQuery } from '@/lib/useApi';
 
 export default function DoctorProfile() {
   const user = useUser();
-  const s = useDemo();
-  const d = byId(s.doctors, user.linkedId ?? 'd1');
+  const { data: d } = useQuery(() => getDoctor(user.linkedId ?? 'd1'), [user.linkedId]);
   return (
     <ProfileScreen>
       {d ? (

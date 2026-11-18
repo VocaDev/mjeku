@@ -1,7 +1,8 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useUser } from '@/auth/AuthContext';
-import { startOfDay, useDemo } from '@/data/demo';
+import { listDoctorAppointments, startOfDay } from '@/data/api';
+import { useQuery } from '@/lib/useApi';
 import { useColors } from '@/theme';
 
 const DAY = 86_400_000;
@@ -9,18 +10,12 @@ const DAY = 86_400_000;
 export default function DoctorTabs() {
   const c = useColors();
   const user = useUser();
-  const s = useDemo();
   const docId = user.linkedId ?? 'd1';
   const today = startOfDay();
+  const { data: todays = [] } = useQuery(() => listDoctorAppointments(docId, today, today + DAY), [docId, today]);
 
   // Badge on "Sot": patients still to see today.
-  const left = s.appointments.filter(
-    (a) =>
-      a.doctorId === docId &&
-      a.start >= today &&
-      a.start < today + DAY &&
-      (a.status === 'booked' || a.status === 'arrived'),
-  ).length;
+  const left = todays.filter((a) => a.status === 'booked' || a.status === 'arrived').length;
 
   return (
     <NativeTabs tintColor={c.blue}>

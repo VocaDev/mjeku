@@ -1,12 +1,12 @@
 import { useUser } from '@/auth/AuthContext';
 import { ProfileScreen } from '@/components/ProfileScreen';
 import { Card, Eyebrow, Muted } from '@/components/ui';
-import { byId, useDemo } from '@/data/demo';
+import { getPharmacy } from '@/data/api';
+import { useQuery } from '@/lib/useApi';
 
 export default function PharmacyProfile() {
   const user = useUser();
-  const s = useDemo();
-  const ph = byId(s.pharmacies, user.linkedId ?? 'ph1');
+  const { data: ph } = useQuery(() => getPharmacy(user.linkedId ?? 'ph1'), [user.linkedId]);
   return (
     <ProfileScreen>
       {ph ? (

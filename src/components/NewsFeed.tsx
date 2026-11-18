@@ -6,8 +6,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, Share, StyleShe
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, Segmented } from '@/components/ui';
-import { NEWS_SOURCES, SCOPE_LABEL, type NewsItem, type NewsScope } from '@/data/news';
-import { useNews } from '@/data/useNews';
+import { NEWS_SOURCES, SCOPE_LABEL, useNews, type NewsItem, type NewsScope } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';

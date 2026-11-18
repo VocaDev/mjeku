@@ -5,9 +5,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { Button, Chip, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { byId, reserve, useDemo, type Reservation } from '@/data/demo';
+import { getMedicine, getPharmacy, reserve, type Reservation } from '@/data/api';
 import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function ReserveSheet() {
@@ -15,12 +16,12 @@ export default function ReserveSheet() {
   const st = useStyles();
   const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
   const user = useUser();
-  const s = useDemo();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
   const [sent, setSent] = useState<Reservation | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const med = byId(s.medicines, medId);
-  const ph = byId(s.pharmacies, pharmacyId);
+  const { data: med } = useQuery(() => getMedicine(medId), [medId]);
+  const { data: ph } = useQuery(() => getPharmacy(pharmacyId), [pharmacyId]);
   if (!med || !ph) return null;
 
   if (sent) {
@@ -70,11 +71,19 @@ export default function ReserveSheet() {
       <Button
         label="Dërgo rezervimin"
         variant="green"
-        onPress={() => {
+        disabled={busy}
+        onPress={async () => {
+          setBusy(true);
+          const reservation = await reserve({
+            medId: med.id,
+            pharmacyId: ph.id,
+            patientId: user.id,
+            patientName: shortName(user.name),
+            forWhom,
+          });
+          setBusy(false);
           haptic.success();
-          setSent(
-            reserve({ medId: med.id, pharmacyId: ph.id, patientId: user.id, patientName: shortName(user.name), forWhom }),
-          );
+          setSent(reservation);
         }}
       />
       <Muted style={{ fontSize: 13, textAlign: 'center' }}>

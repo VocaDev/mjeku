@@ -4,10 +4,11 @@ import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill } from '@/components/status';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Button, Card, Empty, Eyebrow, Muted, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
-import { freeSlots, setAppointmentStatus, startOfDay, useDemo, type Appointment } from '@/data/demo';
+import { listDoctorAppointments, listFreeSlots, setAppointmentStatus, startOfDay, type Appointment } from '@/data/api';
 import { dayLabel, firstName, greeting, hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, fixed, makeStyles, useColors } from '@/theme';
@@ -18,24 +19,25 @@ export default function DoctorToday() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
-  const { refreshing, onRefresh } = useRefresh();
   const now = useNow();
   const docId = user.linkedId ?? 'd1';
   const today = startOfDay();
+  const { data, refresh } = useQuery(
+    () => Promise.all([listDoctorAppointments(docId, today, today + DAY), listFreeSlots(docId, today)]),
+    [docId, today, now],
+  );
+  const { refreshing, onRefresh } = useRefresh(refresh);
 
-  const todays = s.appointments
-    .filter((a) => a.doctorId === docId && a.start >= today && a.start < today + DAY && a.status !== 'cancelled')
-    .sort((a, b) => a.start - b.start);
+  const [todays = [], slots = []] = data ?? [];
   const done = todays.filter((a) => a.status === 'done').length;
-  const free = freeSlots(s, docId, today).length;
+  const free = slots.length;
   const next = todays.find((a) => a.status === 'booked' || a.status === 'arrived');
 
-  const set = (a: Appointment, status: Appointment['status']) => {
+  const set = (a: Appointment, status: 'arrived' | 'noshow' | 'done') => {
     if (status === 'done') haptic.success();
     else if (status === 'noshow') haptic.warning();
     else haptic.tick();
-    setAppointmentStatus(a.id, status);
+    void setAppointmentStatus(a.id, status);
   };
 
   const actions = (a: Appointment) => {
@@ -91,7 +93,7 @@ export default function DoctorToday() {
       ) : null}
 
       <SectionTitle>Dita</SectionTitle>
-      {refreshing ? (
+      {refreshing || !data ? (
         <>
           <Skeleton lines={2} />
           <Skeleton lines={2} />

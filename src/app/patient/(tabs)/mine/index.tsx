@@ -5,16 +5,18 @@ import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { Button, Card, Empty, MedLabel, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import {
-  byId,
+  cancelAppointment,
   cancelReservation,
   closeRequest,
   isOpenReservation,
-  setAppointmentStatus,
-  useDemo,
-} from '@/data/demo';
+  listPatientAppointments,
+  listPatientRequests,
+  listPatientReservations,
+} from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { addToCalendar, share, showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles, useColors } from '@/theme';
@@ -23,19 +25,22 @@ export default function Mine() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
-  const { refreshing, onRefresh } = useRefresh();
+  const { data, refresh } = useQuery(
+    () =>
+      Promise.all([
+        listPatientRequests(user.id),
+        listPatientReservations(user.id),
+        listPatientAppointments(user.id),
+      ]),
+    [user.id],
+  );
+  const { refreshing, onRefresh } = useRefresh(refresh);
   const now = useNow();
 
-  const requests = s.requests.filter((r) => r.patientId === user.id && r.status === 'open');
-  const reservations = s.reservations.filter((r) => r.patientId === user.id);
-  const appointments = s.appointments
-    .filter((a) => a.patientId === user.id && a.status !== 'cancelled')
-    .sort((a, b) => a.start - b.start);
-
+  const [requests = [], reservations = [], appointments = []] = data ?? [];
   const nothing = !requests.length && !reservations.length && !appointments.length;
 
-  if (refreshing) {
+  if (refreshing || !data) {
     return (
       <Screen refreshing onRefresh={onRefresh}>
         <Skeleton />
@@ -56,12 +61,8 @@ export default function Mine() {
 
       {requests.length ? <SectionTitle>Po kërkoj</SectionTitle> : null}
       {requests.map((r) => {
-        const med = byId(s.medicines, r.medId);
-        if (!med) return null;
-        const yes = Object.entries(r.answers)
-          .filter(([, a]) => a === 'has')
-          .map(([pid]) => byId(s.pharmacies, pid))
-          .filter((p) => !!p);
+        const med = r.medicine;
+        const yes = r.haveIt;
         return (
           <Card key={r.id} style={{ borderColor: c.amber }}>
             <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.amber} />
@@ -85,16 +86,15 @@ export default function Mine() {
             ) : (
               <Muted>Ende pa përgjigje · dërguar {timeAgo(r.createdAt)}</Muted>
             )}
-            <Button label="Mbyll kërkesën" small variant="ghost" onPress={() => closeRequest(r.id)} />
+            <Button label="Mbyll kërkesën" small variant="ghost" onPress={() => void closeRequest(r.id)} />
           </Card>
         );
       })}
 
       {reservations.length ? <SectionTitle>Rezervimet</SectionTitle> : null}
       {reservations.map((r) => {
-        const med = byId(s.medicines, r.medId);
-        const ph = byId(s.pharmacies, r.pharmacyId);
-        if (!med || !ph) return null;
+        const med = r.medicine;
+        const ph = r.pharmacy;
         const active = isOpenReservation(r);
         const open = () => router.push({ pathname: '/patient/reservation/[id]', params: { id: r.id } });
         return (
@@ -118,7 +118,7 @@ export default function Mine() {
                         destructive: true,
                         onPress: () => {
                           haptic.warning();
-                          cancelReservation(r.id);
+                          void cancelReservation(r.id);
                         },
                       },
                     ])
@@ -138,14 +138,13 @@ export default function Mine() {
 
       {appointments.length ? <SectionTitle>Terminet</SectionTitle> : null}
       {appointments.map((a) => {
-        const d = byId(s.doctors, a.doctorId);
-        if (!d) return null;
+        const d = a.doctor;
         const upcoming = a.status === 'booked' && a.start > now;
         const calendar = () =>
           addToCalendar({ title: `Vizitë: ${d.name}`, start: a.start, location: `${d.clinic}, ${d.address}, Mitrovicë` });
         const cancel = () => {
           haptic.warning();
-          setAppointmentStatus(a.id, 'cancelled');
+          void cancelAppointment(a.id);
         };
         return (
           <Card

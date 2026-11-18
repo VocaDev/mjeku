@@ -1,5 +1,5 @@
 import { Pill } from '@/components/ui';
-import type { AppointmentStatus, ReservationStatus } from '@/data/demo';
+import type { AppointmentStatus, ReservationStatus } from '@/data/api';
 import { useColors, type Palette } from '@/theme';
 
 type Look = { label: string; color: string; bg: string };

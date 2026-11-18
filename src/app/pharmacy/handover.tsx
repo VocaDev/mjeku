@@ -4,20 +4,20 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { byId, handOver, useDemo } from '@/data/demo';
+import { getReservation, handOverReservation } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function HandoverSheet() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useDemo();
   const [done, setDone] = useState(false);
 
-  const r = byId(s.reservations, id);
-  const med = r && byId(s.medicines, r.medId);
-  if (!r || !med) return null;
+  const { data: r } = useQuery(() => getReservation(id), [id]);
+  if (!r) return null;
+  const med = r.medicine;
 
   // Only a confirmed reservation is handed over.
   if (!done && r.status !== 'confirmed') {
@@ -59,10 +59,10 @@ export default function HandoverSheet() {
       <Button
         label="Dorëzo"
         variant="green"
-        onPress={() => {
+        onPress={async () => {
           haptic.success();
-          handOver(r.id);
-          setDone(true);
+          const res = await handOverReservation(r.id);
+          if (res === 'ok') setDone(true);
         }}
       />
       <Button label="Jo tani" variant="ghost" onPress={() => router.back()} />

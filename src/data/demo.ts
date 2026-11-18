@@ -1,6 +1,6 @@
-// In-memory demo data + actions shared by all three roles.
+// In-memory demo data + rules shared by all roles.
 // Everything here is fictional demo data. It resets on reload; Supabase replaces it later.
-import { useEffect, useSyncExternalStore } from 'react';
+// Only src/data/api.ts imports this file: screens go through api.ts.
 
 export type Medicine = {
   id: string;
@@ -81,7 +81,7 @@ export type Appointment = {
   status: AppointmentStatus;
 };
 
-type State = {
+export type State = {
   medicines: Medicine[];
   pharmacies: Pharmacy[];
   doctors: Doctor[];
@@ -185,14 +185,17 @@ function setState(update: (s: State) => State) {
   listeners.forEach((l) => l());
 }
 
-function subscribe(listener: () => void) {
+/** Calls `listener` after every change to the demo data. Returns the function that stops listening. */
+export function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-/** Read the whole demo state. Derive lists with useMemo in the component. */
-export function useDemo(): State {
-  return useSyncExternalStore(subscribe, () => state, () => state);
+/** The whole demo state, as it is right now. */
+export function getState(): State {
+  return state;
 }
 
 let counter = 0;
@@ -270,11 +273,15 @@ export function reserve(input: {
   return reservation;
 }
 
-function patchReservation(id: string, from: ReservationStatus[], patch: Partial<Reservation>) {
+/** Changes a reservation only if it is in one of the `from` statuses. Returns whether it changed. */
+function patchReservation(id: string, from: ReservationStatus[], patch: Partial<Reservation>): boolean {
+  const r = byId(state.reservations, id);
+  if (!r || !from.includes(r.status)) return false;
   setState((s) => ({
     ...s,
-    reservations: s.reservations.map((x) => (x.id === id && from.includes(x.status) ? { ...x, ...patch } : x)),
+    reservations: s.reservations.map((x) => (x.id === id ? { ...x, ...patch } : x)),
   }));
+  return true;
 }
 
 export type ConfirmResult = 'ok' | 'no-stock' | 'not-pending';
@@ -289,20 +296,20 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
 }
 
 /** The pharmacy can't give it, for example because it ran out. */
-export function rejectReservation(id: string, now = Date.now()) {
-  patchReservation(id, ['pending'], { status: 'rejected', closedAt: now });
+export function rejectReservation(id: string, now = Date.now()): boolean {
+  return patchReservation(id, ['pending'], { status: 'rejected', closedAt: now });
 }
 
 /** The patient cancels before handover. A held box is free again. */
-export function cancelReservation(id: string, now = Date.now()) {
-  patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now });
+export function cancelReservation(id: string, now = Date.now()): boolean {
+  return patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now });
 }
 
 /** Handover with the code: the held box leaves the stock for good. */
-export function handOver(id: string, now = Date.now()) {
+export function handOver(id: string, now = Date.now()): boolean {
+  const r = byId(state.reservations, id);
+  if (!r || r.status !== 'confirmed') return false;
   setState((s) => {
-    const r = byId(s.reservations, id);
-    if (!r || r.status !== 'confirmed') return s;
     const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
     return {
       ...s,
@@ -310,27 +317,21 @@ export function handOver(id: string, now = Date.now()) {
       reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
     };
   });
+  return true;
 }
 
 const isDue = (r: Reservation, now: number) =>
   r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
 
 /** Confirmed reservations not picked up in 2 hours expire, and their box is free again. The backend does this with pg_cron. */
-export function expireDue(now = Date.now()) {
-  if (!state.reservations.some((r) => isDue(r, now))) return;
+export function expireDue(now = Date.now()): number {
+  const due = state.reservations.filter((r) => isDue(r, now)).length;
+  if (!due) return 0;
   setState((s) => ({
     ...s,
     reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt } : r)),
   }));
-}
-
-/** Checks for expired reservations every 30 seconds while the app is open. */
-export function useReservationExpiry() {
-  useEffect(() => {
-    expireDue();
-    const timer = setInterval(() => expireDue(), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  return due;
 }
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {
@@ -350,8 +351,10 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
   return request;
 }
 
-/** A pharmacy answers a broadcast. "has" also marks at least one box in stock so the patient can reserve. */
-export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no') {
+/** A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve. */
+export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
+  const open = byId(state.requests, requestId);
+  if (!open || open.status !== 'open') return false;
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
@@ -368,41 +371,77 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
       ),
     };
   });
+  return true;
 }
 
-export function closeRequest(requestId: string) {
+export function closeRequest(requestId: string): boolean {
+  const open = byId(state.requests, requestId);
+  if (!open || open.status !== 'open') return false;
   setState((s) => ({
     ...s,
     requests: s.requests.map((r) => (r.id === requestId ? { ...r, status: 'closed' } : r)),
   }));
+  return true;
 }
 
-/** The stock can't go below the boxes held for confirmed reservations. */
-export function setStock(pharmacyId: string, medId: string, qty: number) {
+/** The stock can't go below the boxes held for confirmed reservations. Returns the quantity that was stored. */
+export function setStock(pharmacyId: string, medId: string, qty: number): number {
+  const stored = Math.max(heldCount(state, pharmacyId, medId), qty);
   setState((s) => ({
     ...s,
-    stock: {
-      ...s.stock,
-      [pharmacyId]: { ...s.stock[pharmacyId], [medId]: Math.max(heldCount(s, pharmacyId, medId), qty) },
-    },
+    stock: { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [medId]: stored } },
   }));
+  return stored;
 }
 
+export type BookResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' };
+
+/** Books a slot. A slot that is already booked (and not cancelled) can't be booked again. */
 export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
   patientName: string;
   start: number;
   reason: string;
-}): Appointment {
+}): BookResult {
+  const taken = state.appointments.some(
+    (a) => a.doctorId === input.doctorId && a.start === input.start && a.status !== 'cancelled',
+  );
+  if (taken) return { ok: false, reason: 'slot-taken' };
   const appointment: Appointment = { ...input, id: uid('a'), status: 'booked' };
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
-  return appointment;
+  return { ok: true, appointment };
 }
 
-export function setAppointmentStatus(id: string, status: AppointmentStatus) {
+/** The statuses an appointment can move from, for each new status. */
+const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, AppointmentStatus[]> = {
+  arrived: ['booked'],
+  noshow: ['booked'],
+  done: ['arrived'],
+  cancelled: ['booked'],
+};
+
+/** Moves an appointment to a new status. Returns false when it is missing or can't move there. */
+export function setAppointmentStatus(id: string, status: Exclude<AppointmentStatus, 'booked'>): boolean {
+  const a = byId(state.appointments, id);
+  if (!a || !APPOINTMENT_FROM[status].includes(a.status)) return false;
   setState((s) => ({
     ...s,
-    appointments: s.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
+    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status } : x)),
   }));
+  return true;
+}
+
+// ---------- accounts ----------
+
+/** Patients who registered in this session. The test accounts live in src/config/test-users.ts. */
+export type Account = { id: string; name: string; email: string; password: string };
+const accounts: Account[] = [];
+
+export const findAccount = (email: string) => accounts.find((a) => a.email === email);
+
+export function addAccount(input: { name: string; email: string; password: string }): Account {
+  const account: Account = { id: uid('u'), ...input };
+  accounts.push(account);
+  return account;
 }

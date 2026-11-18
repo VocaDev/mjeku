@@ -11,7 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { useStackOptions } from '@/components/nav';
-import { useReservationExpiry } from '@/data/demo';
+import { useReservationExpiry } from '@/lib/useApi';
 import { useColors, useIsDark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();

@@ -5,20 +5,19 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { ReservationPill } from '@/components/status';
 import { SwipeRow } from '@/components/SwipeRow';
-import { Button, Card, Empty, Muted, Screen, SectionTitle } from '@/components/ui';
+import { Button, Card, Empty, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import {
-  availableCount,
-  byId,
   cancelReservation,
   confirmReservation,
   isOpenReservation,
+  listPharmacyReservations,
   rejectReservation,
-  useDemo,
-  type Reservation,
-} from '@/data/demo';
+  type ReservationDetail,
+} from '@/data/api';
 import { hhmm, timeAgo, timeLeft } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -28,13 +27,22 @@ export default function PharmacyReservations() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
   const now = useNow(30_000);
   const phId = user.linkedId ?? 'ph1';
+  const { data } = useQuery(() => listPharmacyReservations(phId), [phId]);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const mine = s.reservations.filter((r) => r.pharmacyId === phId);
+  if (!data) {
+    return (
+      <Screen>
+        <Skeleton />
+        <Skeleton lines={2} />
+      </Screen>
+    );
+  }
+
+  const mine = data;
   const pending = mine.filter((r) => r.status === 'pending');
   const confirmed = mine
     .filter((r) => r.status === 'confirmed')
@@ -43,11 +51,10 @@ export default function PharmacyReservations() {
     .filter((r) => !isOpenReservation(r))
     .sort((a, b) => (b.closedAt ?? b.createdAt) - (a.closedAt ?? a.createdAt));
 
-  const medOf = (r: Reservation) => byId(s.medicines, r.medId);
   const handover = (id: string) => router.push({ pathname: '/pharmacy/handover', params: { id } });
 
-  const confirm = (r: Reservation) => {
-    const result = confirmReservation(r.id);
+  const confirm = async (r: ReservationDetail) => {
+    const result = await confirmReservation(r.id);
     if (result === 'ok') {
       haptic.success();
       return;
@@ -58,9 +65,9 @@ export default function PharmacyReservations() {
     }
   };
 
-  const reject = (r: Reservation) => {
+  const reject = (r: ReservationDetail) => {
     haptic.warning();
-    rejectReservation(r.id);
+    void rejectReservation(r.id);
   };
 
   const onCode = (text: string) => {
@@ -79,16 +86,16 @@ export default function PharmacyReservations() {
     setError(match ? 'Ky rezervim ende nuk është konfirmuar.' : 'Asnjë rezervim i konfirmuar me këtë kod.');
   };
 
-  const pendingCard = (r: Reservation) => {
-    const med = medOf(r);
-    const free = availableCount(s, phId, r.medId);
+  const pendingCard = (r: ReservationDetail) => {
+    const med = r.medicine;
+    const free = r.freeUnits;
     return (
-      <SwipeRow key={r.id} label="Konfirmo" color={c.green} onAction={() => confirm(r)}>
+      <SwipeRow key={r.id} label="Konfirmo" color={c.green} onAction={() => void confirm(r)}>
         <Card
           style={st.pending}
           onLongPress={() =>
             showActions(`${med?.name} · ${r.patientName}`, [
-              { label: 'Konfirmo', onPress: () => confirm(r) },
+              { label: 'Konfirmo', onPress: () => void confirm(r) },
               { label: 'Refuzo', destructive: true, onPress: () => reject(r) },
             ])
           }>
@@ -103,7 +110,7 @@ export default function PharmacyReservations() {
             {free ? `Të lira në raft: ${free}` : 'Asnjë copë e lirë në sistem. Kontrolloni raftin.'}
           </Text>
           <View style={st.actions}>
-            <Button label="Konfirmo" variant="green" style={{ flex: 1 }} onPress={() => confirm(r)} />
+            <Button label="Konfirmo" variant="green" style={{ flex: 1 }} onPress={() => void confirm(r)} />
             <Button label="Refuzo" variant="ghost" style={{ flex: 1 }} onPress={() => reject(r)} />
           </View>
         </Card>
@@ -111,8 +118,8 @@ export default function PharmacyReservations() {
     );
   };
 
-  const confirmedCard = (r: Reservation) => {
-    const med = medOf(r);
+  const confirmedCard = (r: ReservationDetail) => {
+    const med = r.medicine;
     const expiresAt = r.expiresAt ?? now;
     const left = expiresAt - now;
     return (
@@ -128,7 +135,7 @@ export default function PharmacyReservations() {
                 destructive: true,
                 onPress: () => {
                   haptic.warning();
-                  cancelReservation(r.id);
+                  void cancelReservation(r.id);
                 },
               },
             ])
@@ -182,7 +189,7 @@ export default function PharmacyReservations() {
       {closed.map((r) => (
         <Card key={r.id} style={st.compact}>
           <View style={{ flex: 1 }}>
-            <Text style={st.medNameSmall}>{medOf(r)?.name}</Text>
+            <Text style={st.medNameSmall}>{r.medicine.name}</Text>
             <Muted>
               {r.patientName} · {hhmm(r.closedAt ?? r.createdAt)}
             </Muted>

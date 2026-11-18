@@ -1,33 +1,59 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
-import type { TestUser } from '@/config/test-users';
+import {
+  register as apiRegister,
+  signIn as apiSignIn,
+  signOut as apiSignOut,
+  type Credentials,
+  type RegisterInput,
+  type RegisterResult,
+  type SignInResult,
+  type User,
+} from '@/data/api';
 
 type AuthState = {
-  user: TestUser | null;
+  user: User | null;
   /** Last signed-in user, kept for one render after sign-out so guarded screens can unmount cleanly. */
-  lastUser: TestUser | null;
-  signIn: (user: TestUser) => void;
-  signOut: () => void;
+  lastUser: User | null;
+  /** Checks the email and password, and on success signs the person in. */
+  signIn: (credentials: Credentials) => Promise<SignInResult>;
+  /** Creates a patient account and signs it in. */
+  register: (input: RegisterInput) => Promise<RegisterResult>;
+  signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
 // Session lives in memory for now: a reload logs you out. Persist it once real auth lands.
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<TestUser | null>(null);
-  const [lastUser, setLastUser] = useState<TestUser | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [lastUser, setLastUser] = useState<User | null>(null);
+
+  const start = useCallback((next: User) => {
+    setUser(next);
+    setLastUser(next);
+  }, []);
 
   const value = useMemo<AuthState>(
     () => ({
       user,
       lastUser,
-      signIn: (next) => {
-        setUser(next);
-        setLastUser(next);
+      signIn: async (credentials) => {
+        const res = await apiSignIn(credentials);
+        if (res.ok) start(res.user);
+        return res;
       },
-      signOut: () => setUser(null),
+      register: async (input) => {
+        const res = await apiRegister(input);
+        if (res.ok) start(res.user);
+        return res;
+      },
+      signOut: async () => {
+        await apiSignOut();
+        setUser(null);
+      },
     }),
-    [user, lastUser],
+    [user, lastUser, start],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
@@ -39,7 +65,7 @@ export function useAuth() {
 }
 
 /** For screens that only render when signed in (guarded routes). */
-export function useUser(): TestUser {
+export function useUser(): User {
   const { lastUser } = useAuth();
   if (!lastUser) throw new Error('No signed-in user');
   return lastUser;

@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { Icon, MedLabel, Muted, Pill, Screen, Segmented } from '@/components/ui';
-import { heldCount, searchMedicines, setStock, useDemo } from '@/data/demo';
+import { getStock, setStock } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, useColors } from '@/theme';
 
 const FILTERS = ['Të gjitha', 'Pa stok', 'Kërkohen'] as const;
@@ -13,27 +14,20 @@ export default function PharmacyStock() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
   const phId = user.linkedId ?? 'ph1';
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState(0);
+  const { data } = useQuery(() => getStock(phId, query), [phId, query]);
 
-  const qty = (medId: string) => s.stock[phId]?.[medId] ?? 0;
-  const demand = (medId: string) => s.requests.filter((r) => r.status === 'open' && r.medId === medId).length;
-  const held = (medId: string) => heldCount(s, phId, medId);
-
-  const list = useMemo(() => {
-    const base = query.trim() ? searchMedicines(s, query) : s.medicines;
-    return base.filter((m) => {
-      if (filter === 1) return (s.stock[phId]?.[m.id] ?? 0) === 0;
-      if (filter === 2) return s.requests.some((r) => r.status === 'open' && r.medId === m.id);
-      return true;
-    });
-  }, [s, query, filter, phId]);
+  const list = (data ?? []).filter((line) => {
+    if (filter === 1) return line.qty === 0;
+    if (filter === 2) return line.demand > 0;
+    return true;
+  });
 
   const step = (medId: string, next: number) => {
     haptic.tick();
-    setStock(phId, medId, next);
+    void setStock(phId, medId, next);
   };
 
   return (
@@ -52,12 +46,9 @@ export default function PharmacyStock() {
       />
       <Segmented values={[...FILTERS]} index={filter} onChange={setFilter} />
 
-      {list.length ? null : <Muted style={{ textAlign: 'center', marginTop: 12 }}>Asgjë këtu.</Muted>}
+      {!data || list.length ? null : <Muted style={{ textAlign: 'center', marginTop: 12 }}>Asgjë këtu.</Muted>}
 
-      {list.map((m) => {
-        const n = qty(m.id);
-        const d = demand(m.id);
-        const h = held(m.id);
+      {list.map(({ medicine: m, qty: n, demand: d, held: h }) => {
         return (
           <View key={m.id} style={{ gap: 6 }}>
             <MedLabel

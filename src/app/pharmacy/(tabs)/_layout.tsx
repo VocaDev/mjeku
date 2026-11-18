@@ -1,17 +1,18 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useUser } from '@/auth/AuthContext';
-import { useDemo } from '@/data/demo';
+import { getPharmacySummary } from '@/data/api';
+import { useQuery } from '@/lib/useApi';
 import { useColors } from '@/theme';
 
 export default function PharmacyTabs() {
   const c = useColors();
   const user = useUser();
-  const s = useDemo();
   const phId = user.linkedId ?? 'ph1';
+  const { data: summary } = useQuery(() => getPharmacySummary(phId), [phId]);
 
-  const fresh = s.requests.filter((r) => r.status === 'open' && !r.answers[phId]).length;
-  const pending = s.reservations.filter((r) => r.pharmacyId === phId && r.status === 'pending').length;
+  const fresh = summary?.newRequests ?? 0;
+  const pending = summary?.toConfirm ?? 0;
 
   return (
     <NativeTabs tintColor={c.green}>

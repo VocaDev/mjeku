@@ -3,11 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { ReservationPill } from '@/components/status';
-import { Button, Card, Empty, Eyebrow, Icon, MedLabel, Muted, Screen } from '@/components/ui';
-import { byId, cancelReservation, isOpenReservation, useDemo, type Reservation } from '@/data/demo';
+import { Button, Card, Empty, Eyebrow, Icon, MedLabel, Muted, Screen, Skeleton } from '@/components/ui';
+import { cancelReservation, getReservation, isOpenReservation, type Reservation } from '@/data/api';
 import { hhmm, km, timeLeft } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { share } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -29,19 +30,26 @@ export default function ReservationScreen() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useDemo();
   const now = useNow(30_000);
-  const r = byId(s.reservations, id);
-  const med = r && byId(s.medicines, r.medId);
-  const ph = r && byId(s.pharmacies, r.pharmacyId);
+  const { data: r } = useQuery(() => getReservation(id), [id]);
 
-  if (!r || !med || !ph) {
+  if (r === undefined) {
+    return (
+      <Screen>
+        <Skeleton />
+        <Skeleton lines={2} />
+      </Screen>
+    );
+  }
+  if (!r) {
     return (
       <Screen>
         <Empty title="Rezervimi nuk u gjet" />
       </Screen>
     );
   }
+  const med = r.medicine;
+  const ph = r.pharmacy;
 
   const findAgain = () => router.replace({ pathname: '/patient/medicine/[id]', params: { id: med.id } });
   const expiresAt = r.expiresAt ?? now;
@@ -112,7 +120,7 @@ export default function ReservationScreen() {
           variant="danger"
           onPress={() => {
             haptic.warning();
-            cancelReservation(r.id);
+            void cancelReservation(r.id);
           }}
         />
       ) : null}

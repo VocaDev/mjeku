@@ -4,8 +4,9 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'rea
 
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, Eyebrow, Muted, Screen, Title } from '@/components/ui';
-import { ROLE_LABEL, TEST_PASSWORD, TEST_USERS, findTestUser, looksLikeEmail, type Role } from '@/config/test-users';
+import { ROLE_LABEL, getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
 const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor';
@@ -17,16 +18,16 @@ export default function Login() {
   const { signIn } = useAuth();
   const params = useLocalSearchParams<{ role?: string }>();
   const role: Role = isRole(params.role) ? params.role : 'patient';
-  const test = TEST_USERS[role];
+  const { data: test } = useQuery(() => getDemoAccount(role), [role]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const submit = () => {
-    const user = findTestUser(role, email);
-    if (!user || password !== TEST_PASSWORD) {
+  const submit = async () => {
+    const res = await signIn({ email, password, role });
+    if (!res.ok) {
       haptic.error();
       setError('Email-i ose fjalëkalimi nuk është i saktë.');
       return;
@@ -34,7 +35,6 @@ export default function Login() {
     setError(null);
     haptic.success();
     // The route guard in _layout sends the user to their own dashboard.
-    signIn(user);
   };
 
   const ready = looksLikeEmail(email) && password.length > 0;
@@ -83,29 +83,31 @@ export default function Login() {
           returnKeyType="go"
           style={[st.input, error && { borderColor: c.red }]}
           accessibilityLabel="Fjalëkalimi"
-          onSubmitEditing={submit}
+          onSubmitEditing={() => void submit()}
         />
 
         {error ? <Text style={st.error}>{error}</Text> : null}
 
-        <Button label="Hyr" onPress={submit} disabled={!ready} />
+        <Button label="Hyr" onPress={() => void submit()} disabled={!ready} />
 
-        <Card style={st.testCard}>
-          <Eyebrow>Llogari test</Eyebrow>
-          <Text style={st.testLine}>
-            {test.name} · {test.email} · fjalëkalimi {TEST_PASSWORD}
-          </Text>
-          <Button
-            label="Plotëso llogarinë test"
-            variant="ghost"
-            small
-            onPress={() => {
-              setEmail(test.email);
-              setPassword(TEST_PASSWORD);
-              setError(null);
-            }}
-          />
-        </Card>
+        {test ? (
+          <Card style={st.testCard}>
+            <Eyebrow>Llogari test</Eyebrow>
+            <Text style={st.testLine}>
+              {test.name} · {test.email} · fjalëkalimi {test.password}
+            </Text>
+            <Button
+              label="Plotëso llogarinë test"
+              variant="ghost"
+              small
+              onPress={() => {
+                setEmail(test.email);
+                setPassword(test.password);
+                setError(null);
+              }}
+            />
+          </Card>
+        ) : null}
       </Screen>
     </KeyboardAvoidingView>
   );

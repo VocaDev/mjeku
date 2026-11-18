@@ -3,11 +3,12 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { PharmacyActions } from '@/components/PharmacyActions';
-import { Button, Card, Empty, Icon, MedLabel, Muted, Pill, Screen, SectionTitle, Stamp } from '@/components/ui';
-import { broadcastRequest, byId, pharmaciesWith, useDemo } from '@/data/demo';
+import { Button, Card, Empty, Icon, MedLabel, Muted, Pill, Screen, SectionTitle, Skeleton, Stamp } from '@/components/ui';
+import { broadcastRequest, getMedicine, listPatientRequests, pharmaciesWithMedicine } from '@/data/api';
 import { km, shortName, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { call, directions, showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 export default function MedicineScreen() {
@@ -15,9 +16,18 @@ export default function MedicineScreen() {
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const user = useUser();
-  const s = useDemo();
 
-  const med = byId(s.medicines, id);
+  const { data: med } = useQuery(() => getMedicine(id), [id]);
+  const { data: list } = useQuery(() => pharmaciesWithMedicine(id), [id]);
+  const { data: requests } = useQuery(() => listPatientRequests(user.id), [user.id]);
+  if (med === undefined || !list) {
+    return (
+      <Screen>
+        <Skeleton />
+        <Skeleton lines={2} />
+      </Screen>
+    );
+  }
   if (!med) {
     return (
       <Screen>
@@ -26,8 +36,7 @@ export default function MedicineScreen() {
     );
   }
 
-  const list = pharmaciesWith(s, med.id);
-  const openRequest = s.requests.find((r) => r.medId === med.id && r.patientId === user.id && r.status === 'open');
+  const openRequest = requests?.find((r) => r.medId === med.id);
   const reserve = (pharmacyId: string) =>
     router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
 
@@ -101,7 +110,7 @@ export default function MedicineScreen() {
                   icon={<Icon ios="megaphone.fill" md="campaign" color={fixed.onAmber} size={20} />}
                   onPress={() => {
                     haptic.success();
-                    broadcastRequest({ medId: med.id, patientId: user.id, patientName: shortName(user.name) });
+                    void broadcastRequest({ medId: med.id, patientId: user.id, patientName: shortName(user.name) });
                   }}
                 />
               </>

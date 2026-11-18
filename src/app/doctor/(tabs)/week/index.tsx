@@ -2,9 +2,10 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill } from '@/components/status';
-import { Card, Muted, Screen, SectionTitle } from '@/components/ui';
-import { freeSlots, startOfDay, useDemo } from '@/data/demo';
+import { Card, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
+import { listDoctorAppointments, listFreeSlots, startOfDay } from '@/data/api';
 import { dayLabel, hhmm, relativeDay } from '@/lib/format';
+import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles } from '@/theme';
 
@@ -13,21 +14,33 @@ const DAY = 86_400_000;
 export default function DoctorWeek() {
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
-  const { refreshing, onRefresh } = useRefresh();
   const docId = user.linkedId ?? 'd1';
   const today = startOfDay();
 
   const days = Array.from({ length: 7 }, (_, i) => today + i * DAY).filter((d) => new Date(d).getDay() !== 0);
+  const { data, refresh } = useQuery(
+    () =>
+      Promise.all(
+        days.map(async (d) => ({
+          day: d,
+          list: await listDoctorAppointments(docId, d, d + DAY),
+          free: (await listFreeSlots(docId, d)).length,
+        })),
+      ),
+    [docId, today],
+  );
+  const { refreshing, onRefresh } = useRefresh(refresh);
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <Muted>7 ditët në vijim.</Muted>
-      {days.map((d) => {
-        const list = s.appointments
-          .filter((a) => a.doctorId === docId && a.start >= d && a.start < d + DAY && a.status !== 'cancelled')
-          .sort((a, b) => a.start - b.start);
-        const free = freeSlots(s, docId, d).length;
+      {!data ? (
+        <>
+          <Skeleton lines={2} />
+          <Skeleton lines={2} />
+        </>
+      ) : null}
+      {data?.map(({ day: d, list, free }) => {
         return (
           <View key={d} style={{ gap: 8 }}>
             <SectionTitle right={<Muted>{free} orë të lira</Muted>}>

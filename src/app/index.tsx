@@ -4,7 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Body, Card, Icon, Muted, Screen } from '@/components/ui';
-import { TEST_USERS, type Role } from '@/config/test-users';
+import { getDemoAccount, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
@@ -41,10 +41,11 @@ export default function RoleChooser() {
   const st = useStyles();
   const { signIn } = useAuth();
 
-  const open = (role: Role) => {
+  const open = async (role: Role) => {
     if (QUICK_LOGIN) {
-      haptic.success();
-      signIn(TEST_USERS[role]);
+      const account = await getDemoAccount(role);
+      const res = await signIn({ email: account.email, password: account.password, role });
+      if (res.ok) haptic.success();
       return;
     }
     router.push({ pathname: '/login', params: { role } });
@@ -65,7 +66,7 @@ export default function RoleChooser() {
       {ROLES.map((r) => (
         <Card
           key={r.role}
-          onPress={() => open(r.role)}
+          onPress={() => void open(r.role)}
           accessibilityLabel={r.title}
           style={st.roleCard}>
           <View style={[st.roleIcon, { backgroundColor: roleColor(c, r.role) }]}>
