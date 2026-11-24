@@ -1,0 +1,65 @@
+/*
+ * Web only: on the phone global stylesheets are ignored and the system draws the tab bar.
+ *
+ * The web version of NativeTabs (expo-router) is a dark pill fixed over the top of the screen. It covers the
+ * titles, cuts off a fifth tab, and in light mode writes the dark active label on its dark background.
+ * Here it becomes a tab bar at the bottom, like on the phone. The colours mirror src/theme.ts.
+ */
+:root {
+  --mjeku-tabs-bg: #ffffff;
+  --mjeku-tabs-line: #e3e0d6;
+  --mjeku-tabs-text: #5b6660;
+  --mjeku-tabs-active-bg: #e3e0d6;
+  --mjeku-tabs-active-text: #14211b;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mjeku-tabs-bg: #19211d;
+    --mjeku-tabs-line: #2a3430;
+    --mjeku-tabs-text: #a3ada7;
+    --mjeku-tabs-active-bg: #2a3430;
+    --mjeku-tabs-active-text: #ecefea;
+  }
+}
+
+[role='tablist'][aria-label='Main'] {
+  position: static;
+  order: 1; /* after the screen */
+  transform: none;
+  flex-shrink: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 56px;
+  border-radius: 0;
+  border-top: 1px solid var(--mjeku-tabs-line);
+  background-color: var(--mjeku-tabs-bg);
+}
+
+[role='tablist'][aria-label='Main'] ~ [role='tabpanel'] {
+  min-height: 0;
+}
+
+[role='tablist'][aria-label='Main'] > [role='tab'] {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+[role='tablist'][aria-label='Main'] > [role='tab'][data-state='active'] {
+  background-color: var(--mjeku-tabs-active-bg);
+}
+
+[role='tablist'][aria-label='Main'] > [role='tab'] span {
+  font-size: 13px;
+}
+
+[role='tablist'][aria-label='Main'] > [role='tab'][data-state='inactive'] span {
+  color: var(--mjeku-tabs-text);
+}
+
+/* Ink on every role: the amber and green tints are too faint on a light bar. */
+[role='tablist'][aria-label='Main'] > [role='tab'][data-state='active'] span {
+  font-weight: 700;
+  color: var(--mjeku-tabs-active-text);
+}
