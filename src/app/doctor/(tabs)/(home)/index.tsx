@@ -88,7 +88,7 @@ export default function DoctorToday() {
       <View style={st.stats}>
         <Stat value={todays.length} label="Termine sot" color={c.blue} />
         <Stat value={done} label="Të kryera" color={c.green} />
-        <Stat value={free} label="Orë të lira" />
+        <Stat value={free} label="Termine të lira" />
       </View>
 
       {next ? (

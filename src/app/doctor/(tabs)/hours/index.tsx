@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { Button, Card, Chip, Icon, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { SLOT_OPTIONS, getWorkingHours, listFreeSlots, setWorkingHours, startOfDay, type DayHours, type WorkingHours } from '@/data/api';
-import { minutesLabel } from '@/lib/format';
+import { freeSlotsLabel, minutesLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
@@ -136,7 +136,7 @@ export default function DoctorHours() {
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <Muted>
         Pacientët rezervojnë vetëm brenda këtyre orëve. {workingDays} ditë pune në javë
-        {week ? `, ${freeThisWeek} orë të lira në 7 ditët e ardhshme` : ''}.
+        {week ? `, ${freeSlotsLabel(freeThisWeek)} në 7 ditët e ardhshme` : ''}.
       </Muted>
       <View style={{ gap: 6 }} accessibilityLiveRegion="polite">
         {status}

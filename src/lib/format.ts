@@ -30,6 +30,9 @@ export const timeAgo = (t: number) => {
   return h === 1 ? 'para 1 ore' : `para ${h} orësh`;
 };
 
+/** How many appointments can still be booked: "1 termin i lirë", "5 termine të lira". A slot is not an hour. */
+export const freeSlotsLabel = (n: number) => (n === 1 ? '1 termin i lirë' : `${n} termine të lira`);
+
 export const km = (n: number) => `${n.toFixed(1).replace('.', ',')} km`;
 
 /** "Arbër Demo" -> "Arbër D." (what a pharmacy or doctor sees) */
