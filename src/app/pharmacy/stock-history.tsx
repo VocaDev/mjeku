@@ -10,10 +10,15 @@ import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles, useColors } from '@/theme';
 
-const REASON: Record<StockReason, string> = {
-  manual: 'NDRYSHUAR',
+const REASON: Record<Exclude<StockReason, 'manual'>, string> = {
   handover: 'DORËZIM',
   request: 'KËRKESË',
+};
+
+/** A change by hand is named by its direction; the other changes by what caused them. */
+const changeLabel = (reason: StockReason, delta: number) => {
+  if (reason !== 'manual') return REASON[reason];
+  return delta > 0 ? 'SHTUAR' : delta < 0 ? 'ULUR' : 'NDRYSHUAR';
 };
 
 export default function StockHistory() {
@@ -71,7 +76,7 @@ export default function StockHistory() {
                   <Text style={st.change} maxFontSizeMultiplier={1.3}>
                     {m.before} → {m.after}
                   </Text>
-                  <Pill label={REASON[m.reason]} color={c.ink} bg={m.reason === 'manual' ? c.amberSoft : c.line} />
+                  <Pill label={changeLabel(m.reason, m.after - m.before)} color={c.ink} bg={m.reason === 'manual' ? c.amberSoft : c.line} />
                 </View>
               </Card>
             );
