@@ -118,13 +118,13 @@ export default function DoctorToday() {
               <View style={[st.rail, isNext && { backgroundColor: c.blue }]} />
               <Card
                 style={[st.item, isNext && { borderColor: c.blue, borderWidth: 2 }]}
-                onLongPress={markable(a) || a.status === 'arrived' ? () => menu(a) : undefined}>
+                onLongPress={markable(a) || a.status === 'arrived' ? () => menu(a) : undefined}
+                footer={actions(a)}>
                 <View style={st.rowBetween}>
                   <Text style={st.name}>{a.patientName}</Text>
                   <AppointmentPill status={a.status} />
                 </View>
                 <Muted>{a.reason || 'Pa arsye të shënuar'}</Muted>
-                {actions(a)}
               </Card>
             </View>
           );
