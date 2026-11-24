@@ -253,6 +253,15 @@ const stock: State['stock'] = {
 
 const now = Date.now();
 
+// Today's appointments are placed around the moment the app opens, on the half hour, so the demo looks
+// right at any time of day: two finished ones, one that has just started (the doctor can mark it) and two to come.
+const SLOT = 30 * MIN;
+const currentSlot = startOfDay() + Math.floor((now - startOfDay()) / SLOT) * SLOT;
+const slotsAgo = (n: number) => currentSlot - n * SLOT;
+/** The first half hour at least `hours` from now, kept inside today. `room` = how many later ones must still fit after it. */
+const inHours = (hours: number, room = 0) =>
+  Math.min(startOfDay() + Math.ceil((now + hours * HOUR - startOfDay()) / SLOT) * SLOT, at(0, 23, 30) - room * SLOT);
+
 // Registrations waiting for the admin (the queue in the admin area). They are not public until approved.
 const pendingPharmacies: Pharmacy[] = [
   {
@@ -318,14 +327,14 @@ const seed: State = {
     { id: 'n-s6', recipientId: 'u-patient', kind: 'info', title: 'Mirë se erdhe në Mjeku', body: 'Këtu shfaqen njoftimet për rezervimet, kërkesat dhe terminet e tua.', at: now - HOUR, read: false },
   ],
   appointments: [
-    { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: at(0, 9, 0), reason: 'Kontroll i tensionit', status: 'done' },
-    { id: 'a-s2', doctorId: 'd1', patientId: 'p-x6', patientName: 'Driton S.', start: at(0, 9, 30), reason: 'Kollë që 10 ditë', status: 'done' },
-    { id: 'a-s3', doctorId: 'd1', patientId: 'p-x7', patientName: 'Teuta H.', start: at(0, 11, 0), reason: 'Analiza e gjakut, rezultatet', status: 'booked' },
-    { id: 'a-s4', doctorId: 'd1', patientId: 'p-x8', patientName: 'Ardit V.', start: at(0, 12, 30), reason: 'Dhimbje fyti', status: 'booked' },
-    { id: 'a-s5', doctorId: 'd1', patientId: 'p-x9', patientName: 'Lule G.', start: at(0, 14, 0), reason: 'Recetë për terapinë e rregullt', status: 'booked' },
+    { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: slotsAgo(3), reason: 'Kontroll i tensionit', status: 'done' },
+    { id: 'a-s2', doctorId: 'd1', patientId: 'p-x6', patientName: 'Driton S.', start: slotsAgo(2), reason: 'Kollë që 10 ditë', status: 'done' },
+    { id: 'a-s3', doctorId: 'd1', patientId: 'p-x7', patientName: 'Teuta H.', start: slotsAgo(0), reason: 'Analiza e gjakut, rezultatet', status: 'booked' },
+    { id: 'a-s4', doctorId: 'd1', patientId: 'p-x8', patientName: 'Ardit V.', start: inHours(1, 1), reason: 'Dhimbje fyti', status: 'booked' },
+    { id: 'a-s5', doctorId: 'd1', patientId: 'p-x9', patientName: 'Lule G.', start: inHours(2), reason: 'Recetë për terapinë e rregullt', status: 'booked' },
     { id: 'a-s6', doctorId: 'd1', patientId: 'p-x10', patientName: 'Fatmir D.', start: at(1, 10, 0), reason: 'Kontroll pas gripit', status: 'booked' },
     { id: 'a-s7', doctorId: 'd1', patientId: 'p-x11', patientName: 'Vlora A.', start: at(2, 9, 30), reason: 'Vaksinë gripi', status: 'booked' },
-    { id: 'a-s8', doctorId: 'd2', patientId: 'p-x12', patientName: 'Kushtrim B.', start: at(0, 10, 0), reason: 'EKG', status: 'booked' },
+    { id: 'a-s8', doctorId: 'd2', patientId: 'p-x12', patientName: 'Kushtrim B.', start: inHours(1), reason: 'EKG', status: 'booked' },
   ],
 };
 

@@ -32,7 +32,10 @@ export default function DoctorToday() {
   const [todays = [], slots = [], doctor] = data ?? [];
   const done = todays.filter((a) => a.status === 'done').length;
   const free = slots.length;
-  const next = todays.find((a) => a.status === 'booked' || a.status === 'arrived');
+  const next = todays.find((a) => (a.status === 'booked' || a.status === 'arrived') && a.start > now);
+  // A patient can be marked only once the appointment has started. Until then a booked one has nothing to do.
+  const started = (a: Appointment) => a.start <= now;
+  const markable = (a: Appointment) => a.status === 'booked' && started(a);
 
   const set = (a: Appointment, status: 'arrived' | 'noshow' | 'done') => {
     if (status === 'done') haptic.success();
@@ -42,12 +45,15 @@ export default function DoctorToday() {
   };
 
   const actions = (a: Appointment) => {
-    if (a.status === 'booked') {
+    if (markable(a)) {
       return (
-        <View style={st.actions}>
-          <Button label="Erdhi" small variant="blue" onPress={() => set(a, 'arrived')} />
-          <Button label="Nuk erdhi" small variant="ghost" onPress={() => set(a, 'noshow')} />
-        </View>
+        <>
+          <Text style={st.unmarked}>Ora e terminit ka ardhur: shëno nëse pacienti erdhi.</Text>
+          <View style={st.actions}>
+            <Button label="Erdhi" small variant="blue" onPress={() => set(a, 'arrived')} />
+            <Button label="Nuk erdhi" small variant="ghost" onPress={() => set(a, 'noshow')} />
+          </View>
+        </>
       );
     }
     if (a.status === 'arrived') {
@@ -61,7 +67,7 @@ export default function DoctorToday() {
   };
 
   const menu = (a: Appointment) => {
-    if (a.status === 'booked') {
+    if (markable(a)) {
       showActions(`${hhmm(a.start)} · ${a.patientName}`, [
         { label: 'Erdhi', onPress: () => set(a, 'arrived') },
         { label: 'Nuk erdhi', onPress: () => set(a, 'noshow'), destructive: true },
@@ -112,7 +118,7 @@ export default function DoctorToday() {
               <View style={[st.rail, isNext && { backgroundColor: c.blue }]} />
               <Card
                 style={[st.item, isNext && { borderColor: c.blue, borderWidth: 2 }]}
-                onLongPress={a.status === 'booked' || a.status === 'arrived' ? () => menu(a) : undefined}>
+                onLongPress={markable(a) || a.status === 'arrived' ? () => menu(a) : undefined}>
                 <View style={st.rowBetween}>
                   <Text style={st.name}>{a.patientName}</Text>
                   <AppointmentPill status={a.status} />
@@ -122,7 +128,7 @@ export default function DoctorToday() {
               </Card>
             </View>
           );
-          if (a.status === 'booked')
+          if (markable(a))
             return (
               <SwipeRow key={a.id} label="Erdhi" color={c.blue} onAction={() => set(a, 'arrived')}>
                 {item}
@@ -156,5 +162,6 @@ const useStyles = makeStyles((c) =>
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     name: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink, flex: 1 },
     actions: { flexDirection: 'row', gap: 8, marginTop: 6, flexWrap: 'wrap' },
+    unmarked: { fontFamily: f.bodyBold, fontSize: 14, color: c.ink, marginTop: 4 },
   }),
 );
