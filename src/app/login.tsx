@@ -3,6 +3,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { GATE_REASONS, useFinishSignIn, type GateReason } from '@/auth/gate';
 import { Button, Card, Eyebrow, Muted, Screen, Title } from '@/components/ui';
 import { ROLE_LABEL, getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
@@ -16,10 +17,17 @@ export default function Login() {
   const c = useColors();
   const st = useStyles();
   const { signIn } = useAuth();
-  const params = useLocalSearchParams<{ role?: string }>();
-  // Without a role ("Hyr me email" on the first screen) any account can sign in.
+  const finishSignIn = useFinishSignIn();
+  const params = useLocalSearchParams<{ role?: string; reason?: string }>();
+  // Without a role ("Hyr" on the guest profile, or after a gated action) any account can sign in.
   const role: Role | undefined = isRole(params.role) ? params.role : undefined;
-  const { data: test } = useQuery(async () => (role ? getDemoAccount(role) : null), [role]);
+  // Set when a guest tried something that needs an account (see gate.ts). Those are patient actions.
+  const reason =
+    params.reason && Object.prototype.hasOwnProperty.call(GATE_REASONS, params.reason)
+      ? GATE_REASONS[params.reason as GateReason]
+      : null;
+  const testRole = role ?? (reason ? 'patient' : undefined);
+  const { data: test } = useQuery(async () => (testRole ? getDemoAccount(testRole) : null), [testRole]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState('');
@@ -35,7 +43,7 @@ export default function Login() {
     }
     setError(null);
     haptic.success();
-    // The route guard in _layout sends the user to their own dashboard.
+    finishSignIn(res.user);
   };
 
   const ready = looksLikeEmail(email) && password.length > 0;
@@ -44,7 +52,7 @@ export default function Login() {
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
         <Eyebrow color={roleColor(c, role ?? 'patient')}>{role ? ROLE_LABEL[role] : 'Llogaria'}</Eyebrow>
-        <Title>Hyr me email</Title>
+        <Title>{reason ?? 'Hyr me email'}</Title>
         <Muted>Hyr me email-in dhe fjalëkalimin e llogarisë sate.</Muted>
 
         <TextInput
