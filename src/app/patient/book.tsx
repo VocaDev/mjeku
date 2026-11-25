@@ -3,9 +3,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
+import { usePatient } from '@/auth/AuthContext';
+import { LoginRequired } from '@/components/LoginRequired';
 import { Button, Eyebrow, Icon, Muted, SheetBody } from '@/components/ui';
-import { bookAppointment, getDoctor, startOfDay, type Appointment } from '@/data/api';
+import { bookAppointment, getDoctor, startOfDay, type Appointment, type User } from '@/data/api';
 import { dayLabel, hhmm, relativeDay, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { addToCalendar } from '@/lib/native';
@@ -13,10 +14,14 @@ import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function BookSheet() {
+  const patient = usePatient();
+  return patient ? <BookForm user={patient} /> : <LoginRequired reason="book" sheet />;
+}
+
+function BookForm({ user }: { user: User }) {
   const c = useColors();
   const st = useStyles();
   const params = useLocalSearchParams<{ doctorId: string; start: string; reason?: string }>();
-  const user = useUser();
   const [booked, setBooked] = useState<Appointment | null>(null);
   const [busy, setBusy] = useState(false);
 

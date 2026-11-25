@@ -2,7 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
+import { usePatient } from '@/auth/AuthContext';
 import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import {
@@ -31,7 +31,7 @@ const POPULAR = ['m1', 'm2', 'm8', 'm9', 'm5'];
 export default function PatientHome() {
   const c = useColors();
   const st = useStyles();
-  const user = useUser();
+  const patient = usePatient();
   const [query, setQuery] = useState('');
 
   const { data: results } = useQuery(() => searchMedicines(query), [query]);
@@ -39,7 +39,7 @@ export default function PatientHome() {
   const { coords } = useLocation();
   const onDuty = sortByDistance(onDutyList, coords, (p) => p);
   const { data: medicines = [] } = useQuery(listMedicines, []);
-  const { data: summary } = useQuery(() => getPatientSummary(user.id), [user.id]);
+  const { data: summary } = useQuery(async () => (patient ? getPatientSummary(patient.id) : null), [patient?.id]);
   const activeReservations = summary?.activeReservations ?? 0;
   const replies = summary?.replies ?? 0;
 
@@ -61,9 +61,7 @@ export default function PatientHome() {
         }}
       />
       <Screen>
-        <Eyebrow>
-          {greeting()}, {firstName(user.name)}
-        </Eyebrow>
+        <Eyebrow>{patient ? `${greeting()}, ${firstName(patient.name)}` : greeting()}</Eyebrow>
 
         {Platform.OS === 'web' ? (
           <TextInput

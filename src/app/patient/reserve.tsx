@@ -3,9 +3,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
+import { usePatient } from '@/auth/AuthContext';
+import { LoginRequired } from '@/components/LoginRequired';
 import { Button, Chip, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { getMedicine, getPharmacy, reserve, type Reservation } from '@/data/api';
+import { getMedicine, getPharmacy, reserve, type Reservation, type User } from '@/data/api';
 import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm } from '@/lib/location';
@@ -14,10 +15,14 @@ import { useLocation } from '@/lib/useLocation';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function ReserveSheet() {
+  const patient = usePatient();
+  return patient ? <ReserveForm user={patient} /> : <LoginRequired reason="reserve" sheet />;
+}
+
+function ReserveForm({ user }: { user: User }) {
   const c = useColors();
   const st = useStyles();
   const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
-  const user = useUser();
   const { coords } = useLocation();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
   const [sent, setSent] = useState<Reservation | null>(null);

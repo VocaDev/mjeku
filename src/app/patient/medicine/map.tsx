@@ -1,12 +1,13 @@
 // Map of the pharmacies that have the medicine (from the "Harta" button on the medicine screen).
 // Tap a marker to select the pharmacy; the card at the bottom reserves, calls or gives directions.
 // Uses the default map of the phone (Apple Maps on iPhone, Google Maps on Android): no API key in Expo Go.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAccountScreen } from '@/auth/gate';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { Button, Card, Empty, Muted, Pill, Skeleton } from '@/components/ui';
 import { getMedicine, pharmaciesWithMedicine } from '@/data/api';
@@ -27,6 +28,7 @@ export default function PharmacyMap() {
   const insets = useSafeAreaInsets();
   const { medId } = useLocalSearchParams<{ medId: string }>();
   const { coords, source } = useLocation();
+  const openAccountScreen = useAccountScreen();
   const map = useRef<MapView>(null);
   const [picked, setPicked] = useState<string | null>(null);
 
@@ -55,7 +57,7 @@ export default function PharmacyMap() {
   const sp = selected.pharmacy;
 
   const reserve = (pharmacyId: string) =>
-    router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
+    openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
 
   // What the first view shows: all the pharmacies, and the phone's position if it is near them.
   const points: Coords[] = list.flatMap(({ pharmacy }) => coordsOf(pharmacy.id) ?? []);

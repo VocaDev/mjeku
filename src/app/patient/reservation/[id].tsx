@@ -1,6 +1,8 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { usePatient } from '@/auth/AuthContext';
+import { LoginRequired } from '@/components/LoginRequired';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { ReservationPill } from '@/components/status';
 import { Button, Card, Empty, Eyebrow, Icon, MedLabel, Muted, Screen, Skeleton } from '@/components/ui';
@@ -29,6 +31,10 @@ function closedCopy(r: Reservation, pharmacy: string) {
 }
 
 export default function ReservationScreen() {
+  return usePatient() ? <ReservationDetails /> : <LoginRequired reason="reservation" />;
+}
+
+function ReservationDetails() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();

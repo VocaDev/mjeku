@@ -1,7 +1,8 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
+import { usePatient } from '@/auth/AuthContext';
+import { LoginRequired } from '@/components/LoginRequired';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { Button, Card, Empty, MedLabel, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import {
@@ -12,6 +13,7 @@ import {
   listPatientAppointments,
   listPatientRequests,
   listPatientReservations,
+  type User,
 } from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -24,9 +26,14 @@ import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function Mine() {
+  const patient = usePatient();
+  // Keyed by person, so one patient never sees what was loaded for another.
+  return patient ? <MineList key={patient.id} user={patient} /> : <LoginRequired reason="mine" />;
+}
+
+function MineList({ user }: { user: User }) {
   const c = useColors();
   const st = useStyles();
-  const user = useUser();
   const { coords } = useLocation();
   const { data, refresh } = useQuery(
     () =>
