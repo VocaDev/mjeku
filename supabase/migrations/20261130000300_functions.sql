@@ -45,6 +45,13 @@ begin
 end;
 $$;
 
+-- Keep suggested coordinates private until an admin confirms them.
+create function app_private.provider_point(p_location extensions.geography, p_confirmed boolean)
+returns extensions.geography
+language sql immutable set search_path = '' as $$
+  select case when p_confirmed then p_location else app_private.point(null, null) end
+$$;
+
 create function app_private.km(p_from extensions.geography, p_to extensions.geography) returns numeric
 language sql immutable strict set search_path = '' as $$
   select round((extensions.st_distance(p_from, p_to) / 1000)::numeric, 2)
@@ -107,7 +114,7 @@ create function app_private.pharmacy_json(p_ph public.pharmacies, p_point extens
 returns jsonb language sql stable set search_path = '' as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'id', p_ph.id, 'name', p_ph.name, 'address', p_ph.address, 'phone', p_ph.phone, 'hours', p_ph.hours,
-    'onDuty', p_ph.on_duty, 'verification', p_ph.verification, 'km', coalesce(p_km, app_private.km(p_point, p_ph.location)),
+    'onDuty', p_ph.on_duty, 'verification', p_ph.verification, 'km', coalesce(p_km, app_private.km(p_point, app_private.provider_point(p_ph.location, p_ph.location_confirmed))),
     'latitude', case when p_ph.location_confirmed then extensions.st_y(p_ph.location::extensions.geometry) end,
     'longitude', case when p_ph.location_confirmed then extensions.st_x(p_ph.location::extensions.geometry) end,
     'license', case when app_private.owns_pharmacy(p_ph.id) or app_private.has_role('admin')
@@ -128,7 +135,7 @@ language sql stable set search_path = '' as $$
   select jsonb_strip_nulls(jsonb_build_object(
     'id', p_doc.id, 'name', p_doc.name, 'specialty', p_doc.specialty, 'clinic', p_doc.clinic,
     'address', p_doc.address, 'phone', p_doc.phone, 'price', p_doc.price, 'rating', p_doc.rating,
-    'km', app_private.km(p_point, p_doc.location), 'verification', p_doc.verification,
+    'km', app_private.km(p_point, app_private.provider_point(p_doc.location, p_doc.location_confirmed)), 'verification', p_doc.verification,
     'latitude', case when p_doc.location_confirmed then extensions.st_y(p_doc.location::extensions.geometry) end,
     'longitude', case when p_doc.location_confirmed then extensions.st_x(p_doc.location::extensions.geometry) end,
     'workingHours', app_private.working_hours_json(p_doc.id, p_doc.slot_minutes),
@@ -216,11 +223,12 @@ begin
       'updatedAt', case when p_medicine_id is not null then app_private.ms(s.updated_at) end,
       'latitude', case when p.location_confirmed then extensions.st_y(p.location::extensions.geometry) end,
       'longitude', case when p.location_confirmed then extensions.st_x(p.location::extensions.geometry) end
-    ) order by extensions.st_distance(p.location, v_point), p.id), '[]'::jsonb)
+    ) order by extensions.st_distance(app_private.provider_point(p.location, p.location_confirmed), v_point), p.id), '[]'::jsonb)
     from public.pharmacies as p
     left join public.pharmacy_stock as s on s.pharmacy_id = p.id and s.medicine_id = p_medicine_id
     where p.verification = 'verified' and p.retired_at is null
-      and (p_radius_km is null or extensions.st_dwithin(p.location, v_point, p_radius_km * 1000))
+      and (p_radius_km is null or (p.location_confirmed and extensions.st_dwithin(p.location, v_point, p_radius_km * 1000))
+        or (not p.location_confirmed and extensions.st_dwithin(app_private.point(null, null), v_point, p_radius_km * 1000)))
   );
 end;
 $$;
@@ -234,7 +242,7 @@ begin
   return (
     select coalesce(jsonb_agg(jsonb_build_object('pharmacy', app_private.pharmacy_json(p, v_point),
       'qty', f.units, 'updatedAt', app_private.ms(s.updated_at))
-      order by extensions.st_distance(p.location, v_point), p.id), '[]'::jsonb)
+      order by extensions.st_distance(app_private.provider_point(p.location, p.location_confirmed), v_point), p.id), '[]'::jsonb)
     from public.pharmacy_stock as s
     join public.pharmacies as p on p.id = s.pharmacy_id
     cross join lateral (select app_private.free_units(p.id, s.medicine_id, s.qty) as units) as f
@@ -251,7 +259,7 @@ declare
 begin
   return (
     select coalesce(jsonb_agg(app_private.pharmacy_json(p, v_point)
-       order by extensions.st_distance(p.location, v_point), p.id), '[]'::jsonb)
+       order by extensions.st_distance(app_private.provider_point(p.location, p.location_confirmed), v_point), p.id), '[]'::jsonb)
     from public.pharmacies as p
     where p.verification = 'verified' and p.retired_at is null and p.on_duty
   );
@@ -292,7 +300,7 @@ begin
   return (
     select coalesce(jsonb_agg(app_private.doctor_json(d, v_point) ||
       jsonb_build_object('nextFree', app_private.ms(n.next_free))
-      order by extensions.st_distance(d.location, v_point), d.id), '[]'::jsonb)
+      order by extensions.st_distance(app_private.provider_point(d.location, d.location_confirmed), v_point), d.id), '[]'::jsonb)
     from public.doctors as d
 
     cross join lateral (
@@ -684,8 +692,10 @@ begin
 
   for v_target in
     insert into public.request_targets (request_id, pharmacy_id, distance_km)
-    select v_r.id, p.id, app_private.km(v_point, p.location) from public.pharmacies as p
-    where p.verification = 'verified' and p.retired_at is null and extensions.st_dwithin(p.location, v_point, 5000)
+    select v_r.id, p.id, app_private.km(v_point, app_private.provider_point(p.location, p.location_confirmed)) from public.pharmacies as p
+    where p.verification = 'verified' and p.retired_at is null
+      and ((p.location_confirmed and extensions.st_dwithin(p.location, v_point, 5000))
+        or (not p.location_confirmed and extensions.st_dwithin(app_private.point(null, null), v_point, 5000)))
     order by p.id for share of p
     returning pharmacy_id
   loop

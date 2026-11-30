@@ -38,13 +38,13 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('10000000-0000-4000-8000-000000000001', 'mjeku-sql-patient-a@example.invalid', '{"name":"Arbër Demo"}'),
   ('10000000-0000-4000-8000-000000000002', 'mjeku-sql-patient-b@example.invalid', '{"name":"Blerina Berisha"}'),
   ('10000000-0000-4000-8000-000000000011', 'mjeku-sql-pharmacy-a@example.invalid',
-    '{"account_type":"pharmacy","responsible":"Drita Morina","pharmacyName":"Test Barnatorja A","address":"Rr. A","licenseNumber":"test-pa","licenseFile":"a.pdf"}'),
+    '{"account_type":"pharmacy","responsible":"Drita Morina","pharmacyName":"Test Barnatorja A","address":"Rr. A","licenseNumber":"test-pa","licenseFile":"a.pdf","latitude":41,"longitude":21}'),
   ('10000000-0000-4000-8000-000000000012', 'mjeku-sql-pharmacy-b@example.invalid',
     '{"account_type":"pharmacy","responsible":"Arben Zeqiri","pharmacyName":"Test Barnatorja B","address":"Rr. B","licenseNumber":"test-pb","licenseFile":"b.png"}'),
   ('10000000-0000-4000-8000-000000000013', 'mjeku-sql-pharmacy-pending@example.invalid',
     '{"account_type":"pharmacy","responsible":"Pranverë Kelmendi","pharmacyName":"Test Barnatorja Pending","address":"Rr. C","licenseNumber":"test-pc","licenseFile":"c.jpg"}'),
   ('10000000-0000-4000-8000-000000000021', 'mjeku-sql-doctor-a@example.invalid',
-    '{"account_type":"doctor","name":"Arta Krasniqi","specialty":"Mjeke familjare","clinic":"Test Ordinanca A","licenseNumber":"test-da","licenseFile":"da.pdf"}'),
+    '{"account_type":"doctor","name":"Arta Krasniqi","specialty":"Mjeke familjare","clinic":"Test Ordinanca A","licenseNumber":"test-da","licenseFile":"da.pdf","latitude":41,"longitude":21}'),
   ('10000000-0000-4000-8000-000000000022', 'mjeku-sql-doctor-b@example.invalid',
     '{"account_type":"doctor","name":"Blerim Hoxha","specialty":"Kardiolog","clinic":"Test Ordinanca B","licenseNumber":"test-db","licenseFile":"db.pdf"}'),
   ('10000000-0000-4000-8000-000000000023', 'mjeku-sql-doctor-pending@example.invalid',
@@ -75,6 +75,8 @@ declare
   v_doc_a uuid := current_setting('mjeku_test.doc_a')::uuid;
   v_doc_b uuid := current_setting('mjeku_test.doc_b')::uuid;
   v_med jsonb;
+  v_ph jsonb;
+  v_doc jsonb;
 begin
   if public.approve_verification('pharmacy', v_ph_a, true, false) is distinct from 'not-allowed' then
     raise exception 'approval missing a check succeeded';
@@ -86,6 +88,12 @@ begin
     or public.approve_verification('doctor', v_doc_a, true, true) is distinct from 'ok'
     or public.approve_verification('doctor', v_doc_b, true, true) is distinct from 'ok' then
     raise exception 'provider approval failed';
+  end if;
+  v_ph := public.get_pharmacy(v_ph_a, 42.8914, 20.866);
+  v_doc := public.get_doctor(v_doc_a, 42.8914, 20.866);
+  if (v_ph->>'km')::numeric is distinct from 0 or (v_doc->>'km')::numeric is distinct from 0
+    or v_ph ? 'latitude' or v_doc ? 'latitude' then
+    raise exception 'unconfirmed provider coordinates were used';
   end if;
   if public.set_profile_location('pharmacy', v_ph_a, 42.891, 20.866) is distinct from 'ok'
     or public.set_profile_location('doctor', v_doc_a, 42.892, 20.867) is distinct from 'ok' then
