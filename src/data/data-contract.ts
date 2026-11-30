@@ -1,0 +1,545 @@
+import { looksLikeEmail, type Role, type TestUser } from '../config/test-users';
+import type { Coords } from './geo';
+
+export type Medicine = {
+  id: string;
+  name: string;
+  strength: string;
+  form: string;
+  rx: boolean;
+  aliases: string[];
+};
+
+/** A pharmacy or doctor profile is public only after the admin has checked the licence (MVP 9, 14). */
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+
+/** The licence a pharmacy or doctor uploaded when registering. The file itself is a demo name; Supabase Storage keeps the real one. */
+export type License = {
+  number: string;
+  /** Name of the uploaded file (demo: nothing is really uploaded). */
+  fileName: string;
+  /** Pharmacist in charge, or the doctor's own name. */
+  responsible: string;
+  submittedAt: number;
+  decidedAt?: number;
+  /** Why the admin refused it. */
+  note?: string;
+};
+
+export type Pharmacy = {
+  latitude?: number;
+  longitude?: number;
+  id: string;
+  name: string;
+  address: string;
+  km: number;
+  hours: string;
+  onDuty: boolean;
+  phone: string;
+  verification: VerificationStatus;
+  license?: License;
+};
+
+/** One working day: from and to are minutes after midnight (09:00 = 540). */
+export type DayHours = { from: number; to: number };
+
+/**
+ * When a doctor works: one interval per weekday (`days[0]` is Sunday, like `Date.getDay()`, `null` = not working)
+ * and how long an appointment lasts. Free slots are computed from this (MVP 13).
+ */
+export type WorkingHours = { slotMinutes: number; days: (DayHours | null)[] };
+
+/** Appointment lengths a doctor can choose, in minutes. */
+export const SLOT_OPTIONS = [15, 20, 30, 45, 60];
+
+const MIN_OF_DAY = 24 * 60;
+
+/** Monday to Saturday, 09:00-16:00, 30-minute appointments: what every doctor had before they could set their own. */
+export const defaultWorkingHours = (): WorkingHours => ({
+  slotMinutes: 30,
+  days: [null, ...Array.from({ length: 6 }, () => ({ from: 9 * 60, to: 16 * 60 }))],
+});
+
+/** Whether the hours make sense: a known length, and every working day starts before it ends and fits at least one appointment. */
+export function validWorkingHours(w: WorkingHours): boolean {
+  if (!SLOT_OPTIONS.includes(w.slotMinutes) || w.days.length !== 7) return false;
+  return w.days.every(
+    (d) =>
+      d === null ||
+      (Number.isInteger(d.from) &&
+        Number.isInteger(d.to) &&
+        d.from >= 0 &&
+        d.to <= MIN_OF_DAY &&
+        d.from % 5 === 0 &&
+        d.to % 5 === 0 &&
+        d.to - d.from >= w.slotMinutes),
+  );
+}
+
+export type Doctor = {
+  latitude?: number;
+  longitude?: number;
+  id: string;
+  name: string;
+  specialty: string;
+  clinic: string;
+  address: string;
+  phone: string;
+  km: number;
+  price: number;
+  rating: number;
+  verification: VerificationStatus;
+  license?: License;
+  workingHours: WorkingHours;
+};
+
+/**
+ * Medicine reservation, as agreed in docs/PROPOZIMI-001.md (section 3):
+ * pending -> confirmed (the pharmacy confirms and one box is held for 2 hours) -> picked (handed over with the code).
+ * Or: rejected by the pharmacy, cancelled by the patient before handover, or expired after 2 hours without pickup.
+ */
+export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired';
+export type Reservation = {
+  id: string;
+  code: string;
+  medId: string;
+  pharmacyId: string;
+  patientId: string;
+  patientName: string;
+  forWhom: 'self' | 'other';
+  status: ReservationStatus;
+  createdAt: number;
+  /** Set when the pharmacy confirms. The box is held until expiresAt. */
+  confirmedAt?: number;
+  expiresAt?: number;
+  /** When it was picked up, rejected, cancelled or expired. */
+  closedAt?: number;
+};
+
+export const isOpenReservation = (r: Reservation) => r.status === 'pending' || r.status === 'confirmed';
+
+export type MedRequest = {
+  id: string;
+  medId: string;
+  patientId: string;
+  patientName: string;
+  km: number;
+  createdAt: number;
+  /** pharmacyId -> answer */
+  answers: Record<string, 'has' | 'no'>;
+  status: 'open' | 'closed';
+};
+
+export type AppointmentStatus = 'booked' | 'arrived' | 'done' | 'noshow' | 'cancelled';
+export type Appointment = {
+  id: string;
+  doctorId: string;
+  patientId: string;
+  patientName: string;
+  start: number;
+  /** How long it lasts. Appointments from before doctors set their hours are 30. */
+  minutes?: number;
+  reason: string;
+  status: AppointmentStatus;
+};
+
+/** Why the stock of a medicine changed: the pharmacy set it, a handover took one box, or an "E kemi" answer put one box in. */
+export type StockReason = 'manual' | 'handover' | 'request';
+
+/** One change of a pharmacy's stock: who, when and old -> new (MVP 12). */
+export type StockMovement = {
+  id: string;
+  pharmacyId: string;
+  medId: string;
+  before: number;
+  after: number;
+  reason: StockReason;
+  /** Who did it: the pharmacist's name, or what caused it ("Dorëzim, kodi 6602"). */
+  by: string;
+  at: number;
+};
+
+/** What an in-app notification is about. `info` is anything else (a welcome, a reminder). */
+export type NotificationKind = 'reservation' | 'request' | 'appointment' | 'verification' | 'info';
+
+/**
+ * A notification for one person (MVP 8). `recipientId` is the account id for a patient or the admin, and the pharmacy or
+ * doctor record id for a pharmacy or doctor account: the same ids the other functions use. `route` is the screen it opens.
+ */
+export type AppNotification = {
+  id: string;
+  recipientId: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  at: number;
+  read: boolean;
+  route?: string;
+};
+
+export type ConfirmResult = 'ok' | 'no-stock' | 'not-pending';
+
+export type BookResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' };
+
+export type SetHoursResult = { ok: true; outsideHours: number } | { ok: false; reason: 'invalid' | 'not-found' };
+
+export type VerificationKind = 'pharmacy' | 'doctor';
+
+export type MedicineInput = { name: string; strength: string; form: string; rx: boolean; aliases: string[] };
+
+export type MedicineWrite =
+  | { ok: true; medicine: Medicine }
+  | { ok: false; reason: 'missing-name' | 'duplicate' | 'not-found' };
+
+export type RemoveMedicineResult = 'ok' | 'not-found' | 'in-use';
+
+export type ActionResult = 'ok' | 'not-allowed';
+
+export type MedicineHit = Medicine & {
+  /** How many pharmacies have at least one free box. */
+  pharmacyCount: number;
+};
+
+export type PharmacyAvailability = {
+  updatedAt?: number;
+  pharmacy: Pharmacy;
+  /** Boxes a patient can still reserve there: on the shelf minus the ones held for confirmed reservations. */
+  qty: number;
+};
+
+export type ReserveInput = {
+  medId: string;
+  pharmacyId: string;
+  patientId: string;
+  patientName: string;
+  forWhom: 'self' | 'other';
+};
+
+export type ReservationDetail = Reservation & {
+  medicine: Medicine;
+  pharmacy: Pharmacy;
+  /** Boxes still free to reserve at this pharmacy right now (the pharmacy sees it before confirming). */
+  freeUnits: number;
+};
+
+export type BroadcastInput = { medId: string; patientId: string; patientName: string; lat?: number; lng?: number };
+
+export type PatientRequest = MedRequest & { medicine: Medicine; haveIt: Pharmacy[] };
+
+export type PharmacyRequest = {
+  id: string;
+  medicine: Medicine;
+  patientName: string;
+  /** Distance from the patient to this pharmacy, in km. */
+  km: number;
+  createdAt: number;
+  /** What this pharmacy answered, or null if it hasn't yet. */
+  myAnswer: 'has' | 'no' | null;
+  /** Boxes this pharmacy has in the system. */
+  inStock: number;
+  /** How many other pharmacies already answered "E kemi". */
+  othersHave: number;
+};
+
+export type PatientSummary = {
+  /** Reservations that are pending or confirmed. */
+  activeReservations: number;
+  /** Confirmed reservations, ready to pick up. */
+  readyReservations: number;
+  /** "E kemi" answers on the patient's open requests. */
+  replies: number;
+};
+
+export type PharmacySummary = {
+  /** Open requests this pharmacy hasn't answered. */
+  newRequests: number;
+  /** Pending reservations waiting for confirmation. */
+  toConfirm: number;
+  /** Medicines with 0 in stock. */
+  outOfStock: number;
+};
+
+export type StockLine = {
+  updatedAt?: number;
+  medicine: Medicine;
+  /** Boxes on the shelf, as reported by the pharmacy. */
+  qty: number;
+  /** Boxes held for confirmed reservations. `qty` can't go below this. */
+  held: number;
+  /** Open patient requests for this medicine right now. */
+  demand: number;
+};
+
+export type StockMovementDetail = StockMovement & { medicine: Medicine };
+
+export type DoctorListing = Doctor & {
+  /** Start of the first free slot in the next 7 days, or null. */
+  nextFree: number | null;
+};
+
+export type AppointmentDetail = Appointment & { doctor: Doctor };
+
+export type BookInput = {
+  doctorId: string;
+  patientId: string;
+  patientName: string;
+  /** Start of the slot, in ms since 1970. */
+  start: number;
+  reason: string;
+};
+
+export type User = TestUser;
+
+export type Credentials = {
+  email: string;
+  password: string;
+  /** The role the person picked on the first screen. If given, the account must have that role. */
+  role?: Role;
+};
+
+export type SignInResult = { ok: true; user: User } | { ok: false; reason: 'invalid' };
+
+export type RegisterInput = { name: string; email: string; password: string };
+
+export type AccountProblem = 'missing-name' | 'invalid-email' | 'weak-password' | 'email-taken';
+
+export type RegisterResult = { ok: true; user: User } | { ok: false; reason: AccountProblem };
+
+export type RegisterProviderResult =
+  | { ok: true; user: User }
+  | { ok: false; reason: AccountProblem | 'missing-details' | 'missing-license' };
+
+export type RegisterPharmacyInput = {
+  latitude?: number;
+  longitude?: number;
+  /** The pharmacist in charge: the person who signs in. */
+  responsible: string;
+  email: string;
+  password: string;
+  pharmacyName: string;
+  address: string;
+  phone: string;
+  licenseNumber: string;
+  /** Name of the uploaded licence file, from `attachLicense`. */
+  licenseFile: string;
+};
+
+export type RegisterDoctorInput = {
+  latitude?: number;
+  longitude?: number;
+  name: string;
+  email: string;
+  password: string;
+  specialty: string;
+  clinic: string;
+  address: string;
+  phone: string;
+  /** Visit price in €. Optional: 20 when left out. */
+  price?: number;
+  licenseNumber: string;
+  licenseFile: string;
+};
+
+export type PasswordResetResult = { ok: true } | { ok: false; reason: 'invalid-email' };
+
+export type VerificationItem = {
+  kind: VerificationKind;
+  id: string;
+  name: string;
+  /** Address for a pharmacy, specialty and clinic for a doctor. */
+  subtitle: string;
+  status: VerificationStatus;
+  licenseNumber: string;
+  licenseFile: string;
+  /** Pharmacist in charge, or the doctor. */
+  responsible: string;
+  submittedAt: number;
+  decidedAt?: number;
+  /** Why it was refused. */
+  note?: string;
+};
+
+export type VerificationChecks = { registry: boolean; address: boolean };
+
+export type AdminSummary = {
+  pendingPharmacies: number;
+  pendingDoctors: number;
+  activePharmacies: number;
+  activeDoctors: number;
+  /** "Po kërkoj këtë bar" requests open right now. */
+  openRequests: number;
+  /** Medicines in the catalogue. */
+  medicines: number;
+};
+
+export type PharmacyMedicineAvailability = { medicine: Medicine; qty: number; updatedAt?: number };
+export type PharmacyContact = { phone: string; hours: string };
+export type FavoriteKind = 'medicine' | VerificationKind;
+export type Favorite = { kind: FavoriteKind; targetId: string; createdAt: number };
+export type TimeOff = { id: string; doctorId: string; start: number; end: number; note?: string };
+export type AddTimeOffResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: 'invalid' | 'not-allowed' | 'has-appointments' };
+export type PushPlatform = 'ios' | 'android' | 'web';
+export type UpdatePasswordResult = ActionResult | 'weak-password';
+export type LicenseUpload = { name: string; mimeType: string; data: ArrayBuffer | Blob };
+export type UploadLicenseResult = ActionResult | 'invalid-file';
+export type DataErrorCode = 'limit-reached' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email';
+
+export const MIN_PASSWORD_LENGTH = 6;
+
+/** Fields that can be checked before asking either backend to create the account. */
+export function accountFieldProblem(name: string, email: string, password: string): AccountProblem | null {
+  if (!name.trim()) return 'missing-name';
+  if (!looksLikeEmail(email)) return 'invalid-email';
+  if (password.length < MIN_PASSWORD_LENGTH) return 'weak-password';
+  return null;
+}
+
+export const recipientOf = (user: User): string => user.linkedId ?? user.id;
+
+export function pickupQrPayload({ id, code }: Pick<Reservation, 'id' | 'code'>): string {
+  return `mjeku:pickup:${id}:${code}`;
+}
+
+export function parsePickupQr(text: string): { id: string; code: string } | null {
+  const match = /^mjeku:pickup:([a-zA-Z0-9][a-zA-Z0-9-]{0,127}):([0-9]{4})(?![\s\S])/.exec(text);
+  return match ? { id: match[1], code: match[2] } : null;
+}
+
+export function validCoordinates(lat: unknown, lng: unknown): boolean {
+  return typeof lat === 'number' && lat >= -90 && lat <= 90 &&
+    typeof lng === 'number' && lng >= -180 && lng <= 180;
+}
+
+export function registrationCoords(latitude?: number, longitude?: number): Coords | undefined {
+  if (latitude === undefined && longitude === undefined) return undefined;
+  if (latitude === undefined || longitude === undefined || !validCoordinates(latitude, longitude)) {
+    throw new DataError('not-allowed', 'Koordinatat e profilit nuk janë të vlefshme.');
+  }
+  return { latitude, longitude };
+}
+
+export function validLicenseFile(file: LicenseUpload): boolean {
+  const size = 'byteLength' in file.data ? file.data.byteLength : file.data.size;
+  return !!file.name.trim() && size > 0 && size <= 5 * 1024 * 1024 &&
+    ['image/jpeg', 'image/png', 'application/pdf'].includes(file.mimeType);
+}
+
+export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+const errorMessages: Record<DataErrorCode, string> = {
+  'limit-reached': 'Ke arritur kufirin. Provo përsëri më vonë.',
+  'not-signed-in': 'Hyr në llogari për të vazhduar.',
+  'not-allowed': 'Ky veprim nuk lejohet.',
+  network: 'Nuk pati lidhje me serverin. Kontrollo internetin dhe provo përsëri.',
+  unknown: 'Ndodhi një gabim. Provo përsëri.',
+  'confirm-email': 'Konfirmo adresën e emailit, pastaj hyr në llogari.',
+};
+
+export class DataError extends Error {
+  constructor(readonly code: DataErrorCode, message = errorMessages[code]) {
+    super(message);
+    this.name = 'DataError';
+  }
+}
+
+const HOUR = 60 * 60_000;
+/** How long a confirmed reservation holds the box. */
+export const HOLD_MS = 2 * HOUR;
+
+export function startOfDay(t = Date.now()) {
+  const d = new Date(t);
+  d.setHours(0, 0, 0, 0);
+  return d.getTime();
+}
+
+export interface DataSource {
+  onDataChange(listener: () => void): () => void;
+  listMedicines(): Promise<Medicine[]>;
+  getMedicine(id: string): Promise<Medicine | null>;
+  searchMedicines(query: string): Promise<MedicineHit[]>;
+  pharmaciesWithMedicine(medId: string): Promise<PharmacyAvailability[]>;
+  listOnDutyPharmacies(): Promise<Pharmacy[]>;
+  getPharmacy(id: string): Promise<Pharmacy | null>;
+  reserve(input: ReserveInput): Promise<Reservation>;
+  confirmReservation(id: string): Promise<ConfirmResult>;
+  rejectReservation(id: string): Promise<ActionResult>;
+  cancelReservation(id: string, by?: 'patient' | 'pharmacy'): Promise<ActionResult>;
+  handOverReservation(id: string, code?: string): Promise<ActionResult>;
+  expireReservations(now?: number): Promise<number>;
+  getReservation(id: string): Promise<ReservationDetail | null>;
+  listPatientReservations(patientId: string): Promise<ReservationDetail[]>;
+  listPharmacyReservations(pharmacyId: string): Promise<ReservationDetail[]>;
+  broadcastRequest(input: BroadcastInput): Promise<MedRequest>;
+  answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): Promise<ActionResult>;
+  closeRequest(requestId: string): Promise<ActionResult>;
+  listPatientRequests(patientId: string): Promise<PatientRequest[]>;
+  listPharmacyRequests(pharmacyId: string): Promise<PharmacyRequest[]>;
+  getPatientSummary(patientId: string): Promise<PatientSummary>;
+  getPharmacySummary(pharmacyId: string): Promise<PharmacySummary>;
+  getStock(pharmacyId: string, query?: string): Promise<StockLine[]>;
+  setStock(pharmacyId: string, medId: string, qty: number, by?: string): Promise<number>;
+  listStockHistory(pharmacyId: string, medId?: string): Promise<StockMovementDetail[]>;
+  listDoctors(): Promise<DoctorListing[]>;
+  getDoctor(id: string): Promise<Doctor | null>;
+  listFreeSlots(doctorId: string, dayStart: number): Promise<number[]>;
+  bookAppointment(input: BookInput): Promise<BookResult>;
+  getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
+  setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;
+  cancelAppointment(id: string): Promise<ActionResult>;
+  setAppointmentStatus(
+    id: string,
+    status: 'arrived' | 'noshow' | 'done',
+  ): Promise<ActionResult>;
+  listDoctorAppointments(doctorId: string, from: number, to: number): Promise<Appointment[]>;
+  listPatientAppointments(patientId: string): Promise<AppointmentDetail[]>;
+  signIn(credentials: Credentials): Promise<SignInResult>;
+  register(input: RegisterInput): Promise<RegisterResult>;
+  registerPharmacy(input: RegisterPharmacyInput): Promise<RegisterProviderResult>;
+  registerDoctor(input: RegisterDoctorInput): Promise<RegisterProviderResult>;
+  requestPasswordReset(email: string): Promise<PasswordResetResult>;
+  attachLicense(kind: VerificationKind): Promise<{ fileName: string }>;
+  signOut(): Promise<void>;
+  getDemoAccount(role: Role): Promise<{ name: string; email: string; password: string }>;
+  listVerifications(status?: VerificationStatus): Promise<VerificationItem[]>;
+  getVerification(kind: VerificationKind, id: string): Promise<VerificationItem | null>;
+  approveVerification(
+    kind: VerificationKind,
+    id: string,
+    checks: VerificationChecks,
+  ): Promise<ActionResult>;
+  rejectVerification(kind: VerificationKind, id: string, reason: string): Promise<ActionResult>;
+  getAdminSummary(): Promise<AdminSummary>;
+  addMedicine(input: MedicineInput): Promise<MedicineWrite>;
+  updateMedicine(id: string, input: MedicineInput): Promise<MedicineWrite>;
+  removeMedicine(id: string): Promise<RemoveMedicineResult>;
+  listNotifications(recipientId: string): Promise<AppNotification[]>;
+  getUnreadCount(recipientId: string): Promise<number>;
+  markNotificationRead(id: string): Promise<ActionResult>;
+  markAllNotificationsRead(recipientId: string): Promise<void>;
+  setDataLocation(coords: Coords | null): void;
+  listPharmacyAvailability(pharmacyId: string): Promise<PharmacyMedicineAvailability[]>;
+  adjustStock(pharmacyId: string, medId: string, delta: number, by?: string): Promise<number>;
+  setOnDuty(pharmacyId: string, onDuty: boolean): Promise<ActionResult>;
+  updatePharmacyContact(pharmacyId: string, contact: PharmacyContact): Promise<ActionResult>;
+  findReservationByCode(pharmacyId: string, code: string): Promise<ReservationDetail | null>;
+  findMedicineByBarcode(barcode: string): Promise<Medicine | null>;
+  addMedicineBarcode(medicineId: string, barcode: string): Promise<ActionResult>;
+  listFavorites(): Promise<Favorite[]>;
+  setFavorite(kind: FavoriteKind, targetId: string, on: boolean): Promise<ActionResult>;
+  listRecentSearches(): Promise<string[]>;
+  addRecentSearch(query: string): Promise<ActionResult>;
+  clearRecentSearches(): Promise<void>;
+  addTimeOff(doctorId: string, start: number, end: number, note?: string): Promise<AddTimeOffResult>;
+  removeTimeOff(id: string): Promise<ActionResult>;
+  listTimeOff(doctorId: string, from: number, to: number): Promise<TimeOff[]>;
+  registerPushToken(token: string, platform: PushPlatform): Promise<ActionResult>;
+  unregisterPushToken(token: string): Promise<ActionResult>;
+  deleteAccount(): Promise<ActionResult>;
+  updatePassword(newPassword: string): Promise<UpdatePasswordResult>;
+  uploadLicense(file: LicenseUpload): Promise<UploadLicenseResult>;
+  setProfileLocation(kind: VerificationKind, id: string, lat: number, lng: number): Promise<ActionResult>;
+  restoreSession(): Promise<User | null>;
+  onSessionChange(listener: (user: User | null) => void): () => void;
+}

@@ -2,8 +2,7 @@
 // They are places in Mitrovica (the city all demo addresses are in), placed near the street or
 // neighbourhood of each demo address. Approximate on purpose: the people and businesses are invented.
 //
-// Kept apart from demo.ts so that file stays untouched. With Supabase every pharmacy and doctor row
-// gets a PostGIS `location` column instead (docs/NEVOJAT-E-APLIKACIONIT.md, "Vendndodhja"), and this file goes away.
+// Supabase supplies the coordinates of confirmed providers as they are read.
 
 export type Coords = { latitude: number; longitude: number };
 
@@ -26,7 +25,19 @@ export const DOCTOR_COORDS: Record<string, Coords> = {
   d5: { latitude: 42.919, longitude: 20.87 }, // Rr. Shemsi Ahmeti
 };
 
-/** Coordinates of a demo pharmacy or doctor, or undefined (a place added later has none yet). */
+const liveCoords = new Map<string, Coords | undefined>();
+
+export function rememberCoords(id: string, coords: Coords) {
+  liveCoords.set(id, { ...coords });
+}
+
+/** An explicitly unlocated place must not pick up a seeded location. */
+export function forgetCoords(id: string) {
+  liveCoords.set(id, undefined);
+}
+
+/** Coordinates of a pharmacy or doctor when available. */
 export function coordsOf(id: string): Coords | undefined {
+  if (liveCoords.has(id) || process.env.EXPO_PUBLIC_DATA_SOURCE === 'supabase') return liveCoords.get(id);
   return PHARMACY_COORDS[id] ?? DOCTOR_COORDS[id];
 }
