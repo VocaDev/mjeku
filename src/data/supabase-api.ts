@@ -10,7 +10,7 @@ import type {
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
   SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
 } from './data-contract';
-import { forgetCoords, rememberCoords, type Coords } from './geo';
+import { clearLiveCoords, forgetCoords, rememberCoords, type Coords } from './geo';
 import { createPersonalLists } from './personal-lists';
 import type { SupabaseClientLike, SupabaseErrorLike, SupabaseSessionLike } from './supabase-client';
 import { createSupabaseObservers } from './supabase-observers';
@@ -95,7 +95,8 @@ function hasErrorCode(error: SupabaseErrorLike, ...codes: string[]): boolean {
 function isNetwork(error: unknown, status?: number): boolean {
   if (status === 0) return true;
   if (!isRow(error)) return false;
-  return error.status === 0 || error.statusCode === '0' || error.statusCode === 0 ||
+  return error.name === 'AuthRetryableFetchError' ||
+    error.status === 0 || error.statusCode === '0' || error.statusCode === 0 ||
     (typeof error.message === 'string' && /failed to fetch|fetch failed|network request failed|networkerror|econnreset|enotfound|etimedout|load failed/i.test(error.message));
 }
 
@@ -129,8 +130,13 @@ const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
 export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
   let location = locationParams(undefined, undefined);
-  const observers = createSupabaseObservers(getClient, readProfile);
-  const guest = createPersonalLists(observers.changed);
+  let accountRevision = 0;
+  const observers = createSupabaseObservers(getClient, readProfile, () => {
+    accountRevision++;
+    clearLiveCoords();
+    guest = createPersonalLists(observers.changed);
+  });
+  let guest = createPersonalLists(observers.changed);
 
   async function rpc(name: string, params: Params = {}): Promise<unknown> {
     const { data, error, status } = await call(() => getClient().rpc(name, params));
@@ -149,15 +155,23 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
   }
 
   async function privateRead(name: string, params?: Params): Promise<unknown> {
+    const revision = accountRevision;
     if (!await session()) return null;
     try {
-      return await rpc(name, params);
+      return revision === accountRevision ? await scopedRead(name, params) : null;
     } catch (error) {
       // The user can sign out while a query is in flight.
+      if (revision !== accountRevision) return null;
       if (error instanceof DataError && (error.code === 'not-signed-in' || error.code === 'not-allowed') &&
         !await session()) return null;
       throw error;
     }
+  }
+
+  async function scopedRead(name: string, params?: Params): Promise<unknown> {
+    const revision = accountRevision;
+    const value = await rpc(name, params);
+    return revision === accountRevision ? value : null;
   }
 
   async function write(name: string, params?: Params): Promise<unknown> {
@@ -205,17 +219,17 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
   }
 
   async function signOutLocally() {
-    const { error } = await call(() => getClient().auth.signOut({ scope: 'local' }));
-    if (error && await session()) throw failure(error);
-    observers.publishSession(null);
+    try {
+      const { error } = await call(() => getClient().auth.signOut({ scope: 'local' }));
+      if (error && await session()) throw failure(error);
+    } finally {
+      observers.publishSession(null);
+    }
   }
 
   async function readProfile(activeSession: SupabaseSessionLike): Promise<User | null> {
     const profile = optionalRow<User>(await rpc('get_my_profile'));
-    if (!profile) {
-      if ((await session())?.user.id === activeSession.user.id) await signOutLocally();
-      return null;
-    }
+    if (!profile) return null;
     if (profile.id !== activeSession.user.id || !ROLES.includes(profile.role) ||
       typeof profile.name !== 'string' || typeof profile.email !== 'string' ||
       (profile.linkedId != null && typeof profile.linkedId !== 'string')) {
@@ -239,8 +253,12 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       if (authUser?.identities?.length === 0) return { ok: false, reason: 'email-taken' };
       observers.changed();
       if (!newSession) throw new DataError('confirm-email');
+      observers.leavePreviousAccount(newSession.user.id);
       const user = await readProfile(newSession);
-      if (!user) throw new DataError('not-signed-in');
+      if (!user) {
+        await signOutLocally();
+        throw new DataError('not-signed-in');
+      }
       observers.publishSession(user);
       return { ok: true, user };
     });
@@ -249,9 +267,11 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
   return {
     onDataChange: observers.onDataChange,
     onSessionChange: observers.onSessionChange,
-    async restoreSession() {
-      const activeSession = await session();
-      return activeSession ? await readProfile(activeSession) : null;
+    restoreSession() {
+      return observers.restore(async () => {
+        const activeSession = await session();
+        return activeSession ? await readProfile(activeSession) : null;
+      });
     },
     setDataLocation(coords: Coords | null) {
       const next = locationParams(coords?.latitude, coords?.longitude);
@@ -268,16 +288,16 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     async getMedicine(id) { return optionalRow<Medicine>(await rpc('get_medicine', { p_id: id })); },
     async searchMedicines(query) { return rows<MedicineHit>(await rpc('search_medicines', { p_query: query })); },
     async pharmaciesWithMedicine(medId) {
-      const value = await rpc('pharmacies_with_medicine', { p_med_id: medId, ...location });
+      const value = await scopedRead('pharmacies_with_medicine', { p_med_id: medId, ...location });
       return rows<PharmacyAvailability>(value).map((item) =>
         optionalTimestamp({ ...item, pharmacy: withCoords(requiredRow<Pharmacy>(item.pharmacy)) }),
       );
     },
     async listOnDutyPharmacies() {
-      return rows<Pharmacy>(await rpc('list_on_duty_pharmacies', location)).map(withCoords);
+      return rows<Pharmacy>(await scopedRead('list_on_duty_pharmacies', location)).map(withCoords);
     },
     async getPharmacy(id) {
-      const pharmacy = optionalRow<Pharmacy>(await rpc('get_pharmacy', { p_id: id, ...location }));
+      const pharmacy = optionalRow<Pharmacy>(await scopedRead('get_pharmacy', { p_id: id, ...location }));
       return pharmacy ? withCoords(pharmacy) : null;
     },
     async listPharmacyAvailability(pharmacyId) {
@@ -368,9 +388,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return action('update_pharmacy_contact', { p_pharmacy_id: pharmacyId, p_phone: phone, p_hours: hours });
     },
 
-    async listDoctors() { return rows<DoctorListing>(await rpc('list_doctors', location)).map(withCoords); },
+    async listDoctors() { return rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords); },
     async getDoctor(id) {
-      const doctor = optionalRow<Doctor>(await rpc('get_doctor', { p_id: id, ...location }));
+      const doctor = optionalRow<Doctor>(await scopedRead('get_doctor', { p_id: id, ...location }));
       return doctor ? withCoords(doctor) : null;
     },
     async listFreeSlots(doctorId, dayStart) {
@@ -422,9 +442,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
           throw failure(error);
         }
         if (!data.session) throw new DataError('not-signed-in');
+        observers.leavePreviousAccount(data.session.user.id);
         const user = await readProfile(data.session);
-        if (!user) return { ok: false, reason: 'invalid' };
-        if (role && user.role !== role) {
+        if (!user || (role && user.role !== role)) {
           await signOutLocally();
           return { ok: false, reason: 'invalid' };
         }
@@ -549,8 +569,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     },
     async setProfileLocation(kind, id, lat, lng) {
       if (!validCoordinates(lat, lng)) return 'not-allowed';
+      const revision = accountRevision;
       const outcome = await action('set_profile_location', { p_kind: kind, p_id: id, p_lat: lat, p_lng: lng });
-      if (outcome === 'ok') rememberCoords(id, { latitude: lat, longitude: lng });
+      if (outcome === 'ok' && revision === accountRevision) rememberCoords(id, { latitude: lat, longitude: lng });
       return outcome;
     },
     async getAdminSummary() {

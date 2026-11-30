@@ -27,6 +27,10 @@ export const DOCTOR_COORDS: Record<string, Coords> = {
 
 const liveCoords = new Map<string, Coords | undefined>();
 
+export function clearLiveCoords() {
+  liveCoords.clear();
+}
+
 export function rememberCoords(id: string, coords: Coords) {
   liveCoords.set(id, { ...coords });
 }

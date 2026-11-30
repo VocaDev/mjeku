@@ -7,6 +7,7 @@ const CHANGE_DELAY_MS = 250;
 export function createSupabaseObservers(
   getClient: () => SupabaseClientLike,
   readProfile: (session: SupabaseSessionLike) => Promise<User | null>,
+  clearAccountData: () => void,
 ) {
   const dataListeners = new Set<() => void>();
   const sessionListeners = new Set<(user: User | null) => void>();
@@ -19,6 +20,8 @@ export function createSupabaseObservers(
   let revision = 0;
   let channelNumber = 0;
   let authOperations = 0;
+  let authQueue = Promise.resolve();
+  let restores = 0;
 
   function changed() {
     if (changeTimer || dataListeners.size === 0) return;
@@ -59,9 +62,14 @@ export function createSupabaseObservers(
   function updateChannelUser(id: string | null) {
     if (channelUserId === id) return;
     channelUserId = id;
+    clearAccountData();
     removeChannel();
     connectChannel();
     changed();
+  }
+
+  function leavePreviousAccount(id: string) {
+    if (currentUser && currentUser.id !== id) publishSession(null, id);
   }
 
   function publishSession(user: User | null, id = user?.id ?? null) {
@@ -83,9 +91,10 @@ export function createSupabaseObservers(
     if (authSubscription) return;
     try {
       const { data: { subscription } } = getClient().auth.onAuthStateChange((event, session) => {
-        if (event === 'TOKEN_REFRESHED' && currentUser?.id === session?.user.id) return;
+        if (authOperations > 0 || (event === 'INITIAL_SESSION' && (restores > 0 || currentUser !== undefined))) return;
+        if (event === 'TOKEN_REFRESHED' && session && currentUser?.id === session.user.id) return;
         if (session && currentUser?.id === session.user.id && event !== 'USER_UPDATED') return;
-        const latest = ++revision;
+        let latest = ++revision;
         clearTimeout(profileTimer);
         // Supabase invokes this callback while holding the auth lock.
         profileTimer = setTimeout(() => {
@@ -95,7 +104,8 @@ export function createSupabaseObservers(
             publishSession(null);
             return;
           }
-          updateChannelUser(session.user.id);
+          leavePreviousAccount(session.user.id);
+          latest = revision;
           void readProfile(session).then((user) => {
             if (latest === revision) publishSession(user);
           }).catch(() => {
@@ -114,6 +124,7 @@ export function createSupabaseObservers(
     authSubscription?.unsubscribe();
     authSubscription = undefined;
     currentUser = undefined;
+    if (channelUserId !== null) clearAccountData();
     channelUserId = null;
     revision++;
     clearTimeout(profileTimer);
@@ -122,16 +133,33 @@ export function createSupabaseObservers(
 
   return {
     changed,
+    leavePreviousAccount,
     publishSession,
-    async duringAuth<T>(operation: () => Promise<T>): Promise<T> {
-      authOperations++;
+    async restore(read: () => Promise<User | null>): Promise<User | null> {
+      const latest = revision;
+      restores++;
+      try {
+        const user = await read();
+        if (latest !== revision) return currentUser ?? null;
+        publishSession(user);
+        return user;
+      } finally {
+        restores--;
+      }
+    },
+    duringAuth<T>(operation: () => Promise<T>): Promise<T> {
       revision++;
       clearTimeout(profileTimer);
-      try {
-        return await operation();
-      } finally {
-        authOperations--;
-      }
+      const result = authQueue.then(async () => {
+        authOperations++;
+        try {
+          return await operation();
+        } finally {
+          authOperations--;
+        }
+      });
+      authQueue = result.then(() => {}, () => {});
+      return result;
     },
     onDataChange(listener: () => void) {
       const notify = () => listener();
