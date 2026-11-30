@@ -1,42 +1,82 @@
+import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { Platform, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { usePatient } from '@/auth/AuthContext';
+import { Icon } from '@/components/ui';
 import { getPatientSummary } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
-import { useColors } from '@/theme';
+import { touch, type, useColors } from '@/theme';
 
-// System tab bar: Liquid Glass on iOS 26, Material bottom navigation on Android.
+const TABS = [
+  { name: '(home)', title: 'Barnat', sf: 'pills.fill', md: 'medication' },
+  { name: 'doctors', title: 'Mjekët', sf: 'stethoscope', md: 'stethoscope' },
+  { name: 'mine', title: 'Të miat', sf: 'tray.full.fill', md: 'inventory_2' },
+  { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
+] as const;
+
 export default function PatientTabs() {
   const c = useColors();
-  const patient = usePatient();
-  const { data: summary } = useQuery(async () => (patient ? getPatientSummary(patient.id) : null), [patient?.id]);
+  const reduceMotion = useReducedMotion();
+  const patientId = usePatient()?.id;
+  const { data } = useQuery(async () => (
+    patientId ? { patientId, summary: await getPatientSummary(patientId) } : null
+  ), [patientId]);
 
-  // Badge on "Të miat": pharmacies that answered "E kemi" + reservations ready to pick up.
+  const summary = data && data.patientId === patientId ? data.summary : null;
   const badge = summary ? summary.replies + summary.readyReservations : 0;
 
+  // The SDK 58 NativeTabs web renderer ignores icons.
+  if (Platform.OS === 'web') {
+    return (
+      <Tabs screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: c.ink,
+        tabBarInactiveTintColor: c.muted,
+        tabBarLabelPosition: 'below-icon',
+        tabBarLabelStyle: type.tabLabel,
+        tabBarItemStyle: styles.item,
+        tabBarStyle: { backgroundColor: c.card, borderTopColor: c.line, height: 'auto', minHeight: 74, paddingVertical: 6 },
+        tabBarBadgeStyle: { backgroundColor: c.red, color: c.onRed, fontSize: type.pill.fontSize },
+      }}>
+        {TABS.map(({ name, title, sf, md }) => (
+          <Tabs.Screen key={name} name={name} options={{
+            title,
+            tabBarBadge: name === 'mine' && badge ? badge : undefined,
+            tabBarIcon: ({ focused }) => (
+              <View style={[styles.icon, focused && { backgroundColor: c.greenSoft }]}>
+                <Icon ios={sf} md={md} color={focused ? c.greenText : c.muted} />
+              </View>
+            ),
+          }} />
+        ))}
+      </Tabs>
+    );
+  }
+
   return (
-    <NativeTabs tintColor={c.ink} minimizeBehavior="onScrollDown">
-      <NativeTabs.Trigger name="(home)">
-        <NativeTabs.Trigger.Icon sf="pills.fill" md="medication" />
-        <NativeTabs.Trigger.Label>Barnat</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="news">
-        <NativeTabs.Trigger.Icon sf="newspaper.fill" md="newspaper" />
-        <NativeTabs.Trigger.Label>Lajme</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="doctors">
-        <NativeTabs.Trigger.Icon sf="stethoscope" md="stethoscope" />
-        <NativeTabs.Trigger.Label>Mjekët</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="mine">
-        <NativeTabs.Trigger.Icon sf="tray.full.fill" md="inventory_2" />
-        <NativeTabs.Trigger.Label>Të miat</NativeTabs.Trigger.Label>
-        {badge ? <NativeTabs.Trigger.Badge>{String(badge)}</NativeTabs.Trigger.Badge> : null}
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf="person.crop.circle" md="person" />
-        <NativeTabs.Trigger.Label>Profili</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
+    <NativeTabs
+      tintColor={c.greenText}
+      iconColor={{ default: c.muted, selected: c.greenText }}
+      labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
+      backgroundColor={c.card}
+      indicatorColor={c.greenSoft}
+      badgeBackgroundColor={c.red}
+      badgeTextColor={c.onRed}
+      minimizeBehavior={reduceMotion ? 'never' : 'onScrollDown'}>
+      {TABS.map(({ name, title, sf, md }) => (
+        <NativeTabs.Trigger key={name} name={name}>
+          <NativeTabs.Trigger.Icon sf={sf} md={md} />
+          <NativeTabs.Trigger.Label>{title}</NativeTabs.Trigger.Label>
+          {name === 'mine' && badge ? <NativeTabs.Trigger.Badge>{String(badge)}</NativeTabs.Trigger.Badge> : null}
+        </NativeTabs.Trigger>
+      ))}
     </NativeTabs>
   );
 }
+
+const styles = StyleSheet.create({
+  item: { minHeight: touch.min, minWidth: touch.min },
+  icon: { width: 56, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+});
