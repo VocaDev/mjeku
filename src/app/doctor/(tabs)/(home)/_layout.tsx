@@ -1,6 +1,8 @@
-import { NotificationsButton } from '@/components/NotificationsButton';
-import { TabStack } from '@/components/nav';
+import { Stack } from 'expo-router';
+
+import { useStackOptions } from '@/components/nav';
 
 export default function Layout() {
-  return <TabStack title="Sot" right={() => <NotificationsButton />} />;
+  const options = useStackOptions(false);
+  return <Stack screenOptions={{ ...options, headerShown: false }} />;
 }

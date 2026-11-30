@@ -1,5 +1,5 @@
 import { TabStack } from '@/components/nav';
 
 export default function Layout() {
-  return <TabStack title="Terminet" />;
+  return <TabStack title="Java" />;
 }
