@@ -1,47 +1,68 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth, useUser } from '@/auth/AuthContext';
-import { Button, Card, Eyebrow, Icon, Muted, Screen } from '@/components/ui';
+import { Button, Card, Icon, Muted, Notice, Pill, Screen } from '@/components/ui';
 import { ROLE_LABEL } from '@/data/api';
-import { f, makeStyles, roleColor, useColors } from '@/theme';
+import { f, makeStyles, space, type, useColors } from '@/theme';
 
 export function ProfileScreen({ children }: { children?: ReactNode }) {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
   const { signOut } = useAuth();
+  const signingOut = useRef(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const roleTone = {
+    patient: { bg: c.greenSoft, color: c.greenText },
+    pharmacy: { bg: c.greenSoft, color: c.greenText },
+    doctor: { bg: c.blueSoft, color: c.blueText },
+    admin: { bg: c.amberSoft, color: c.amberText },
+  }[user.role];
 
   const leave = async () => {
-    await signOut();
-    // Staff are moved by the route guards. The patient area stays open to guests, so go to its home ourselves.
-    if (user.role === 'patient') router.navigate('/patient');
+    if (signingOut.current) return;
+    signingOut.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      await signOut();
+      if (user.role === 'patient') router.navigate('/patient');
+    } catch {
+      setFailed(true);
+    } finally {
+      signingOut.current = false;
+      setBusy(false);
+    }
   };
 
   return (
     <Screen>
       <Card style={st.row}>
-        <View style={[st.avatar, { backgroundColor: roleColor(c, user.role) }]}>
-          <Text style={[st.initial, { color: c.paper }]}>{user.name.replace(/^(Dr\.|Farm\.)\s*/, '')[0]}</Text>
+        <View aria-hidden style={[st.avatar, { backgroundColor: roleTone.bg }]}>
+          <Text style={[st.initial, { color: roleTone.color }]}>{user.name.replace(/^(Dr\.|Farm\.)\s*/, '')[0]}</Text>
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={st.name}>{user.name}</Text>
+        <View style={st.details}>
+          <Text style={st.name} maxFontSizeMultiplier={1.4}>{user.name}</Text>
           <Muted>{user.email}</Muted>
-          <Eyebrow color={roleColor(c, user.role)}>{ROLE_LABEL[user.role]}</Eyebrow>
+          <Pill label={ROLE_LABEL[user.role]} {...roleTone} />
         </View>
       </Card>
 
       {children}
 
+      {failed ? <Notice tone="error" text="Nuk u bë dalja nga llogaria. Provo përsëri." /> : null}
       <Button
         label="Dil nga llogaria"
         variant="danger"
+        disabled={busy}
         onPress={() => void leave()}
         icon={<Icon ios="rectangle.portrait.and.arrow.right" md="logout" color={c.red} size={20} />}
       />
-      <Muted style={{ textAlign: 'center', fontSize: 13 }}>
-        Llogari test · të dhënat janë demo dhe rikthehen kur rihapet aplikacioni
+      <Muted style={st.note}>
+        Të dhënat janë demo dhe rikthehen kur rihapet aplikacioni.
       </Muted>
     </Screen>
   );
@@ -49,9 +70,11 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-    avatar: { width: 56, height: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
+    avatar: { minWidth: 56, minHeight: 56, padding: space[8], borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    details: { flex: 1, flexShrink: 1, gap: space[4] },
     initial: { fontFamily: f.display, fontSize: 28 },
-    name: { fontFamily: f.bodyBold, fontSize: 19, color: c.ink },
+    name: { ...type.section, color: c.ink },
+    note: { textAlign: 'center' },
   }),
 );

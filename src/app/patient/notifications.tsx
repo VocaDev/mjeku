@@ -1,7 +1,13 @@
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import NotificationsScreen from '@/components/NotificationsScreen';
+import NotificationsScreen, { NotificationsHeader } from '@/components/NotificationsScreen';
 
 export default function PatientNotifications() {
-  return usePatient() ? <NotificationsScreen /> : <LoginRequired reason="notifications" />;
+  if (usePatient()) return <NotificationsScreen />;
+  return (
+    <>
+      <NotificationsHeader role="patient" />
+      <LoginRequired reason="notifications" />
+    </>
+  );
 }

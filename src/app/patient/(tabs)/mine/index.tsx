@@ -1,206 +1,364 @@
-import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { createEventInCalendarAsync } from 'expo-calendar/legacy';
+import { router, Stack } from 'expo-router';
+import { useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
 import { AppointmentPill, ReservationPill } from '@/components/status';
-import { Button, Card, Empty, MedLabel, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
+import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
 import {
-  cancelAppointment,
-  cancelReservation,
-  closeRequest,
-  isOpenReservation,
-  listPatientAppointments,
-  listPatientRequests,
-  listPatientReservations,
-  type User,
+  BigNumber, Body, Button, Card, Divider, Empty, ErrorState, Icon, LinkText, MedLabel,
+  Muted, Notice, Pill, Screen, Skeleton,
+} from '@/components/ui';
+import {
+  cancelAppointment, cancelReservation, closeRequest, isOpenReservation, listPatientAppointments,
+  listPatientRequests, listPatientReservations, type ActionResult, type AppointmentDetail,
+  type PatientRequest, type ReservationDetail,
 } from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { distanceKm } from '@/lib/location';
-import { addToCalendar, share, showActions } from '@/lib/native';
+import { distanceKm, type Coords } from '@/lib/location';
+import { share, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, useColors } from '@/theme';
+import { f, makeStyles, radius, space, touch, type, useColors } from '@/theme';
+
+const findMedicine = () => router.navigate('/patient');
+const findDoctor = () => router.navigate('/patient/doctors');
 
 export default function Mine() {
+  const c = useColors();
   const patient = usePatient();
-  // Keyed by person, so one patient never sees what was loaded for another.
-  return patient ? <MineList key={patient.id} user={patient} /> : <LoginRequired reason="mine" />;
+  return (
+    <>
+      {Platform.OS === 'web' ? (
+        <Stack.Screen options={{ headerTitleStyle: { ...type.title, color: c.ink } }} />
+      ) : null}
+      {patient ? <MineList key={patient.id} patientId={patient.id} /> : <LoginRequired reason="mine" />}
+    </>
+  );
 }
 
-function MineList({ user }: { user: User }) {
+function MineList({ patientId }: { patientId: string }) {
   const c = useColors();
   const st = useStyles();
+  const pendingKeys = usePendingKeys();
   const { coords } = useLocation();
-  const { data, refresh } = useQuery(
-    () =>
-      Promise.all([
-        listPatientRequests(user.id),
-        listPatientReservations(user.id),
-        listPatientAppointments(user.id),
-      ]),
-    [user.id],
+  const now = useNow();
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const { data, error, refresh } = useQuery(
+    () => Promise.all([
+      listPatientReservations(patientId),
+      listPatientRequests(patientId),
+      listPatientAppointments(patientId),
+    ]),
+    [patientId],
   );
   const { refreshing, onRefresh } = useRefresh(refresh);
-  const now = useNow();
 
-  const [requests = [], reservations = [], appointments = []] = data ?? [];
-  const nothing = !requests.length && !reservations.length && !appointments.length;
-
-  if (refreshing || !data) {
-    return (
-      <Screen refreshing onRefresh={onRefresh}>
-        <Skeleton />
-        <Skeleton lines={2} />
-        <Skeleton lines={2} />
-      </Screen>
-    );
-  }
+  const [reservations = [], requests = [], appointments = []] = data ?? [];
+  const ready = reservations.filter((r) => r.status === 'confirmed');
+  const pending = reservations.filter((r) => r.status === 'pending');
+  const activeRequests = requests.filter((r) => !pendingKeys.has(`request:${r.id}`));
+  const upcoming = appointments.filter((a) => a.status === 'booked' && a.start > now);
+  const closed = reservations.filter((r) => !isOpenReservation(r));
+  const past = appointments.filter((a) => a.status !== 'booked' || a.start <= now).reverse();
+  const hasActive = ready.length + pending.length + activeRequests.length + upcoming.length > 0;
+  const hasHistory = closed.length + past.length > 0;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      {nothing ? (
-        <Empty
-          title="Ende asgjë këtu"
-          text="Kur rezervon një bar, dërgon një kërkesë ose cakton termin te mjeku, e sheh këtu."
-        />
-      ) : null}
-
-      {requests.length ? <SectionTitle>Po kërkoj</SectionTitle> : null}
-      {requests.map((r) => {
-        const med = r.medicine;
-        const yes = r.haveIt;
-        return (
-          <Card key={r.id} style={{ borderColor: c.amber }}>
-            <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.amber} />
-            {yes.length ? (
-              yes.map((p) => (
-                <View key={p.id} style={st.answer}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={st.answerName}>{p.name} e ka</Text>
-                    <Muted>{km(distanceKm(coords, p))}</Muted>
-                  </View>
-                  <Button
-                    label="Rezervo"
-                    small
-                    variant="green"
-                    onPress={() =>
-                      router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId: p.id } })
-                    }
-                  />
-                </View>
-              ))
-            ) : (
-              <Muted>Ende pa përgjigje · dërguar {timeAgo(r.createdAt)}</Muted>
-            )}
-            <Button label="Mbyll kërkesën" small variant="ghost" onPress={() => void closeRequest(r.id)} />
-          </Card>
-        );
-      })}
-
-      {reservations.length ? <SectionTitle>Rezervimet</SectionTitle> : null}
-      {reservations.map((r) => {
-        const med = r.medicine;
-        const ph = r.pharmacy;
-        const active = isOpenReservation(r);
-        const open = () => router.push({ pathname: '/patient/reservation/[id]', params: { id: r.id } });
-        return (
-          <Card
-            key={r.id}
-            onPress={open}
-            onLongPress={
-              active
-                ? () =>
-                    showActions(med.name, [
-                      ...(r.status === 'confirmed'
-                        ? [
-                            {
-                              label: 'Ndaje kodin',
-                              onPress: () => share(`Kodi i marrjes për ${med.name}: ${r.code} (${ph.name})`),
-                            },
-                          ]
-                        : []),
-                      {
-                        label: 'Anulo rezervimin',
-                        destructive: true,
-                        onPress: () => {
-                          haptic.warning();
-                          void cancelReservation(r.id);
-                        },
-                      },
-                    ])
-                : undefined
-            }
-            style={{ gap: 4 }}>
-            <View style={st.rowBetween}>
-              <Text style={st.medName}>{med.name}</Text>
-              {r.status === 'confirmed' ? <Text style={st.code}>{r.code}</Text> : null}
-            </View>
-            <Muted>{ph.name}</Muted>
-            <ReservationPill status={r.status} />
-            {r.status === 'confirmed' && r.expiresAt ? <Muted>Merre deri në {hhmm(r.expiresAt)}</Muted> : null}
-          </Card>
-        );
-      })}
-
-      {appointments.length ? <SectionTitle>Terminet</SectionTitle> : null}
-      {appointments.map((a) => {
-        const d = a.doctor;
-        const upcoming = a.status === 'booked' && a.start > now;
-        const calendar = () =>
-          addToCalendar({ title: `Vizitë: ${d.name}`, start: a.start, location: `${d.clinic}, ${d.address}, Mitrovicë` });
-        const cancel = () => {
-          haptic.warning();
-          void cancelAppointment(a.id);
-        };
-        return (
-          <Card
-            key={a.id}
-            style={{ gap: 4 }}
-            onLongPress={
-              upcoming
-                ? () =>
-                    showActions(d.name, [
-                      { label: 'Shto në kalendar', onPress: calendar },
-                      { label: 'Anulo terminin', destructive: true, onPress: cancel },
-                    ])
-                : undefined
-            }
-            footer={
-              upcoming ? (
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                  <Button label="Në kalendar" small variant="ghost" style={{ flex: 1 }} onPress={calendar} />
-                  <Button label="Anulo" small variant="danger" style={{ flex: 1 }} onPress={cancel} />
-                </View>
-              ) : null
-            }>
-            <View style={st.rowBetween}>
-              <Text style={st.when}>
-                {dayLabel(a.start)} · {hhmm(a.start)}
-              </Text>
-              <AppointmentPill status={a.status} />
-            </View>
-            <Text style={st.answerName}>{d.name}</Text>
-            <Muted>
-              {d.specialty} · {d.clinic}
-            </Muted>
-          </Card>
-        );
-      })}
-    </Screen>
+    <View style={st.screen}>
+      <Screen refreshing={refreshing} onRefresh={onRefresh}>
+        {!data ? (
+          error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton lines={2} /><Skeleton lines={2} /></>
+        ) : (
+          <>
+            {ready.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
+            {pending.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
+            {activeRequests.map((r) => <RequestCard key={r.id} request={r} coords={coords} onChanged={refresh} />)}
+            {upcoming.map((a) => <AppointmentCard key={a.id} appointment={a} upcoming onChanged={refresh} />)}
+            {!hasActive ? (
+              <>
+                <Empty title={hasHistory ? 'Asgjë aktive për momentin' : "Ende s'ke rezervime"}
+                  text="Kur rezervon një bar ose cakton një termin, e gjen këtu."
+                  actionLabel="Kërko një bar" onAction={findMedicine} />
+                <LinkText label="Gjej mjek" onPress={findDoctor} />
+              </>
+            ) : null}
+            {hasHistory ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: historyOpen }}
+                  onPress={() => {
+                    haptic.tick();
+                    setHistoryOpen(!historyOpen);
+                  }}
+                  style={({ pressed }) => [st.history, pressed && { backgroundColor: c.line }]}>
+                  <Icon ios="clock.arrow.circlepath" md="history" color={c.muted} />
+                  <Text style={st.itemTitle} maxFontSizeMultiplier={1.4}>Historiku</Text>
+                  <Icon ios={historyOpen ? 'chevron.up' : 'chevron.down'}
+                    md={historyOpen ? 'expand_less' : 'expand_more'} color={c.muted} />
+                </Pressable>
+                {historyOpen ? (
+                  <>
+                    {closed.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
+                    {past.map((a) => <AppointmentCard key={a.id} appointment={a} onChanged={refresh} />)}
+                  </>
+                ) : null}
+              </>
+            ) : null}
+          </>
+        )}
+      </Screen>
+      <ToastHost />
+    </View>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    answer: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
-    answerName: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink },
-    medName: { fontFamily: f.display, fontSize: 20, color: c.ink, textTransform: 'uppercase', flex: 1 },
-    code: { fontFamily: f.display, fontSize: 22, letterSpacing: 3, color: c.ink },
-    when: { fontFamily: f.bodyBold, fontSize: 16, color: c.blue, flex: 1 },
-  }),
-);
+function ReservationCard({ reservation: r, onChanged }: {
+  reservation: ReservationDetail;
+  onChanged: () => Promise<void>;
+}) {
+  const c = useColors();
+  const st = useStyles();
+  const confirm = useCancel(() => cancelReservation(r.id), onChanged);
+  const { medicine, pharmacy } = r;
+  const ready = r.status === 'confirmed';
+  const active = isOpenReservation(r);
+  const open = () => router.push({ pathname: '/patient/reservation/[id]', params: { id: r.id } });
+
+  return (
+    <Card
+      onPress={open}
+      onLongPress={active && Platform.OS !== 'web' ? () => showActions(medicine.name, [
+        ...(ready ? [{
+          label: 'Ndaje kodin',
+          onPress: () => share(`Kodi i marrjes për ${medicine.name}: ${r.code} (${pharmacy.name})`),
+        }] : []),
+        { label: 'Anulo rezervimin', destructive: true, onPress: confirm.ask },
+      ]) : undefined}
+      style={[st.striped, { borderLeftColor: active ? c.green : c.field }]}
+      footer={active ? (
+        <CancelControls confirm={confirm} label="Anulo rezervimin" question="Ta anulosh rezervimin?"
+          errorText="Rezervimi nuk u anulua. Provo përsëri." />
+      ) : undefined}>
+      <View style={st.heading}>
+        <Text style={st.medicine} maxFontSizeMultiplier={1.4}>{medicine.name} {medicine.strength}</Text>
+        <ReservationPill status={r.status} />
+      </View>
+      <Muted>{pharmacy.name}</Muted>
+      {ready ? (
+        <>
+          <Divider style={st.tear} />
+          <View style={st.heading}>
+            <View style={st.pickup}>
+              <Muted>Kodi i marrjes</Muted>
+              <BigNumber style={st.code}>{r.code}</BigNumber>
+            </View>
+            {r.expiresAt != null ? <Muted>Mbahet deri {hhmm(r.expiresAt)}</Muted> : null}
+          </View>
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
+function RequestCard({ request: r, coords, onChanged }: {
+  request: PatientRequest;
+  coords: Coords;
+  onChanged: () => Promise<void>;
+}) {
+  const c = useColors();
+  const st = useStyles();
+  const { medicine, haveIt } = r;
+  const replies = Object.keys(r.answers).length;
+  const stop = () => {
+    haptic.light();
+    showToast({
+      message: 'Kërkesa u ndal.',
+      pendingKeys: [`request:${r.id}`],
+      commit: async () => {
+        const failure = 'Kërkesa nuk u ndal. Provo përsëri.';
+        try {
+          if (await closeRequest(r.id) !== 'ok') return failure;
+          await onChanged();
+        } catch {
+          return failure;
+        }
+      },
+    });
+  };
+
+  return (
+    <Card style={{ backgroundColor: c.amberSoft, borderColor: c.line }}>
+      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={medicine.rx}
+        stripe={c.amber} />
+      <View style={st.heading}>
+        <Text style={st.itemTitle} maxFontSizeMultiplier={1.4}>Po kërkoj</Text>
+        {replies > 0 ? <Pill label={`${replies} përgjigje`} color={c.amberText} bg={c.card} /> : null}
+      </View>
+      {!replies ? <Muted>Ende pa përgjigje · dërguar {timeAgo(r.createdAt)}</Muted>
+        : !haveIt.length ? <Muted>Ende asnjë barnatore nuk e ka konfirmuar.</Muted> : null}
+      {haveIt.map((pharmacy) => (
+        <View key={pharmacy.id} style={st.reply}>
+          <View style={st.heading}>
+            <Muted>{km(distanceKm(coords, pharmacy))}</Muted>
+            <Pill label="E kemi" color={c.greenText} bg={c.greenSoft} />
+          </View>
+          <Button label={`Rezervo te ${pharmacy.name}`} variant="green"
+            onPress={() => router.push({
+              pathname: '/patient/reserve',
+              params: { medId: medicine.id, pharmacyId: pharmacy.id },
+            })} />
+        </View>
+      ))}
+      <Button label="Ndalo kërkesën" small variant="ghost" onPress={stop} />
+    </Card>
+  );
+}
+
+function AppointmentCard({ appointment: a, upcoming, onChanged }: {
+  appointment: AppointmentDetail;
+  upcoming?: boolean;
+  onChanged: () => Promise<void>;
+}) {
+  const c = useColors();
+  const st = useStyles();
+  const confirm = useCancel(() => cancelAppointment(a.id), onChanged);
+  const [calendarError, setCalendarError] = useState(false);
+  const d = a.doctor;
+
+  const calendar = async () => {
+    try {
+      if (Platform.OS === 'web') {
+        setCalendarError(true);
+        return;
+      }
+      await createEventInCalendarAsync({
+        title: `Vizitë me ${d.name}`,
+        startDate: new Date(a.start),
+        endDate: new Date(a.start + (a.minutes ?? 30) * 60_000),
+        location: `${d.clinic}, ${d.address}`,
+      });
+      setCalendarError(false);
+    } catch {
+      setCalendarError(true);
+    }
+  };
+
+  return (
+    <Card style={[st.striped, { borderLeftColor: c.blue }]}
+      onLongPress={upcoming && Platform.OS !== 'web' ? () => showActions(d.name, [
+        { label: 'Në kalendar', onPress: calendar },
+        { label: 'Anulo terminin', destructive: true, onPress: confirm.ask },
+      ]) : undefined}
+      footer={upcoming ? (
+        <>
+          {calendarError ? (
+            <Notice tone="info" text="Kalendari nuk u hap. Mund ta shtosh terminin me dorë." onClose={() => setCalendarError(false)} />
+          ) : null}
+          <CancelControls confirm={confirm} label="Anulo terminin" question="Ta anulosh terminin?"
+            errorText="Termini nuk u anulua. Provo përsëri."
+            leading={<Button label="Në kalendar" small variant="ghost" style={st.action}
+              icon={<Icon ios="calendar.badge.plus" md="calendar_add_on" size={20} />} onPress={calendar} />} />
+        </>
+      ) : undefined}>
+      <View style={st.heading}>
+        <Text style={st.itemTitle} maxFontSizeMultiplier={1.4}>{d.name}</Text>
+        <AppointmentPill status={a.status} />
+      </View>
+      <Muted>{dayLabel(a.start)} · {hhmm(a.start)} · {d.clinic}</Muted>
+      <Muted>{d.specialty}</Muted>
+    </Card>
+  );
+}
+
+function useCancel(action: () => Promise<ActionResult>, onChanged: () => Promise<void>) {
+  const inFlight = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  return {
+    open, busy, failed,
+    ask: () => {
+      haptic.warning();
+      setFailed(false);
+      setOpen(true);
+    },
+    dismiss: () => setOpen(false),
+    confirm: async () => {
+      if (inFlight.current) return;
+      inFlight.current = true;
+      setBusy(true);
+      setFailed(false);
+      try {
+        if (await action() !== 'ok') {
+          setFailed(true);
+          return;
+        }
+        await onChanged();
+        setOpen(false);
+        haptic.light();
+      } catch {
+        setFailed(true);
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+    },
+  };
+}
+
+function CancelControls({ confirm, label, question, errorText, leading }: {
+  confirm: ReturnType<typeof useCancel>;
+  label: string;
+  question: string;
+  errorText: string;
+  leading?: ReactNode;
+}) {
+  const st = useStyles();
+  return confirm.open ? (
+    <View style={st.reply}>
+      <Body>{question}</Body>
+      {confirm.failed ? <Notice tone="error" text={errorText} /> : null}
+      <View style={st.actions}>
+        <Button label="Po, anuloje" small variant="danger" style={st.action} disabled={confirm.busy} onPress={confirm.confirm} />
+        <Button label="Jo" small variant="ghost" style={st.action} disabled={confirm.busy} onPress={confirm.dismiss} />
+      </View>
+    </View>
+  ) : (
+    <View style={st.actions}>
+      {leading}
+      <Pressable accessibilityRole="button" onPress={confirm.ask}
+        style={({ pressed }) => [st.action, st.cancel, pressed && { opacity: 0.75 }]}>
+        <Text style={st.cancelText} maxFontSizeMultiplier={1.4}>{label}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((c) => StyleSheet.create({
+  screen: { flex: 1 },
+  striped: { borderLeftWidth: 8, gap: space[4] },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space[8] },
+  medicine: { ...type.medName, color: c.ink, flexShrink: 1 },
+  itemTitle: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  tear: { height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.line, backgroundColor: 'transparent', marginVertical: space[4] },
+  pickup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8], flexShrink: 1 },
+  code: { letterSpacing: 2 },
+  reply: { gap: space[8], marginTop: space[8] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12], marginTop: space[4] },
+  action: { flexGrow: 1, flexBasis: 122, flexShrink: 1 },
+  cancel: { minHeight: touch.min, minWidth: touch.min, padding: space[8], alignItems: 'center', justifyContent: 'center' },
+  cancelText: { ...type.meta, color: c.red, fontFamily: f.bodyBold, textAlign: 'center' },
+  history: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12],
+    backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.button,
+    minHeight: touch.min, minWidth: touch.min, padding: space[12],
+  },
+}));
