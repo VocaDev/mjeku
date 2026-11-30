@@ -1,79 +1,113 @@
-// Sheet: hand a reservation over at the counter.
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { getReservation, handOverReservation } from '@/data/api';
+import { closePharmacyScreen, PharmacyKeypad, PharmacyLabel, PharmacyMedicine, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
+import { usePendingKeys } from '@/components/Toast';
+import { BigNumber, Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
+import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, useColors } from '@/theme';
+import { useNow } from '@/lib/useNow';
+import { radius, type, useColors } from '@/theme';
 
-export default function HandoverSheet() {
+export default function Handover() {
   const c = useColors();
-  const st = useStyles();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const [done, setDone] = useState(false);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { reservations, changeReservation } = usePharmacyWork();
+  const pending = usePendingKeys();
+  const [code, setCode] = useState('');
+  const submitted = useRef(false);
+  const now = useNow(1000);
+  const close = () => closePharmacyScreen('/pharmacy/reservations');
+  const active = (reservations.data ?? []).filter((r) => (!id || r.id === id) && !pending.has(reservationKey(r.id)));
+  const entered = code.length === 4;
+  const coded = entered ? active.filter((r) => r.code === code) : [];
+  const match = coded.find((r) => r.status === 'confirmed' && (r.expiresAt === undefined || r.expiresAt > now));
+  const candidate = coded[0];
+  const error = entered && reservations.data && !match
+    ? candidate?.status === 'pending' ? "Ky rezervim ende s'është konfirmuar."
+      : candidate?.status === 'expired' || (candidate?.status === 'confirmed' && candidate.expiresAt !== undefined && candidate.expiresAt <= now)
+        ? 'Ky rezervim ka skaduar. Kontrollo rezervimet te lista.'
+        : "Ky kod s'përputhet. Kontrollo 4 shifrat."
+    : undefined;
 
-  const { data: r } = useQuery(() => getReservation(id), [id]);
-  if (!r) return null;
-  const med = r.medicine;
+  useEffect(() => {
+    if (error) haptic.error();
+  }, [code, error]);
 
-  // Only a confirmed reservation is handed over.
-  if (!done && r.status !== 'confirmed') {
-    return (
-      <SheetBody>
-        <Eyebrow>Kodi {r.code}</Eyebrow>
-        <Muted>Ky rezervim nuk është i konfirmuar, prandaj nuk mund të dorëzohet.</Muted>
-        <Button label="Mbyll" variant="ghost" onPress={() => router.back()} />
-      </SheetBody>
-    );
-  }
+  const digit = useCallback((key: string) => {
+    setCode((previous) => previous.length < 4 ? previous + key : match ? previous : key);
+  }, [match]);
+  const erase = useCallback(() => setCode((previous) => previous.slice(0, -1)), []);
 
-  if (done) {
-    return (
-      <SheetBody>
-        <View style={{ alignItems: 'center', gap: 8 }}>
-          <Icon ios="checkmark.circle.fill" md="check_circle" color={c.green} size={48} />
-          <Text style={st.big}>U dorëzua</Text>
-          <Muted style={{ textAlign: 'center' }}>Stoku u përditësua: {med.name} −1.</Muted>
-        </View>
-        <Button label="Mbyll" variant="green" onPress={() => router.back()} />
-      </SheetBody>
-    );
-  }
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        digit(event.key);
+      } else if (event.key === 'Backspace') {
+        event.preventDefault();
+        erase();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [digit, erase]));
 
+  const border = match ? c.green : error ? c.red : c.field;
+  const text = match ? c.greenText : error ? c.red : c.ink;
   return (
-    <SheetBody>
-      <Eyebrow color={c.green}>Dorëzim · kodi {r.code}</Eyebrow>
-      <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.green} />
-      <Muted>
-        {r.patientName} · {r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër'}
-      </Muted>
-      {med.rx ? (
-        <View style={st.rx}>
-          <Icon ios="doc.text.fill" md="description" color={c.ink} size={20} />
-          <Text style={st.rxText}>Me recetë: kontrolloni recetën para dorëzimit.</Text>
-        </View>
-      ) : null}
-      <Button
-        label="Dorëzo"
-        variant="green"
-        onPress={async () => {
-          haptic.success();
-          const res = await handOverReservation(r.id);
-          if (res === 'ok') setDone(true);
-        }}
-      />
-      <Button label="Jo tani" variant="ghost" onPress={() => router.back()} />
-    </SheetBody>
+    <Screen header={false}>
+      <Button label="Mbyll" variant="link" small onPress={close} style={{ alignSelf: 'flex-start', paddingHorizontal: 4 }}
+        icon={<Icon ios="xmark" md="close" size={20} color={c.greenText} />} />
+      <Title style={{ textAlign: 'center' }}>Kodi i pacientit</Title>
+      <View accessible accessibilityLabel={code ? 'Shifrat: ' + code.split('').join(' ') : 'Kodi ka katër shifra'}
+        style={styles.code}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.box, { borderColor: border, backgroundColor: c.card }]} aria-hidden>
+            <BigNumber style={{ color: text, fontSize: 38 }}>{code[i] ?? ''}</BigNumber>
+          </View>
+        ))}
+      </View>
+      {!reservations.data ? (reservations.error ? <ErrorState onRetry={() => void reservations.refresh()} /> : <Skeleton lines={2} />)
+        : id && !active.length ? <Empty title="Rezervimi nuk është i disponueshëm" text="Kontrollo listën e rezervimeve."
+          actionLabel="Kthehu te lista" onAction={close} />
+          : error ? <Notice tone="error" text={error} />
+            : match ? (
+              <>
+                <View style={styles.match}>
+                  <Icon ios="checkmark.circle.fill" md="check_circle" size={18} color={c.greenText} />
+                  <Text accessibilityLiveRegion="polite" aria-live="polite" style={[type.meta, { color: c.greenText }]}>
+                    Kodi përputhet
+                  </Text>
+                </View>
+                <PharmacyLabel stripe={c.green}>
+                  <PharmacyMedicine>{match.medicine.name} {match.medicine.strength}</PharmacyMedicine>
+                  <Muted>{match.patientName} · rezervuar {hhmm(match.createdAt)}</Muted>
+                </PharmacyLabel>
+                {match.medicine.rx && <Notice tone="warn" text="Me recetë: kontrolloni recetën para dorëzimit." />}
+                <Button label="Dorëzuar" variant="green"
+                  icon={<Icon ios="checkmark" md="done_all" color={c.onGreen} size={22} />}
+                  onPress={() => {
+                    if (submitted.current) return;
+                    submitted.current = true;
+                    close();
+                    changeReservation(match, 'handover');
+                  }} />
+              </>
+            ) : <Muted style={{ textAlign: 'center' }}>Shkruaj 4 shifrat që të tregon pacienti.</Muted>}
+      <View style={{ marginTop: 4 }}>
+        <PharmacyKeypad onDigit={digit} onDelete={erase} deleteLast />
+      </View>
+    </Screen>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    big: { fontFamily: f.display, fontSize: 30, color: c.ink, textTransform: 'uppercase' },
-    rx: { flexDirection: 'row', gap: 10, backgroundColor: c.amberSoft, borderRadius: 12, padding: 12 },
-    rxText: { flex: 1, fontFamily: f.bodyBold, fontSize: 15, lineHeight: 21, color: c.ink },
-  }),
-);
+const styles = StyleSheet.create({
+  code: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  box: { minHeight: 70, flexBasis: 58, flexShrink: 1, borderWidth: 2, borderRadius: radius.button,
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  match: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+});

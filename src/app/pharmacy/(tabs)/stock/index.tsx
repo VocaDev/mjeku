@@ -1,136 +1,209 @@
-import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { useUser } from '@/auth/AuthContext';
-import { Icon, MedLabel, Muted, Pill, Screen, Segmented } from '@/components/ui';
-import { getStock, setStock } from '@/data/api';
+import { FlashRow, TickNumber } from '@/components/motion';
+import { PharmacyLabel, usePharmacyWork } from '@/components/PharmacyActions';
+import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton, Title } from '@/components/ui';
+import type { StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
-import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, useColors } from '@/theme';
+import { useRefresh } from '@/lib/useRefresh';
+import { f, radius, touch, type, useColors } from '@/theme';
 
-const FILTERS = ['Të gjitha', 'Pa stok', 'Kërkohen'] as const;
+const filters = [
+  { label: 'Të gjitha', empty: 'Katalogu është bosh', match: (_line: StockLine) => true },
+  { label: 'Pak', empty: 'Asnjë bar me pak kuti', match: ({ qty }: StockLine) => qty >= 1 && qty <= LOW_STOCK_MAX },
+  { label: 'Pa stok', empty: 'Asnjë bar pa stok', match: ({ qty }: StockLine) => qty === 0 },
+  { label: 'Kërkohen', empty: 'Asnjë bar që kërkohet tani', match: ({ demand }: StockLine) => demand > 0 },
+];
+
+const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 export default function PharmacyStock() {
   const c = useColors();
-  const st = useStyles();
-  const user = useUser();
-  const phId = user.linkedId ?? 'ph1';
+  const { stock: { data, error, refresh }, changeStock, receipts, setReceipts } = usePharmacyWork();
+  const { refreshing, onRefresh } = useRefresh(refresh);
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [filter, setFilter] = useState(0);
-  const { data } = useQuery(() => getStock(phId, query), [phId, query]);
+  const [receiving, setReceiving] = useState(false);
+  const [actionError, setActionError] = useState<{ medId: string; message: string } | null>(null);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
 
-  const list = (data ?? []).filter((line) => {
-    if (filter === 1) return line.qty === 0;
-    if (filter === 2) return line.demand > 0;
-    return true;
-  });
+  useFocusEffect(useCallback(() => {
+    if (!receiving) return;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [receiving]));
 
-  const step = (medId: string, next: number) => {
-    haptic.tick();
-    void setStock(phId, medId, next, user.name);
+  const term = fold(query.trim());
+  const all = data ?? [];
+  const matching = all.filter(({ medicine }) =>
+    !term || [medicine.name, ...medicine.aliases].some((name) => fold(name).includes(term)));
+  const list = receiving ? (term ? matching : []) : matching.filter(filters[filter].match);
+  const setReceivingMode = (next: boolean) => {
+    setReceipts([]);
+    setQuery('');
+    setFilter(0);
+    setReceiving(next);
+  };
+  const edit = (line: StockLine) => {
+    input.current?.blur();
+    if (receiving) setQuery('');
+    router.push({ pathname: '/pharmacy/stock-keypad', params: { medId: line.medicine.id, ...(receiving ? { mode: 'add' } : {}) } });
+  };
+  const step = async (line: StockLine, delta: number) => {
+    setActionError(null);
+    const result = await changeStock(line, { mode: 'step', amount: delta });
+    if ('error' in result) {
+      haptic.error();
+      setActionError({ medId: line.medicine.id, message: result.error });
+    }
   };
 
-  return (
-    <Screen>
-      <Muted>Pacientët ju gjejnë vetëm për barnat që keni në stok. Mbajeni të saktë. Çdo ndryshim ruhet te historiku (ora lart djathtas); prek një bar për historikun e tij.</Muted>
-
-      <TextInput
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Kërko barin"
-        placeholderTextColor={c.grey}
-        style={st.search}
-        returnKeyType="search"
-        clearButtonMode="while-editing"
-        accessibilityLabel="Kërko në stok"
-      />
-      <Segmented values={[...FILTERS]} index={filter} onChange={setFilter} />
-
-      {!data || list.length ? null : <Muted style={{ textAlign: 'center', marginTop: 12 }}>Asgjë këtu.</Muted>}
-
-      {list.map(({ medicine: m, qty: n, demand: d, held: h }) => {
-        return (
-          <View key={m.id} style={{ gap: 6 }}>
-            <MedLabel
-              name={m.name}
-              strength={m.strength}
-              form={m.form}
-              stripe={n === 0 ? c.red : n <= 2 ? c.amber : c.green}
-              onPress={() => router.push({ pathname: '/pharmacy/stock-history', params: { medId: m.id } })}
-              action={
-                <View style={st.stepper}>
-                  <Pressable
-                    onPress={() => step(m.id, n - 1)}
-                    disabled={n <= h}
-                    style={({ pressed }) => [st.stepBtn, (pressed || n <= h) && { opacity: 0.5 }]}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Pakëso ${m.name}`}>
-                    <Icon ios="minus" md="remove" size={18} />
-                  </Pressable>
-                  <Text style={st.qty} maxFontSizeMultiplier={1.3}>
-                    {n}
-                  </Text>
-                  <Pressable
-                    onPress={() => step(m.id, n + 1)}
-                    style={({ pressed }) => [st.stepBtn, pressed && { opacity: 0.5 }]}
-                    hitSlop={4}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Shto ${m.name}`}>
-                    <Icon ios="plus" md="add" size={18} />
-                  </Pressable>
-                </View>
-              }
-            />
-            {h ? (
-              <View style={{ paddingLeft: 6 }}>
-                <Pill
-                  label={h === 1 ? '1 COPË E MBAJTUR PËR REZERVIM' : `${h} COPË TË MBAJTURA PËR REZERVIME`}
-                  color={c.green}
-                  bg={c.greenSoft}
-                />
-              </View>
-            ) : null}
-            {d ? (
-              <View style={{ paddingLeft: 6 }}>
-                <Pill
-                  label={d === 1 ? '1 PACIENT E KËRKON TANI' : `${d} PACIENTË E KËRKOJNË TANI`}
-                  color={c.ink}
-                  bg={c.amberSoft}
-                />
-              </View>
-            ) : null}
+  const header = (
+    <View style={{ gap: 12 }}>
+      <View style={styles.between}>
+        <Title>{receiving ? 'Pranim malli' : 'Stoku'}</Title>
+        {!receiving && (
+          <Pressable accessibilityLabel="Historiku i stokut" accessibilityRole="button"
+            style={({ pressed }) => [styles.target, pressed && { backgroundColor: c.line }]}
+            onPress={() => router.push('/pharmacy/stock-history')}>
+            <Icon ios="clock.arrow.circlepath" md="history" size={24} />
+          </Pressable>
+        )}
+      </View>
+      {actionError && !list.some(({ medicine }) => medicine.id === actionError.medId) && (
+        <Notice tone="error" text={actionError.message} onClose={() => setActionError(null)} />
+      )}
+      <View style={[
+        styles.search,
+        { backgroundColor: c.card, borderColor: c.field },
+        Platform.OS === 'web' && searchFocused && { borderColor: c.greenText, borderWidth: 2 },
+      ]}>
+        <Icon ios="magnifyingglass" md="search" size={20} color={c.muted} />
+        <TextInput ref={input} value={query} onChangeText={setQuery} placeholder="Kërko barin" placeholderTextColor={c.muted}
+          accessibilityLabel="Kërko barin" returnKeyType="search"
+          onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
+          style={[styles.input, { color: c.ink }, Platform.OS === 'web' && styles.webInput]} />
+      </View>
+      {receiving ? (
+        <>
+          <Button label="Përfundo" variant="green" onPress={() => setReceivingMode(false)} />
+          {receipts.length > 0 && (
+            <View style={{ gap: 8 }}>
+              <SectionTitle>Pranuar tani</SectionTitle>
+              {receipts.map(({ id, name, added, total }) => (
+                <Muted key={id}>{name} · +{added} · {total} kuti gjithsej</Muted>
+              ))}
+            </View>
+          )}
+        </>
+      ) : (
+        <>
+          <Button label="Pranim malli" onPress={() => setReceivingMode(true)}
+            icon={<Icon ios="truck.box" md="local_shipping" size={22} color={c.paper} />} />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {filters.map(({ label, match }, index) => (
+              <Chip key={label} label={index ? label + ' (' + all.filter(match).length + ')' : label}
+                active={filter === index} onPress={() => setFilter(index)} />
+            ))}
           </View>
-        );
-      })}
-    </Screen>
+        </>
+      )}
+    </View>
+  );
+
+  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton /></>)
+    : receiving && !term ? <Empty title="Kërko barin që more" text="Zgjidhe nga rezultatet për të shtuar kutitë."
+      actionLabel="Kërko barin" onAction={() => input.current?.focus()} />
+      : term && !matching.length ? <Empty title={'Nuk e gjetëm "' + query.trim() + '"'}
+        text="Provo emrin e barit ose pastro kërkimin." actionLabel="Pastro kërkimin" onAction={() => { setQuery(''); input.current?.focus(); }} />
+        : <Empty title={filters[filter].empty} text="Ndrysho filtrin për të parë barnat e tjera."
+          actionLabel="Shih të gjitha" onAction={() => { setFilter(0); setQuery(''); }} />;
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }} edges={['top']}>
+      <FlatList data={list} keyExtractor={(line) => line.medicine.id}
+        contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic"
+        refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
+        renderItem={({ item }) => (
+          <View style={{ gap: 8 }}>
+            <StockRow line={item} receiving={receiving} onEdit={() => edit(item)} onStep={(delta) => void step(item, delta)} />
+            {actionError?.medId === item.medicine.id && (
+              <Notice tone="error" text={actionError.message} onClose={() => setActionError(null)} />
+            )}
+          </View>
+        )}
+      />
+    </SafeAreaView>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    search: {
-      backgroundColor: c.card,
-      borderWidth: 1.5,
-      borderColor: c.line,
-      borderRadius: 14,
-      paddingHorizontal: 14,
-      minHeight: 52,
-      fontFamily: f.body,
-      fontSize: 17,
-      color: c.ink,
-    },
-    stepper: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    stepBtn: {
-      width: 40,
-      height: 40,
-      borderRadius: 10,
-      borderWidth: 1.5,
-      borderColor: c.line,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    qty: { fontFamily: f.display, fontSize: 22, color: c.ink, minWidth: 34, textAlign: 'center' },
-  }),
-);
+function StockRow({ line, receiving, onEdit, onStep }: {
+  line: StockLine; receiving: boolean; onEdit: () => void; onStep: (delta: number) => void;
+}) {
+  const c = useColors();
+  const { medicine, qty, held, demand } = line;
+  const status = qty === 0 ? 'Pa stok' : qty <= LOW_STOCK_MAX ? 'Pak' : null;
+  const tone = qty === 0 ? c.red : qty <= LOW_STOCK_MAX ? c.amberText : c.muted;
+  const stripe = qty === 0 ? c.red : qty <= LOW_STOCK_MAX ? c.amber : c.green;
+  const history = () => router.push({ pathname: '/pharmacy/stock-history', params: { medId: medicine.id } });
+  return (
+    <PharmacyLabel stripe={stripe}>
+      <FlashRow value={qty} style={{ borderRadius: radius.button }}>
+        <View style={[styles.between, { flexWrap: 'wrap', gap: 6 }]}>
+          <Pressable accessibilityRole="button"
+            accessibilityLabel={receiving ? 'Shto kuti për ' + medicine.name : 'Historiku për ' + medicine.name}
+            onPress={receiving ? onEdit : history}
+            style={({ pressed }) => [styles.medicineTarget, pressed && { backgroundColor: c.card2 }]}>
+            <Text maxFontSizeMultiplier={1.4} style={[type.medName, { fontSize: 18, color: c.ink }]}>{medicine.name}</Text>
+            <Muted>{medicine.strength}{status && <Text style={{ color: tone }}> · {status}</Text>}</Muted>
+          </Pressable>
+          {receiving ? (
+            <Button label="Shto kuti" small variant="ghost" onPress={onEdit} />
+          ) : (
+            <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+              <StockStep label={'Pakëso sasinë për ' + medicine.name} symbol="−" disabled={qty <= held} onPress={() => onStep(-1)} />
+              <Pressable accessibilityRole="button" accessibilityLabel={'Vendos sasinë për ' + medicine.name + ', tani ' + qty}
+                onPress={onEdit} style={({ pressed }) => [
+                  styles.target, { minWidth: 48, paddingHorizontal: 3, borderBottomWidth: 2, borderStyle: 'dashed',
+                    borderColor: c.field, backgroundColor: pressed ? c.card2 : 'transparent' },
+                ]}>
+                <TickNumber value={qty} style={{ fontSize: 26, textAlign: 'center' }} />
+              </Pressable>
+              <StockStep label={'Shto sasinë për ' + medicine.name} symbol="+" disabled={false} onPress={() => onStep(1)} />
+            </View>
+          )}
+        </View>
+        {held > 0 && <Muted>{held === 1 ? '1 kuti e mbajtur' : held + ' kuti të mbajtura'}{qty <= held ? ' · Sasia nuk mund të ulet.' : ''}</Muted>}
+        {demand > 0 && <Muted style={{ color: c.amberText }}>{demand === 1 ? '1 pacient po e kërkon' : demand + ' pacientë po e kërkojnë'}</Muted>}
+      </FlashRow>
+    </PharmacyLabel>
+  );
+}
+
+function StockStep({ label, symbol, disabled, onPress }: {
+  label: string; symbol: string; disabled: boolean; onPress: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
+      onPress={onPress} style={({ pressed }) => [
+        styles.target, { borderWidth: 1, borderColor: c.field, backgroundColor: pressed ? c.line : c.card, opacity: disabled ? 0.45 : 1 },
+      ]}>
+      <Text style={{ fontFamily: f.bodyBold, fontSize: 24, color: c.ink }} maxFontSizeMultiplier={1.4}>{symbol}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 10 },
+  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  target: { minWidth: touch.min, minHeight: touch.min, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+  search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  input: { ...type.body, flex: 1, minHeight: touch.primary - 3, paddingVertical: 8 },
+  webInput: { outlineWidth: 0 },
+  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 112, minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', borderRadius: 8 },
+});

@@ -1,164 +1,109 @@
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
-import { ReservationPill } from '@/components/status';
+import { openStatus } from '@/components/hours';
+import { Collapse } from '@/components/motion';
+import { NotificationsButton } from '@/components/NotificationsButton';
+import { byExpiry, byOldest, PharmacyLabel, PharmacyMedicine, PharmacyReservationCard, requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
+import { usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Button, Card, Empty, Eyebrow, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
-import {
-  answerRequest,
-  getPharmacy,
-  getPharmacySummary,
-  isOpenReservation,
-  listPharmacyRequests,
-  listPharmacyReservations,
-} from '@/data/api';
+import { Body, Button, Empty, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { getPharmacy } from '@/data/api';
 import { km, timeAgo } from '@/lib/format';
-import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
+import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, useColors } from '@/theme';
+import { f, touch, useColors } from '@/theme';
 
 export default function PharmacyDashboard() {
   const c = useColors();
-  const st = useStyles();
-  const user = useUser();
-  const phId = user.linkedId ?? 'ph1';
-  const { data, refresh } = useQuery(
-    () =>
-      Promise.all([
-        getPharmacy(phId),
-        listPharmacyRequests(phId),
-        listPharmacyReservations(phId),
-        getPharmacySummary(phId),
-      ]),
-    [phId],
-  );
+  const { phId, requests, reservations, stock, answer } = usePharmacyWork();
+  const pharmacy = useQuery(() => getPharmacy(phId), [phId]);
+  const pending = usePendingKeys();
+  const now = useNow(30_000);
+  const refresh = () => Promise.all([pharmacy.refresh(), requests.refresh(), reservations.refresh(), stock.refresh()]);
   const { refreshing, onRefresh } = useRefresh(refresh);
-  const [ph, open = [], reservations = [], summary] = data ?? [];
-
-  const fresh = open.filter((r) => !r.myAnswer);
-  const answered = open.filter((r) => r.myAnswer);
-  const active = reservations.filter(isOpenReservation);
-  const toConfirm = active.filter((r) => r.status === 'pending');
-  const outOfStock = summary?.outOfStock ?? 0;
+  const ph = pharmacy.data;
+  const fresh = (requests.data ?? []).filter((r) => !r.myAnswer).sort(byOldest);
+  const answered = requests.data?.filter((r) => r.myAnswer) ?? [];
+  const toConfirm = (reservations.data ?? []).filter((r) => r.status === 'pending').sort(byOldest);
+  const ready = (reservations.data ?? []).filter((r) => r.status === 'confirmed').sort(byExpiry);
+  const freshCount = fresh.filter((r) => !pending.has(requestKey(r.id))).length;
+  const confirmCount = toConfirm.filter((r) => !pending.has(reservationKey(r.id))).length;
+  const readyCount = ready.filter((r) => !pending.has(reservationKey(r.id))).length;
+  const outOfStock = stock.data?.filter((line) => line.qty === 0).length;
+  const hours = ph?.hours ? openStatus(ph.hours, new Date(now)) : undefined;
+  const hoursLabel = hours?.known ? hours.label.charAt(0).toUpperCase() + hours.label.slice(1) : hours?.label;
+  const missing = [pharmacy, requests, reservations, stock].filter((query) => query.data === undefined);
+  const failed = missing.some((query) => query.error) || ph === null;
+  const openStock = () => router.navigate('/pharmacy/stock');
+  const hasQueue = freshCount + confirmCount + readyCount + answered.length > 0;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <Eyebrow color={c.green}>{ph?.name ?? 'Barnatorja'}</Eyebrow>
-        {ph?.onDuty ? <Pill label="KUJDESTARE SOT" color={c.green} bg={c.greenSoft} /> : null}
-      </View>
-
+    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
-
-      <View style={st.stats}>
-        <Stat value={fresh.length} label="Kërkesa të reja" color={c.amber} />
-        <Stat value={toConfirm.length} label="Për konfirmim" color={c.green} />
-        <Stat value={outOfStock} label="Pa stok" color={c.red} />
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <Title>{ph?.name ?? 'Barnatorja'}</Title>
+        <View style={{ width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' }}>
+          <View style={{ transform: [{ scale: 1.5 }] }}><NotificationsButton /></View>
+        </View>
       </View>
-
-      <SectionTitle>Po kërkojnë afër jush</SectionTitle>
-      {refreshing || !data ? (
-        <>
-          <Skeleton />
-          <Skeleton />
-        </>
-      ) : fresh.length ? (
-        fresh.map((r) => {
-          const med = r.medicine;
-          const inStock = r.inStock;
-          const others = r.othersHave;
-          return (
-            <Card key={r.id} style={st.request}>
-              <View style={st.rowBetween}>
-                <Text style={st.medName} maxFontSizeMultiplier={1.4}>
-                  {med.name}
-                </Text>
-                {med.rx ? <Pill label="RECETË" color={c.ink} bg={c.amberSoft} /> : null}
-              </View>
-              <Muted>
-                {med.strength} · {med.form}
-              </Muted>
-              <Muted>
-                {r.patientName} · {km(r.km)} larg · {timeAgo(r.createdAt)}
-              </Muted>
-              <Text style={st.hint}>
-                {inStock ? `Sipas sistemit keni ${inStock} copë.` : 'Sipas sistemit nuk e keni. Kontrolloni raftin.'}
-                {others ? ` ${others} barnatore të tjera u përgjigjën.` : ''}
-              </Text>
-              <View style={st.actions}>
-                <Button
-                  label="E kemi"
-                  variant="green"
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    haptic.success();
-                    void answerRequest(r.id, phId, 'has');
-                  }}
-                />
-                <Button
-                  label="Nuk e kemi"
-                  variant="ghost"
-                  style={{ flex: 1 }}
-                  onPress={() => {
-                    haptic.tick();
-                    void answerRequest(r.id, phId, 'no');
-                  }}
-                />
-              </View>
-            </Card>
-          );
-        })
-      ) : (
-        <Empty title="Asnjë kërkesë e re" text="Kur një pacient afër kërkon një bar, shfaqet këtu." />
+      {ph && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+          {ph.onDuty && <Pill label="Kujdestare sot" color={c.greenText} bg={c.greenSoft} icon={{ ios: 'moon.fill', md: 'dark_mode' }} />}
+          {hoursLabel ? <Muted>{hoursLabel}</Muted> : null}
+        </View>
+      )}
+      {failed ? <ErrorState onRetry={onRefresh} /> : missing.length ? <><Skeleton /><Skeleton /></> : (
+        <Body>
+          <Text style={{ fontFamily: f.bodyBold }}>{freshCount}</Text>{freshCount === 1 ? ' kërkesë e re' : ' kërkesa të reja'}
+          {' · '}<Text style={{ fontFamily: f.bodyBold }}>{confirmCount}</Text> për ta konfirmuar
+          {' · '}<Text style={{ fontFamily: f.bodyBold }}>{outOfStock}</Text> pa stok
+        </Body>
       )}
 
-      {answered.length ? <SectionTitle>U përgjigjët</SectionTitle> : null}
-      {answered.map((r) => {
-        const has = r.myAnswer === 'has';
-        return (
-          <Card key={r.id} style={st.compact}>
-            <Text style={[st.medNameSmall, { flex: 1 }]}>{r.medicine.name}</Text>
-            <Pill label={has ? 'E KEMI' : 'NUK E KEMI'} color={has ? c.green : c.muted} bg={has ? c.greenSoft : c.line} />
-          </Card>
-        );
-      })}
+      {freshCount > 0 && <SectionTitle>Kërkesa të reja</SectionTitle>}
+      {fresh.map((r) => (
+        <Collapse key={r.id} collapsed={pending.has(requestKey(r.id))}>
+          <PharmacyLabel stripe={c.amber}>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+              <PharmacyMedicine>{r.medicine.name}</PharmacyMedicine>
+              {r.medicine.rx && <Pill label="Recetë" color={c.amberText} bg={c.amberSoft} />}
+            </View>
+            <Muted>{[r.medicine.strength, r.medicine.form, timeAgo(r.createdAt), km(r.km)].filter(Boolean).join(' · ')}</Muted>
+            <Muted style={r.inStock === 0 ? { color: c.amberText } : undefined}>
+              {r.inStock === 0 ? 'Sipas stokut: 0. Shiko raftin.' : 'Sipas stokut: ' + r.inStock + ' kuti.'}
+            </Muted>
+            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
+              <Button label="E kemi" variant="green" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => answer(r, 'has')} />
+              <Button label="Nuk e kemi" variant="ghost" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => answer(r, 'no')} />
+            </View>
+          </PharmacyLabel>
+        </Collapse>
+      ))}
 
-      <SectionTitle
-        right={<Button label="Të gjitha" small variant="ghost" onPress={() => router.navigate('/pharmacy/reservations')} />}>
-        Rezervimet
-      </SectionTitle>
-      {active.length ? (
-        active.slice(0, 3).map((r) => {
-          return (
-            <Card key={r.id} style={st.compact}>
-              <View style={{ flex: 1 }}>
-                <Text style={st.medNameSmall}>{r.medicine.name}</Text>
-                <Muted>
-                  {r.patientName} · kodi {r.code}
-                </Muted>
-              </View>
-              <ReservationPill status={r.status} />
-            </Card>
-          );
-        })
-      ) : (
-        <Muted>Asnjë rezervim aktiv.</Muted>
+      {confirmCount > 0 && <SectionTitle>Për ta konfirmuar</SectionTitle>}
+      {toConfirm.map((r) => <PharmacyReservationCard key={r.id} reservation={r} now={now} />)}
+
+      {readyCount > 0 && <SectionTitle>Gati për marrje</SectionTitle>}
+      {ready.map((r) => <PharmacyReservationCard key={r.id} reservation={r} now={now} />)}
+
+      {answered.length > 0 && <SectionTitle>U përgjigjët</SectionTitle>}
+      {answered.map((r) => (
+        <PharmacyLabel key={r.id} stripe={r.myAnswer === 'has' ? c.green : c.field}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+            <PharmacyMedicine>{r.medicine.name}</PharmacyMedicine>
+            <Pill label={r.myAnswer === 'has' ? 'E kemi' : 'Nuk e kemi'}
+              color={r.myAnswer === 'has' ? c.greenText : c.muted} bg={r.myAnswer === 'has' ? c.greenSoft : c.card2} />
+          </View>
+        </PharmacyLabel>
+      ))}
+      {!missing.length && !failed && !hasQueue && (
+        <Empty title="Asgjë për momentin" text="Mbaje stokun të saktë që pacientët t'ju gjejnë."
+          actionLabel="Hap stokun" onAction={openStock} />
       )}
+      <Button label="Dorëzo me kod" variant={hasQueue ? 'ghost' : 'ink'} onPress={() => router.push('/pharmacy/handover')}
+        icon={<Icon ios="number" md="pin" size={20} color={hasQueue ? c.ink : c.paper} />} />
     </Screen>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    stats: { flexDirection: 'row', gap: 10 },
-    rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-    request: { borderLeftWidth: 6, borderLeftColor: c.amber, gap: 4 },
-    medName: { fontFamily: f.display, fontSize: 24, color: c.ink, textTransform: 'uppercase', flex: 1 },
-    medNameSmall: { fontFamily: f.display, fontSize: 19, color: c.ink, textTransform: 'uppercase' },
-    hint: { fontFamily: f.body, fontSize: 14, color: c.muted, marginTop: 2 },
-    actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
-    compact: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  }),
-);
