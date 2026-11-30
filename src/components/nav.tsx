@@ -2,7 +2,7 @@
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 
-import { f, useColors } from '@/theme';
+import { f, type, useColors } from '@/theme';
 
 /** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. */
 export function useStackOptions(large = true) {
@@ -15,7 +15,7 @@ export function useStackOptions(large = true) {
     headerLargeStyle: { backgroundColor: c.paper },
     headerTintColor: c.ink,
     headerTitleStyle: { fontFamily: f.bodyBold, color: c.ink },
-    headerLargeTitleStyle: { fontFamily: f.display, color: c.ink },
+    headerLargeTitleStyle: { fontFamily: f.bodyBold, fontSize: type.title.fontSize, color: c.ink },
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: c.paper },
   };
@@ -39,7 +39,7 @@ export function TabStack({ title, right }: { title: string; right?: () => ReactN
   const options = useStackOptions();
   return (
     <Stack screenOptions={options}>
-      <Stack.Screen name="index" options={{ title: title.toUpperCase(), headerRight: right }} />
+      <Stack.Screen name="index" options={{ title, headerRight: right }} />
     </Stack>
   );
 }
