@@ -187,5 +187,5 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     width: '100%', maxWidth: 540, maxHeight: '100%', alignSelf: 'center', backgroundColor: c.card,
     borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden',
   },
-  grabber: { width: 40, height: 5, borderRadius: 3, marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
+  grabber: { width: 40, height: 5, borderRadius: 3, borderCurve: 'continuous', marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
 }));

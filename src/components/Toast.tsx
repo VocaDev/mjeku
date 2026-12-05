@@ -176,7 +176,7 @@ const styles = StyleSheet.create({
   snackbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.button,
+    borderRadius: radius.button, borderCurve: 'continuous',
     minHeight: touch.primary,
     paddingVertical: 6,
     paddingStart: space[16],
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: space[12],
-    borderRadius: 10,
+    borderRadius: 10, borderCurve: 'continuous',
   },
   undoLabel: { ...type.body, ...sys.bold, textDecorationLine: 'underline' },
 });

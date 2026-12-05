@@ -104,7 +104,7 @@ const useStyles = makeStyles((c) =>
       minHeight: touch.primary,
       paddingHorizontal: 14,
       borderWidth: 2,
-      borderRadius: radius.input,
+      borderRadius: radius.input, borderCurve: 'continuous',
       borderColor: c.field,
       backgroundColor: c.card,
     },

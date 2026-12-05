@@ -198,7 +198,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   days: { gap: 6 },
   day: {
     minWidth: 50, minHeight: 78, paddingHorizontal: 6, paddingVertical: 8,
-    borderWidth: 1, borderColor: c.line, borderRadius: radius.button, backgroundColor: c.card,
+    borderWidth: 1, borderColor: c.line, borderRadius: radius.button, borderCurve: 'continuous', backgroundColor: c.card,
     alignItems: 'center', justifyContent: 'center', gap: 2,
   },
   dayActive: { borderColor: c.blue, backgroundColor: c.blue },
@@ -206,7 +206,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   dayNumber: { ...type.bigNumber, fontSize: 22, color: c.ink },
   unavailable: { color: c.muted },
   activeText: { color: c.onBlue },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: c.blue },
+  dot: { width: 6, height: 6, borderRadius: 3, borderCurve: 'continuous', backgroundColor: c.blue },
   dotActive: { backgroundColor: c.onBlue },
   dotHidden: { opacity: 0 },
   pressed: { opacity: 0.8 },

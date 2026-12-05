@@ -320,7 +320,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   tags: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   tag: {
-    ...type.meta, ...sys.bold, color: c.ink, backgroundColor: c.card, borderRadius: 6,
+    ...type.meta, ...sys.bold, color: c.ink, backgroundColor: c.card, borderRadius: 6, borderCurve: 'continuous',
     paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden', flexShrink: 1,
   },
   title: { ...type.title, color: c.ink },

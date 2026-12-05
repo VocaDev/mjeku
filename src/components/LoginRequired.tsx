@@ -101,7 +101,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
     padding: space[20], gap: space[12],
   },
-  lock: { width: 64, height: 64, borderRadius: 20, backgroundColor: c.greenSoft, alignItems: 'center', justifyContent: 'center' },
+  lock: { width: 64, height: 64, borderRadius: 20, borderCurve: 'continuous', backgroundColor: c.greenSoft, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 24, lineHeight: 30 },
   copy: { color: c.muted },
   actions: { gap: space[12], marginTop: space[8] },

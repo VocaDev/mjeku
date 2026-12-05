@@ -121,5 +121,5 @@ function QuantityForm({ line, adding, close }: { line: StockLine; adding: boolea
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 12, gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  handle: { width: 40, height: 5, borderRadius: radius.pill, alignSelf: 'center' },
+  handle: { width: 40, height: 5, borderRadius: radius.pill, borderCurve: 'continuous', alignSelf: 'center' },
 });

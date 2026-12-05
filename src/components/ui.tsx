@@ -274,7 +274,12 @@ export function Button({
 }) {
   const c = useColors();
   const st = useStyles();
-  const v = btnColors(c)[variant];
+  const solid = variant === 'ink' || variant === 'green' || variant === 'blue' || variant === 'amber';
+  const v = disabled
+    ? solid
+      ? { bg: c.disabled, fg: c.onDisabled, border: c.disabled }
+      : { bg: 'transparent', fg: c.onDisabled, border: variant === 'link' ? 'transparent' : c.line }
+    : btnColors(c)[variant];
   const { pressStyle, ...pressEvents } = usePressScale();
   return (
     <AnimatedPressable
@@ -290,7 +295,6 @@ export function Button({
         small && st.btnSmall,
         { backgroundColor: v.bg, borderColor: v.border ?? v.bg },
         variant === 'link' && st.btnLink,
-        disabled && { opacity: 0.4 },
         style,
         pressStyle,
       ]}>
@@ -560,9 +564,9 @@ export function Skeleton({ lines = 3 }: { lines?: number }) {
   const st = useStyles();
   return (
     <View style={[st.card, { gap: 10 }]} accessibilityLabel="Duke u ngarkuar">
-      <View style={{ height: 22, width: '55%', borderRadius: 6, backgroundColor: c.skeleton }} />
+      <View style={{ height: 22, width: '55%', borderRadius: 6, borderCurve: 'continuous', backgroundColor: c.skeleton }} />
       {Array.from({ length: lines - 1 }, (_, i) => (
-        <View key={i} style={{ height: 14, width: i % 2 ? '70%' : '90%', borderRadius: 6, backgroundColor: c.skeleton }} />
+        <View key={i} style={{ height: 14, width: i % 2 ? '70%' : '90%', borderRadius: 6, borderCurve: 'continuous', backgroundColor: c.skeleton }} />
       ))}
     </View>
   );
@@ -692,7 +696,7 @@ const useStyles = makeStyles((c) =>
     card: {
       ...cardShadow(c),
       backgroundColor: c.card,
-      borderRadius: radius.card,
+      borderRadius: radius.card, borderCurve: 'continuous',
       borderWidth: 1,
       borderColor: c.line,
       padding: space[16],
@@ -703,7 +707,7 @@ const useStyles = makeStyles((c) =>
     btn: {
       minHeight: touch.primary,
       minWidth: touch.min,
-      borderRadius: radius.button,
+      borderRadius: radius.capsule, borderCurve: 'continuous',
       paddingHorizontal: 18,
       paddingVertical: space[8],
       borderWidth: 1.5,
@@ -717,7 +721,7 @@ const useStyles = makeStyles((c) =>
     btnText: { ...type.body, ...sys.bold, textAlign: 'center', flexShrink: 1 },
     btnTextSmall: { fontSize: type.meta.fontSize, lineHeight: type.meta.lineHeight },
     pill: {
-      borderRadius: radius.pill,
+      borderRadius: radius.pill, borderCurve: 'continuous',
       paddingHorizontal: 10,
       paddingVertical: 3,
       alignSelf: 'flex-start',
@@ -729,7 +733,7 @@ const useStyles = makeStyles((c) =>
     },
     pillText: { ...type.pill, flexShrink: 1 },
     chip: {
-      borderRadius: radius.pill,
+      borderRadius: radius.pill, borderCurve: 'continuous',
       borderWidth: 1.5,
       borderColor: c.line,
       backgroundColor: c.card,
@@ -744,7 +748,7 @@ const useStyles = makeStyles((c) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       borderWidth: 1,
-      borderRadius: radius.button,
+      borderRadius: radius.button, borderCurve: 'continuous',
       padding: space[4],
       gap: space[4],
     },
@@ -755,13 +759,13 @@ const useStyles = makeStyles((c) =>
       minHeight: touch.min,
       padding: space[4],
       justifyContent: 'center',
-      borderRadius: 10,
+      borderRadius: 10, borderCurve: 'continuous',
     },
     segmentText: { ...type.meta, ...sys.bold, flexShrink: 1, textAlign: 'center' },
     stat: {
       flex: 1,
       backgroundColor: c.card,
-      borderRadius: radius.card,
+      borderRadius: radius.card, borderCurve: 'continuous',
       borderWidth: 1,
       borderColor: c.line,
       padding: space[12],
@@ -770,7 +774,7 @@ const useStyles = makeStyles((c) =>
     empty: { alignItems: 'center', paddingVertical: space[24], paddingHorizontal: space[12], gap: space[8] },
     emptyTitle: { ...type.section, color: c.ink, textAlign: 'center' },
     emptyAction: { alignSelf: 'stretch', marginTop: space[4] },
-    notice: { borderRadius: radius.card, padding: space[16], gap: space[4] },
+    notice: { borderRadius: radius.card, borderCurve: 'continuous', padding: space[16], gap: space[4] },
     noticeActions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space[12] },
     listRow: { flexDirection: 'row', alignItems: 'center', gap: space[12], paddingVertical: space[12] },
     rowContent: { flex: 1 },
@@ -785,14 +789,14 @@ const useStyles = makeStyles((c) =>
     },
     linkText: { ...type.meta, ...sys.bold, textAlign: 'center' },
     bigNumber: { ...type.bigNumber, color: c.ink },
-    progress: { height: 10, borderRadius: 5, backgroundColor: c.card2, borderWidth: 1, borderColor: c.line, overflow: 'hidden' },
-    progressFill: { height: '100%', borderRadius: 5 },
+    progress: { height: 10, borderRadius: 5, borderCurve: 'continuous', backgroundColor: c.card2, borderWidth: 1, borderColor: c.line, overflow: 'hidden' },
+    progressFill: { height: '100%', borderRadius: 5, borderCurve: 'continuous' },
     medLabel: {
       ...cardShadow(c),
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: c.card,
-      borderRadius: radius.label,
+      borderRadius: radius.label, borderCurve: 'continuous',
       borderWidth: 1,
       borderColor: c.line,
       overflow: 'hidden',
@@ -808,7 +812,7 @@ const useStyles = makeStyles((c) =>
     stamp: {
       alignSelf: 'flex-start',
       borderWidth: 3,
-      borderRadius: 8,
+      borderRadius: 8, borderCurve: 'continuous',
       paddingHorizontal: 10,
       paddingVertical: space[4],
       transform: [{ rotate: '-8deg' }],

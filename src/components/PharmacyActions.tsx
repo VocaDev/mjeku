@@ -248,7 +248,7 @@ export const heldMinimum = (n: number) =>
 
 export function PharmacyLabel({ children, stripe }: { children: ReactNode; stripe: string }) {
   return (
-    <Card style={{ padding: 0, gap: 0, borderRadius: radius.label, flexDirection: 'row' }}>
+    <Card style={{ padding: 0, gap: 0, borderRadius: radius.label, borderCurve: 'continuous', flexDirection: 'row' }}>
       <View aria-hidden style={{ width: 8, backgroundColor: stripe, borderTopLeftRadius: radius.label - 1, borderBottomLeftRadius: radius.label - 1 }} />
       <View style={{ flex: 1, minWidth: 0, padding: 14, gap: 4 }}>{children}</View>
     </Card>
@@ -340,5 +340,5 @@ export function ChangePill({ change }: { change: number }) {
 
 const styles = StyleSheet.create({
   destructive: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', marginTop: 20, paddingVertical: 8 },
-  key: { flex: 1, minWidth: touch.min, minHeight: touch.primary, borderWidth: 1, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
+  key: { flex: 1, minWidth: touch.min, minHeight: touch.primary, borderWidth: 1, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
 });

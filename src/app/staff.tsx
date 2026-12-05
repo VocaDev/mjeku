@@ -139,7 +139,7 @@ const useStyles = makeStyles((c) =>
     roleIcon: {
       width: touch.min,
       height: touch.min,
-      borderRadius: radius.button,
+      borderRadius: radius.button, borderCurve: 'continuous',
       alignItems: 'center',
       justifyContent: 'center',
     },

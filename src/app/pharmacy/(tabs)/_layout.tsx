@@ -43,7 +43,7 @@ export default function PharmacyTabs() {
             ),
             tabBarBadge: name === '(home)' && badge ? badge : undefined,
             tabBarIcon: ({ focused }) => (
-              <View style={{ width: 56, height: 32, borderRadius: radius.pill, alignItems: 'center',
+              <View style={{ width: 56, height: 32, borderRadius: radius.pill, borderCurve: 'continuous', alignItems: 'center',
                 justifyContent: 'center', backgroundColor: focused ? c.greenSoft : 'transparent' }}>
                 <Icon ios={ios} md={md} size={22} color={focused ? c.greenText : c.muted} />
               </View>

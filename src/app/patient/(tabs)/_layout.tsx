@@ -79,5 +79,5 @@ export default function PatientTabs() {
 
 const styles = StyleSheet.create({
   item: { minHeight: touch.min, minWidth: touch.min },
-  icon: { width: 56, height: 32, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 56, height: 32, borderRadius: 999, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

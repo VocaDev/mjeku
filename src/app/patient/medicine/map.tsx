@@ -122,7 +122,7 @@ export default function PharmacyMap() {
 const useStyles = makeStyles((c) => StyleSheet.create({
   fill: { flex: 1, backgroundColor: c.paper },
   map: { flex: 1 },
-  pin: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, borderWidth: 2, borderColor: c.card, alignItems: 'center', justifyContent: 'center' },
+  pin: { width: touch.min, height: touch.min, borderRadius: touch.min / 2, borderCurve: 'continuous', borderWidth: 2, borderColor: c.card, alignItems: 'center', justifyContent: 'center' },
   header: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 8, gap: 12 },
   switch: { width: 150, maxWidth: '100%' },
   details: { paddingHorizontal: 18, paddingVertical: 12, gap: 10 },

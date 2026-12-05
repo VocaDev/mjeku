@@ -49,7 +49,7 @@ export function VerificationBanner({
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    box: { flexDirection: 'row', gap: space[12], borderRadius: radius.card, padding: space[16], alignItems: 'flex-start' },
+    box: { flexDirection: 'row', gap: space[12], borderRadius: radius.card, borderCurve: 'continuous', padding: space[16], alignItems: 'flex-start' },
     copy: { flex: 1, gap: space[4] },
     title: { ...type.meta, ...sys.bold },
     text: { ...type.meta, color: c.ink },

@@ -39,7 +39,7 @@ export function NotificationsButton() {
             right: 9,
             width: 10,
             height: 10,
-            borderRadius: 5,
+            borderRadius: 5, borderCurve: 'continuous',
             backgroundColor: c.red,
             borderWidth: 1.5,
             borderColor: c.paper,

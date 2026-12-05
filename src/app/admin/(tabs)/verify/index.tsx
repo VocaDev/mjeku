@@ -109,7 +109,7 @@ export default function Verifications() {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: touch.primary },
-    icon: { width: touch.min, height: touch.min, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
+    icon: { width: touch.min, height: touch.min, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
     details: { flex: 1, gap: 2 },
     name: { ...type.body, ...sys.bold, color: c.ink },
   }),

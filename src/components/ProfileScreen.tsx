@@ -74,7 +74,7 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
-    avatar: { minWidth: 56, minHeight: 56, padding: space[8], borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    avatar: { minWidth: 56, minHeight: 56, padding: space[8], borderRadius: 16, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
     details: { flex: 1, flexShrink: 1, gap: space[4] },
     initial: { ...sys.heavy, fontSize: 28 },
     name: { ...type.section, color: c.ink },

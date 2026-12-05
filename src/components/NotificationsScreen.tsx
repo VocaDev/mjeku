@@ -135,6 +135,6 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[8] },
   title: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   unread: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.green },
+  dot: { width: 8, height: 8, borderRadius: 4, borderCurve: 'continuous', backgroundColor: c.green },
   body: { ...type.body, color: c.ink },
 }));

@@ -152,7 +152,7 @@ function StockRow({ line, receiving, onEdit, onStep }: {
   const history = () => router.push({ pathname: '/pharmacy/stock-history', params: { medId: medicine.id } });
   return (
     <PharmacyLabel stripe={stripe}>
-      <FlashRow value={qty} style={{ borderRadius: radius.button }}>
+      <FlashRow value={qty} style={{ borderRadius: radius.button, borderCurve: 'continuous' }}>
         <View style={[styles.between, { flexWrap: 'wrap', gap: 6 }]}>
           <Pressable accessibilityRole="button"
             accessibilityLabel={receiving ? 'Shto kuti për ' + medicine.name : 'Historiku për ' + medicine.name}
@@ -201,9 +201,9 @@ function StockStep({ label, symbol, disabled, onPress }: {
 const styles = StyleSheet.create({
   content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  target: { minWidth: touch.min, minHeight: touch.min, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
-  search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  target: { minWidth: touch.min, minHeight: touch.min, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, borderCurve: 'continuous', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { ...type.body, flex: 1, minHeight: touch.primary - 3, paddingVertical: 8 },
   webInput: { outlineWidth: 0 },
-  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 112, minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', borderRadius: 8 },
+  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 112, minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
 });

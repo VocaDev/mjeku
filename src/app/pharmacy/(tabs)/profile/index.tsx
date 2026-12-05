@@ -41,7 +41,7 @@ export default function PharmacyProfile() {
       <Title>Profili</Title>
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View aria-hidden style={{ minWidth: 56, minHeight: 56, borderRadius: radius.label, alignItems: 'center',
+        <View aria-hidden style={{ minWidth: 56, minHeight: 56, borderRadius: radius.label, borderCurve: 'continuous', alignItems: 'center',
           justifyContent: 'center', backgroundColor: c.greenSoft }}>
           <Text style={[type.bigNumber, { color: c.greenText }]}>{user.name.replace(/^Farm\.\s*/, '').charAt(0)}</Text>
         </View>

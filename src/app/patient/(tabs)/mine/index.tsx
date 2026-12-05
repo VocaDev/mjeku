@@ -357,7 +357,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   cancelText: { ...type.meta, color: c.red, ...sys.bold, textAlign: 'center' },
   history: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12],
-    backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.button,
+    backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.button, borderCurve: 'continuous',
     minHeight: touch.min, minWidth: touch.min, padding: space[12],
   },
 }));

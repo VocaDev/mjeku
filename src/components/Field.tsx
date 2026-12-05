@@ -124,7 +124,7 @@ const useStyles = makeStyles((c) =>
     frame: {
       backgroundColor: c.card,
       borderWidth: 1.5,
-      borderRadius: radius.input,
+      borderRadius: radius.input, borderCurve: 'continuous',
       minHeight: touch.primary,
       flexDirection: 'row',
       alignItems: 'center',

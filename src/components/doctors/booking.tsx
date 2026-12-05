@@ -124,7 +124,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 },
   column: { width: '33.333%', minWidth: touch.min + 8, paddingHorizontal: 4 },
   slot: {
-    flex: 1, minHeight: touch.min, borderWidth: 1.5, borderRadius: 12, borderColor: c.blue,
+    flex: 1, minHeight: touch.min, borderWidth: 1.5, borderRadius: 12, borderCurve: 'continuous', borderColor: c.blue,
     alignItems: 'center', justifyContent: 'center', padding: 4,
   },
   slotActive: { backgroundColor: c.blue },
@@ -134,7 +134,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   scaled: { transform: [{ scale: 0.97 }] },
   input: {
     ...type.body, minHeight: touch.primary, textAlignVertical: 'center', paddingHorizontal: 14,
-    paddingVertical: 12, borderWidth: 2, borderRadius: radius.input, borderColor: c.field,
+    paddingVertical: 12, borderWidth: 2, borderRadius: radius.input, borderCurve: 'continuous', borderColor: c.field,
     backgroundColor: c.card, color: c.ink,
   },
 }));

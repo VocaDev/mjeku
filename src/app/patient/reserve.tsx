@@ -120,12 +120,12 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
 const useStyles = makeStyles((c) => StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: `${palettes.dark.paper}66` },
   webSheet: { width: '100%', maxWidth: 540, maxHeight: '100%', alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
-  grabber: { width: 40, height: 5, borderRadius: 3, marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
+  grabber: { width: 40, height: 5, borderRadius: 3, borderCurve: 'continuous', marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
   title: { fontSize: 22, lineHeight: 29, marginBottom: 4 },
   label: { ...type.body, ...sys.bold, color: c.ink },
   recipient: { gap: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  info: { flexDirection: 'row', gap: 12, backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.card, padding: 16 },
+  info: { flexDirection: 'row', gap: 12, backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.card, borderCurve: 'continuous', padding: 16 },
   infoText: { ...type.meta, color: c.ink, flex: 1 },
   bold: { ...sys.bold },
 }));

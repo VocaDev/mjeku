@@ -173,7 +173,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   filters: { gap: 12 },
   search: {
     flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch.primary, paddingHorizontal: 14,
-    borderWidth: 2, borderRadius: radius.input, borderColor: c.field, backgroundColor: c.card,
+    borderWidth: 2, borderRadius: radius.input, borderCurve: 'continuous', borderColor: c.field, backgroundColor: c.card,
   },
   input: { ...type.body, color: c.ink, flex: 1, minWidth: 0, minHeight: touch.min, paddingVertical: 8 },
   searchFocused: { borderColor: c.blue },
@@ -185,7 +185,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   scaled: { transform: [{ scale: 0.97 }] },
   avatar: {
     minWidth: 52, minHeight: 52, padding: 8, alignItems: 'center', justifyContent: 'center',
-    backgroundColor: c.blueSoft, borderRadius: radius.label,
+    backgroundColor: c.blueSoft, borderRadius: radius.label, borderCurve: 'continuous',
   },
   initials: { ...sys.bold, fontSize: 18, color: c.blueText },
   details: { flex: 1 },

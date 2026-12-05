@@ -28,6 +28,6 @@ export function SwipeRow({ children, label, color, onAction }: {
 }
 
 const styles = StyleSheet.create({
-  action: { width: 112, minHeight: touch.min, marginLeft: 10, borderRadius: radius.label, alignItems: 'center', justifyContent: 'center' },
+  action: { width: 112, minHeight: touch.min, marginLeft: 10, borderRadius: radius.label, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   label: { ...type.meta, ...sys.bold, textAlign: 'center' },
 });

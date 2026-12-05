@@ -324,7 +324,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   amber: { backgroundColor: c.amberSoft, borderColor: c.amberSoft, gap: 10 },
   request: { gap: 10 },
   requestHero: { alignItems: 'center', paddingTop: 36, paddingBottom: 12, gap: 4 },
-  megaphone: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card + 6, backgroundColor: c.amberSoft },
+  megaphone: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card + 6, borderCurve: 'continuous', backgroundColor: c.amberSoft },
   requestTitle: { ...type.section, color: c.ink, textAlign: 'center', marginTop: 38 },
   center: { textAlign: 'center' },
   replyName: { flexShrink: 1 },

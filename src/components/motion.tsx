@@ -144,7 +144,7 @@ function PulseRing({ progress, phase, color, size }: {
   });
   return (
     <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, styles.pulse]}>
-      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: color }, ring]} />
+      <Animated.View style={[{ width: size, height: size, borderRadius: size / 2, borderCurve: 'continuous', borderWidth: 2, borderColor: color }, ring]} />
     </View>
   );
 }
@@ -244,7 +244,7 @@ export function FlashRow({ value, children, style }: {
         <Animated.View
           pointerEvents="none"
           aria-hidden
-          style={[StyleSheet.absoluteFill, { backgroundColor: c.greenSoft, borderRadius: StyleSheet.flatten(style)?.borderRadius }, flash]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: c.greenSoft, borderRadius: StyleSheet.flatten(style)?.borderRadius, borderCurve: 'continuous' }, flash]}
         />
       )}
       {children}

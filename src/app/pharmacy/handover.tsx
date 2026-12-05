@@ -107,7 +107,7 @@ export default function Handover() {
 
 const styles = StyleSheet.create({
   code: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
-  box: { minHeight: 70, flexBasis: 58, flexShrink: 1, borderWidth: 2, borderRadius: radius.button,
+  box: { minHeight: 70, flexBasis: 58, flexShrink: 1, borderWidth: 2, borderRadius: radius.button, borderCurve: 'continuous',
     alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
   match: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
 });

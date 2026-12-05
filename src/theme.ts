@@ -1,6 +1,6 @@
 // Etiketa light and dark palettes (design/v2).
 import { useMemo } from 'react';
-import { useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
+import { Platform, useColorScheme, type TextStyle, type ViewStyle } from 'react-native';
 
 const light = {
   paper: '#F6F4EE',
@@ -27,6 +27,9 @@ const light = {
   redSoft: '#FBE6E3',
   grey: '#7D8780',
   skeleton: '#E2DED3',
+  /** A button that can't be pressed yet: flat grey, never a faded copy of its colour. */
+  disabled: '#E6E3DA',
+  onDisabled: '#868F89',
 };
 
 export type Palette = typeof light;
@@ -43,8 +46,9 @@ const dark: Palette = {
   onGreen: '#08140E',
   greenSoft: '#12301F',
   greenText: '#5ED99A',
-  blue: '#86A9F2',
-  onBlue: '#08140E',
+  // A saturated mid blue with white text: the light pastel with dark text looked washed out on a dark screen.
+  blue: '#3B6FE0',
+  onBlue: '#FFFFFF',
   blueSoft: '#1A2744',
   blueText: '#86A9F2',
   amber: '#F3B23E',
@@ -56,6 +60,8 @@ const dark: Palette = {
   redSoft: '#3D1C18',
   grey: '#6E7A73',
   skeleton: '#2B3631',
+  disabled: '#26302B',
+  onDisabled: '#7B8780',
 };
 
 /** Legacy colours for existing screens. */
@@ -83,7 +89,15 @@ export const sys = {
 } as const satisfies Record<string, TextStyle>;
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32 } as const;
-export const radius = { card: 18, label: 16, button: 14, input: 16, pill: 999 } as const;
+/**
+ * Corner radii. iOS and the web: roomy, drawn with continuous corners (`borderCurve`, see `ui.tsx`).
+ * Android (Material 3): tighter cards and fields. Real buttons are capsules everywhere (`capsule`); `button` is the
+ * rounded rectangle for controls that are not buttons (tiles, steppers, keys).
+ */
+export const radius = Platform.select({
+  android: { card: 16, label: 12, button: 12, input: 12, pill: 999, capsule: 999 },
+  default: { card: 20, label: 16, button: 14, input: 14, pill: 999, capsule: 999 },
+});
 export const touch = { min: 48, primary: 56 } as const;
 
 const medName = { fontFamily: f.display, fontSize: 22, textTransform: 'uppercase' } satisfies TextStyle;
