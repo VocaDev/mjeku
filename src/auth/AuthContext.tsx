@@ -83,7 +83,16 @@ export function useAuth() {
   return ctx;
 }
 
-/** For screens that only render when signed in (guarded routes). */
+/**
+ * The signed-in patient, or null for a guest. The patient area is open to guests, so its screens use this and never
+ * `useUser()`, which keeps returning the last person after sign-out.
+ */
+export function usePatient(): User | null {
+  const { user } = useAuth();
+  return user?.role === 'patient' ? user : null;
+}
+
+/** For the pharmacy, doctor and admin screens, and parts of the patient area that only render when signed in. */
 export function useUser(): User {
   const { lastUser } = useAuth();
   if (!lastUser) throw new Error('No signed-in user');

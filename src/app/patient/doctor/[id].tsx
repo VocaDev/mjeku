@@ -1,7 +1,8 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { useAccountScreen } from '@/auth/gate';
 import { Button, Card, Chip, Empty, Eyebrow, Icon, Muted, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
 import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
 import { hhmm, km, relativeDay } from '@/lib/format';
@@ -19,6 +20,7 @@ export default function DoctorBooking() {
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { coords } = useLocation();
+  const openAccountScreen = useAccountScreen();
   const today = startOfDay();
 
   const [day, setDay] = useState(today);
@@ -145,7 +147,7 @@ export default function DoctorBooking() {
           disabled={!slot}
           onPress={() => {
             if (!slot) return;
-            router.push({
+            openAccountScreen('book', {
               pathname: '/patient/book',
               params: { doctorId: doctor.id, start: String(slot), reason: reason.trim() },
             });

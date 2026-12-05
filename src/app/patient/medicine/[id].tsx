@@ -1,7 +1,8 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useUser } from '@/auth/AuthContext';
+import { usePatient } from '@/auth/AuthContext';
+import { openLogin, useAccountScreen } from '@/auth/gate';
 import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { Button, Card, Empty, Icon, MedLabel, Muted, Pill, Screen, SectionTitle, Skeleton, Stamp } from '@/components/ui';
@@ -18,12 +19,13 @@ export default function MedicineScreen() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const user = useUser();
+  const patient = usePatient();
+  const openAccountScreen = useAccountScreen();
 
   const { data: med } = useQuery(() => getMedicine(id), [id]);
   const { data: found } = useQuery(() => pharmaciesWithMedicine(id), [id]);
   const { coords } = useLocation();
-  const { data: requests } = useQuery(() => listPatientRequests(user.id), [user.id]);
+  const { data: requests } = useQuery(async () => (patient ? listPatientRequests(patient.id) : []), [patient?.id]);
   if (med === undefined || !found) {
     return (
       <Screen>
@@ -43,7 +45,16 @@ export default function MedicineScreen() {
   const list = sortByDistance(found, coords, (a) => a.pharmacy);
   const openRequest = requests?.find((r) => r.medId === med.id);
   const reserve = (pharmacyId: string) =>
-    router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
+    openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: med.id, pharmacyId } });
+  // A guest comes back to this page after signing in, and sends the request from here.
+  const askPharmacies = () => {
+    if (!patient) {
+      openLogin('request');
+      return;
+    }
+    haptic.success();
+    void broadcastRequest({ medId: med.id, patientId: patient.id, patientName: shortName(patient.name) });
+  };
 
   return (
     <>
@@ -129,10 +140,7 @@ export default function MedicineScreen() {
                   label="Po kërkoj këtë bar"
                   variant="amber"
                   icon={<Icon ios="megaphone.fill" md="campaign" color={fixed.onAmber} size={20} />}
-                  onPress={() => {
-                    haptic.success();
-                    void broadcastRequest({ medId: med.id, patientId: user.id, patientName: shortName(user.name) });
-                  }}
+                  onPress={askPharmacies}
                 />
               </>
             )}

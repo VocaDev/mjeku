@@ -1,8 +1,9 @@
 // The web version of map.tsx. react-native-maps has no web support, so the browser gets the same
 // pharmacies as a list, nearest first. The phone app shows the real map.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAccountScreen } from '@/auth/gate';
 import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import { Button, Card, Empty, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
@@ -18,6 +19,7 @@ export default function PharmacyMap() {
   const st = useStyles();
   const { medId } = useLocalSearchParams<{ medId: string }>();
   const { coords } = useLocation();
+  const openAccountScreen = useAccountScreen();
 
   const { data: med } = useQuery(() => getMedicine(medId), [medId]);
   const { data: found } = useQuery(() => pharmaciesWithMedicine(medId), [medId]);
@@ -60,7 +62,9 @@ export default function PharmacyMap() {
                     label="Rezervo"
                     small
                     variant="green"
-                    onPress={() => router.push({ pathname: '/patient/reserve', params: { medId: med.id, pharmacyId: p.id } })}
+                    onPress={() =>
+                      openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: med.id, pharmacyId: p.id } })
+                    }
                   />
                 </View>
                 <PharmacyActions pharmacy={p} />

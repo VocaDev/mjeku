@@ -52,7 +52,11 @@ export default function RootLayout() {
   );
 }
 
-// Each role only sees its own area. Signing in or out flips the guards and the router redirects.
+// Without an account the app is the patient area, as a guest. Each staff role only sees its own area: when it signs in or
+// out the guards flip, and the router goes through "/" (index.tsx) to the right one.
+//
+// The auth screens stay open to patients too, on purpose. A guard that closes the screen in front replaces it with the
+// fallback route, which would drop what the guest was doing, so `useFinishSignIn` (auth/gate.ts) closes them instead.
 function RootStack() {
   const { user } = useAuth();
   useReservationExpiry();
@@ -61,14 +65,13 @@ function RootStack() {
 
   return (
     <Stack screenOptions={{ ...options, headerShown: false }}>
-      <Stack.Protected guard={!user}>
-        <Stack.Screen name="index" />
+      <Stack.Screen name="index" />
+      <Stack.Protected guard={!user || role === 'patient'}>
+        <Stack.Screen name="patient" />
+        <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />
         <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
         <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
         <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'patient'}>
-        <Stack.Screen name="patient" />
       </Stack.Protected>
       <Stack.Protected guard={role === 'pharmacy'}>
         <Stack.Screen name="pharmacy" />

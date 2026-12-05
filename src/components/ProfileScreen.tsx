@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
@@ -11,6 +12,12 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
   const st = useStyles();
   const user = useUser();
   const { signOut } = useAuth();
+
+  const leave = async () => {
+    await signOut();
+    // Staff are moved by the route guards. The patient area stays open to guests, so go to its home ourselves.
+    if (user.role === 'patient') router.navigate('/patient');
+  };
 
   return (
     <Screen>
@@ -30,7 +37,7 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
       <Button
         label="Dil nga llogaria"
         variant="danger"
-        onPress={signOut}
+        onPress={() => void leave()}
         icon={<Icon ios="rectangle.portrait.and.arrow.right" md="logout" color={c.red} size={20} />}
       />
       <Muted style={{ textAlign: 'center', fontSize: 13 }}>

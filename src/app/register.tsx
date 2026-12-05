@@ -5,9 +5,10 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
+import { useFinishSignIn } from '@/auth/gate';
 import { Field } from '@/components/Field';
 import { Button, Card, Eyebrow, Icon, Muted, Pill, Screen, Segmented, Title } from '@/components/ui';
-import { MIN_PASSWORD_LENGTH, attachLicense } from '@/data/api';
+import { MIN_PASSWORD_LENGTH, attachLicense, type User } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -30,6 +31,7 @@ export default function Register() {
   const c = useColors();
   const st = useStyles();
   const { register, registerPharmacy, registerDoctor } = useAuth();
+  const finishSignIn = useFinishSignIn();
   const params = useLocalSearchParams<{ role?: string }>();
   const [index, setIndex] = useState(Math.max(0, KINDS.findIndex((k) => k.kind === params.role)));
   const kind = KINDS[index].kind;
@@ -65,9 +67,11 @@ export default function Register() {
   const submit = async () => {
     setBusy(true);
     let reason: string | null = null;
+    let signedIn: User | null = null;
     if (kind === 'patient') {
       const res = await register({ name: v.name, email: v.email, password: v.password });
-      if (!res.ok) reason = res.reason;
+      if (res.ok) signedIn = res.user;
+      else reason = res.reason;
     } else if (kind === 'pharmacy') {
       const res = await registerPharmacy({
         responsible: v.name,
@@ -79,7 +83,8 @@ export default function Register() {
         licenseNumber: v.licenseNumber,
         licenseFile,
       });
-      if (!res.ok) reason = res.reason;
+      if (res.ok) signedIn = res.user;
+      else reason = res.reason;
     } else {
       const res = await registerDoctor({
         name: v.name,
@@ -93,7 +98,8 @@ export default function Register() {
         licenseNumber: v.licenseNumber,
         licenseFile,
       });
-      if (!res.ok) reason = res.reason;
+      if (res.ok) signedIn = res.user;
+      else reason = res.reason;
     }
     setBusy(false);
     if (reason) {
@@ -108,7 +114,7 @@ export default function Register() {
       return;
     }
     haptic.success();
-    // The route guard in _layout sends the person to their own area.
+    if (signedIn) finishSignIn(signedIn);
   };
 
   const ready =
