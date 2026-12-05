@@ -35,7 +35,7 @@ export function LocationNote() {
       <Text style={st.title}>Po përdorim qendrën e Mitrovicës</Text>
       <Muted>
         {denied
-          ? 'Vendndodhja është e fikur për Mjekun, ndaj distancat maten nga qendra e qytetit.'
+          ? 'Vendndodhja është e fikur për aplikacionin Mjeku, ndaj distancat maten nga qendra e qytetit.'
           : 'Telefoni nuk na dha pozitën tënde (ndoshta vendndodhja është e fikur), ndaj distancat maten nga qendra e qytetit.'}
       </Muted>
       {denied && !canAskAgain ? (

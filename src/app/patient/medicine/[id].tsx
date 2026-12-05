@@ -84,7 +84,20 @@ export default function MedicineScreen() {
                     { label: 'Udhëzime', onPress: () => directions(p.name, p.address) },
                   ])
                 }
-                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}, rezervo`}>
+                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}, rezervo`}
+                footer={
+                  <>
+                    <View style={st.rowBetween}>
+                      {qty <= 2 ? (
+                        <Pill label={`PAK: ${qty}`} color={c.ink} bg={c.amberSoft} />
+                      ) : (
+                        <Pill label={`NË STOK: ${qty}`} color={c.green} bg={c.greenSoft} />
+                      )}
+                      <Button label="Rezervo" small variant="green" onPress={() => reserve(p.id)} />
+                    </View>
+                    <PharmacyActions pharmacy={p} />
+                  </>
+                }>
                 <View style={st.rowBetween}>
                   <Text style={st.phName}>{p.name}</Text>
                   <Text style={st.km}>{km(distanceKm(coords, p))}</Text>
@@ -92,15 +105,6 @@ export default function MedicineScreen() {
                 <Muted>
                   {p.address} · {p.hours}
                 </Muted>
-                <View style={st.rowBetween}>
-                  {qty <= 2 ? (
-                    <Pill label={`PAK: ${qty}`} color={c.ink} bg={c.amberSoft} />
-                  ) : (
-                    <Pill label={`NË STOK: ${qty}`} color={c.green} bg={c.greenSoft} />
-                  )}
-                  <Button label="Rezervo" small variant="green" onPress={() => reserve(p.id)} />
-                </View>
-                <PharmacyActions pharmacy={p} />
               </Card>
             ))}
           </>

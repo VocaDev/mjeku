@@ -35,7 +35,10 @@ export default function AdminHome() {
       {!data ? (
         <Skeleton lines={3} />
       ) : (
-        <Card style={waiting ? { borderColor: c.amber, borderWidth: 2 } : undefined} onPress={() => router.push('/admin/verify')}>
+        <Card
+          style={waiting ? { borderColor: c.amber, borderWidth: 2 } : undefined}
+          onPress={() => router.push('/admin/verify')}
+          footer={waiting ? <Button label="Hap radhën" variant="ink" small onPress={() => router.push('/admin/verify')} /> : null}>
           <View style={st.rowBetween}>
             <Text style={st.big} maxFontSizeMultiplier={1.3}>
               {waiting} {waiting === 1 ? 'verifikim' : 'verifikime'} në pritje
@@ -52,7 +55,6 @@ export default function AdminHome() {
           ) : (
             <Muted>Asnjë regjistrim nuk pret.</Muted>
           )}
-          {waiting ? <Button label="Hap radhën" variant="ink" small onPress={() => router.push('/admin/verify')} /> : null}
         </Card>
       )}
 

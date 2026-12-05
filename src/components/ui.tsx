@@ -1,6 +1,6 @@
 import { SegmentedControl as NativeSegmented } from '@expo/ui/community/segmented-control';
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Platform,
   Pressable,
@@ -139,12 +139,15 @@ const pressed = (p: boolean): ViewStyle | false => p && Platform.OS === 'ios' &&
 
 export function Card({
   children,
+  footer,
   style,
   onPress,
   onLongPress,
   accessibilityLabel,
 }: {
   children: ReactNode;
+  /** Buttons of a pressable card go here: they stay outside the pressable (on web a button can't hold a button). */
+  footer?: ReactNode;
   style?: StyleProp<ViewStyle>;
   onPress?: () => void;
   onLongPress?: () => void;
@@ -152,7 +155,33 @@ export function Card({
 }) {
   const c = useColors();
   const st = useStyles();
-  if (!onPress && !onLongPress) return <View style={[st.card, style]}>{children}</View>;
+  const [held, setHeld] = useState(false);
+  if (!onPress && !onLongPress)
+    return (
+      <View style={[st.card, style]}>
+        {children}
+        {footer}
+      </View>
+    );
+  if (footer)
+    return (
+      <View style={[st.card, { overflow: 'hidden' }, style, pressed(held)]}>
+        <Pressable
+          onPress={onPress}
+          onLongPress={onLongPress}
+          onPressIn={() => setHeld(true)}
+          onPressOut={() => setHeld(false)}
+          delayLongPress={350}
+          accessibilityRole="button"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={onLongPress ? 'Mbaje shtypur për më shumë veprime' : undefined}
+          android_ripple={{ color: c.line, foreground: true }}
+          style={{ gap: StyleSheet.flatten([st.card, style])?.gap }}>
+          {children}
+        </Pressable>
+        {footer}
+      </View>
+    );
   return (
     <Pressable
       onPress={onPress}
@@ -339,6 +368,7 @@ export function MedLabel({
   rx,
   stripe,
   right,
+  action,
   onPress,
 }: {
   name: string;
@@ -347,6 +377,8 @@ export function MedLabel({
   rx?: boolean;
   stripe?: string;
   right?: ReactNode;
+  /** Buttons at the right of a pressable label: like `right`, but outside the pressable (see Card's `footer`). */
+  action?: ReactNode;
   onPress?: () => void;
 }) {
   const c = useColors();
@@ -368,7 +400,28 @@ export function MedLabel({
       {right ? <View style={{ paddingRight: 14 }}>{right}</View> : null}
     </>
   );
-  if (!onPress) return <View style={st.medLabel}>{inner}</View>;
+  const controls = action ? <View style={{ paddingRight: 14 }}>{action}</View> : null;
+  if (!onPress)
+    return (
+      <View style={st.medLabel}>
+        {inner}
+        {controls}
+      </View>
+    );
+  if (action)
+    return (
+      <View style={st.medLabel}>
+        <Pressable
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`${name} ${strength}`}
+          android_ripple={{ color: c.line, foreground: true }}
+          style={({ pressed: p }) => [st.medMain, pressed(p)]}>
+          {inner}
+        </Pressable>
+        {controls}
+      </View>
+    );
   return (
     <Pressable
       onPress={onPress}
@@ -453,6 +506,7 @@ const useStyles = makeStyles((c) =>
       borderColor: c.line,
       overflow: 'hidden',
     },
+    medMain: { flex: 1, flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
     stripe: { width: 6, alignSelf: 'stretch' },
     medName: { fontFamily: f.display, fontSize: 22, color: c.ink, textTransform: 'uppercase', letterSpacing: 0.2 },
     medMeta: { fontFamily: f.body, fontSize: 15, color: c.muted },

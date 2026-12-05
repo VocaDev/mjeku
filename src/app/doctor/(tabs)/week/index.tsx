@@ -4,7 +4,7 @@ import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill } from '@/components/status';
 import { Card, Empty, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { listDoctorAppointments, listFreeSlots, startOfDay } from '@/data/api';
-import { dayLabel, hhmm, relativeDay } from '@/lib/format';
+import { dayLabel, freeSlotsLabel, hhmm, relativeDay } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles } from '@/theme';
@@ -44,7 +44,7 @@ export default function DoctorWeek() {
       {data?.filter((x) => x.list.length || x.free).map(({ day: d, list, free }) => {
         return (
           <View key={d} style={{ gap: 8 }}>
-            <SectionTitle right={<Muted>{free} orë të lira</Muted>}>
+            <SectionTitle right={<Muted>{freeSlotsLabel(free)}</Muted>}>
               {relativeDay(d, today)} · {dayLabel(d).split(', ')[1]}
             </SectionTitle>
             {list.length ? (

@@ -13,6 +13,7 @@ import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { useStackOptions } from '@/components/nav';
 import { useReservationExpiry } from '@/lib/useApi';
 import { useColors, useIsDark } from '@/theme';
+import '@/web.css';
 
 SplashScreen.preventAutoHideAsync();
 

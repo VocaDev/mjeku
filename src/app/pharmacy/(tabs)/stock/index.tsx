@@ -58,7 +58,7 @@ export default function PharmacyStock() {
               form={m.form}
               stripe={n === 0 ? c.red : n <= 2 ? c.amber : c.green}
               onPress={() => router.push({ pathname: '/pharmacy/stock-history', params: { medId: m.id } })}
-              right={
+              action={
                 <View style={st.stepper}>
                   <Pressable
                     onPress={() => step(m.id, n - 1)}

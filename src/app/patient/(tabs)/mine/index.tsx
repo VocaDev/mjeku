@@ -161,6 +161,14 @@ export default function Mine() {
                       { label: 'Anulo terminin', destructive: true, onPress: cancel },
                     ])
                 : undefined
+            }
+            footer={
+              upcoming ? (
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
+                  <Button label="Në kalendar" small variant="ghost" style={{ flex: 1 }} onPress={calendar} />
+                  <Button label="Anulo" small variant="danger" style={{ flex: 1 }} onPress={cancel} />
+                </View>
+              ) : null
             }>
             <View style={st.rowBetween}>
               <Text style={st.when}>
@@ -172,12 +180,6 @@ export default function Mine() {
             <Muted>
               {d.specialty} · {d.clinic}
             </Muted>
-            {upcoming ? (
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 4 }}>
-                <Button label="Në kalendar" small variant="ghost" style={{ flex: 1 }} onPress={calendar} />
-                <Button label="Anulo" small variant="danger" style={{ flex: 1 }} onPress={cancel} />
-              </View>
-            ) : null}
           </Card>
         );
       })}

@@ -146,7 +146,8 @@ export default function PatientHome() {
                     { label: 'Udhëzime', onPress: () => directions(p.name, p.address) },
                   ])
                 }
-                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}`}>
+                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}`}
+                footer={<PharmacyActions pharmacy={p} />}>
                 <View style={st.rowBetween}>
                   <Text style={st.phName}>{p.name}</Text>
                   <Text style={st.km}>{km(distanceKm(coords, p))}</Text>
@@ -155,7 +156,6 @@ export default function PatientHome() {
                   {p.address} · {p.hours}
                 </Muted>
                 <Pill label="KUJDESTARE" color={c.green} bg={c.greenSoft} />
-                <PharmacyActions pharmacy={p} />
               </Card>
             ))}
           </>

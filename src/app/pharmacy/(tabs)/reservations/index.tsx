@@ -98,6 +98,12 @@ export default function PharmacyReservations() {
               { label: 'Konfirmo', onPress: () => void confirm(r) },
               { label: 'Refuzo', destructive: true, onPress: () => reject(r) },
             ])
+          }
+          footer={
+            <View style={st.actions}>
+              <Button label="Konfirmo" variant="green" style={{ flex: 1 }} onPress={() => void confirm(r)} />
+              <Button label="Refuzo" variant="ghost" style={{ flex: 1 }} onPress={() => reject(r)} />
+            </View>
           }>
           <View style={st.rowBetween}>
             <Text style={st.medName}>{med?.name}</Text>
@@ -109,10 +115,6 @@ export default function PharmacyReservations() {
           <Text style={[st.hint, free === 0 && { color: c.red }]}>
             {free ? `Të lira në raft: ${free}` : 'Asnjë copë e lirë në sistem. Kontrolloni raftin.'}
           </Text>
-          <View style={st.actions}>
-            <Button label="Konfirmo" variant="green" style={{ flex: 1 }} onPress={() => void confirm(r)} />
-            <Button label="Refuzo" variant="ghost" style={{ flex: 1 }} onPress={() => reject(r)} />
-          </View>
         </Card>
       </SwipeRow>
     );
@@ -139,6 +141,14 @@ export default function PharmacyReservations() {
                 },
               },
             ])
+          }
+          footer={
+            <View style={st.rowBetween}>
+              <Text style={[st.hint, left < SOON_MS && { color: c.red }]}>
+                Mbahet deri në {hhmm(expiresAt)} · edhe {timeLeft(left)}
+              </Text>
+              <Button label="Dorëzo" small variant="green" onPress={() => handover(r.id)} />
+            </View>
           }>
           <View style={st.rowBetween}>
             <Text style={st.medName}>{med?.name}</Text>
@@ -147,12 +157,6 @@ export default function PharmacyReservations() {
           <Muted>
             {med?.strength} · {r.patientName}
           </Muted>
-          <View style={st.rowBetween}>
-            <Text style={[st.hint, left < SOON_MS && { color: c.red }]}>
-              Mbahet deri në {hhmm(expiresAt)} · edhe {timeLeft(left)}
-            </Text>
-            <Button label="Dorëzo" small variant="green" onPress={() => handover(r.id)} />
-          </View>
         </Card>
       </SwipeRow>
     );
