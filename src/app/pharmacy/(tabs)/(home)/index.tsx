@@ -13,7 +13,7 @@ import { km, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, touch, useColors } from '@/theme';
+import { f, useColors } from '@/theme';
 
 export default function PharmacyDashboard() {
   const c = useColors();
@@ -44,9 +44,7 @@ export default function PharmacyDashboard() {
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
         <Title>{ph?.name ?? 'Barnatorja'}</Title>
-        <View style={{ width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' }}>
-          <View style={{ transform: [{ scale: 1.5 }] }}><NotificationsButton /></View>
-        </View>
+        <NotificationsButton />
       </View>
       {ph && (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
