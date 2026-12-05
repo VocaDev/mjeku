@@ -1,11 +1,12 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { verificationKey } from '@/components/admin/keys';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { usePendingKeys } from '@/components/Toast';
-import { Body, Button, Card, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton, Stat, Title } from '@/components/ui';
+import { Body, Button, Card, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
 import { getAdminSummary, listVerifications } from '@/data/api';
 import { firstName, greeting, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
@@ -35,14 +36,10 @@ export default function AdminHome() {
   const openQueue = () => router.navigate('/admin/verify');
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <View style={st.header}>
-        <View style={st.heading}>
-          <Title>Paneli</Title>
-          <Muted>{greeting()}, {firstName(user.name)}</Muted>
-        </View>
-        <NotificationsButton />
-      </View>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Paneli" right={<NotificationsButton />}>
+        <Muted>{greeting()}, {firstName(user.name)}</Muted>
+      </TopTitle>
 
       {!data ? (
         error ? <ErrorState onRetry={() => void onRefresh()} /> : <><Skeleton lines={3} /><Skeleton lines={2} /></>

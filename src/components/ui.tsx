@@ -3,6 +3,7 @@ import { SymbolView, type AndroidSymbol, type SFSymbol, type SymbolViewProps } f
 import medium from 'expo-symbols/androidWeights/medium';
 import type { ReactNode } from 'react';
 import {
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -68,16 +69,20 @@ export function Icon({
 export function Screen({
   children,
   header = true,
+  large,
   refreshing,
   onRefresh,
 }: {
   children: ReactNode;
   header?: boolean;
+  /** A top-level screen with a large title (see `TopTitle` in nav.tsx): the native header on iOS, the page itself elsewhere. */
+  large?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
   const c = useColors();
   const st = useStyles();
+  if (large) header = Platform.OS === 'ios';
   const scroll = (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.paper }}

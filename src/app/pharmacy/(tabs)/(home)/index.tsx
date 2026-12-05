@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { openStatus } from '@/components/hours';
 import { Collapse } from '@/components/motion';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { byExpiry, byOldest, PharmacyLabel, PharmacyMedicine, PharmacyReservationCard, requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Body, Button, Empty, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { Body, Button, Empty, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { getPharmacy } from '@/data/api';
 import { km, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
@@ -40,12 +41,9 @@ export default function PharmacyDashboard() {
   const hasQueue = freshCount + confirmCount + readyCount + answered.length > 0;
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title={ph?.name ?? 'Barnatorja'} right={<NotificationsButton />} />
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-        <Title>{ph?.name ?? 'Barnatorja'}</Title>
-        <NotificationsButton />
-      </View>
       {ph && (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
           {ph.onDuty && <Pill label="Kujdestare sot" color={c.greenText} bg={c.greenSoft} icon={{ ios: 'moon.fill', md: 'dark_mode' }} />}

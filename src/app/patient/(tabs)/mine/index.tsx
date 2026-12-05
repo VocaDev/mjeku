@@ -1,8 +1,10 @@
 import { createEventInCalendarAsync } from 'expo-calendar/legacy';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { NotificationsButton } from '@/components/NotificationsButton';
+import { TopTitle } from '@/components/nav';
 import { usePatient } from '@/auth/AuthContext';
 import { downloadCalendar } from '@/components/doctors/booking';
 import { LoginRequired } from '@/components/LoginRequired';
@@ -31,16 +33,8 @@ const findMedicine = () => router.navigate('/patient');
 const findDoctor = () => router.navigate('/patient/doctors');
 
 export default function Mine() {
-  const c = useColors();
   const patient = usePatient();
-  return (
-    <>
-      {Platform.OS === 'web' ? (
-        <Stack.Screen options={{ headerTitleStyle: { ...type.title, color: c.ink } }} />
-      ) : null}
-      {patient ? <MineList key={patient.id} patientId={patient.id} /> : <LoginRequired reason="mine" />}
-    </>
-  );
+  return patient ? <MineList key={patient.id} patientId={patient.id} /> : <LoginRequired reason="mine" />;
 }
 
 function MineList({ patientId }: { patientId: string }) {
@@ -72,7 +66,8 @@ function MineList({ patientId }: { patientId: string }) {
 
   return (
     <View style={st.screen}>
-      <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+        <TopTitle title="Të miat" right={<NotificationsButton />} />
         {!data ? (
           error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton lines={2} /><Skeleton lines={2} /></>
         ) : (

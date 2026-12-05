@@ -3,9 +3,10 @@ import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TopTitle } from '@/components/nav';
 import { FlashRow, TickNumber } from '@/components/motion';
 import { PharmacyLabel, usePharmacyWork } from '@/components/PharmacyActions';
-import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton } from '@/components/ui';
 import type { StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useRefresh } from '@/lib/useRefresh';
@@ -64,16 +65,16 @@ export default function PharmacyStock() {
 
   const header = (
     <View style={{ gap: 12 }}>
-      <View style={styles.between}>
-        <Title>{receiving ? 'Pranim malli' : 'Stoku'}</Title>
-        {!receiving && (
+      <TopTitle
+        title={receiving ? 'Pranim malli' : 'Stoku'}
+        right={!receiving ? (
           <Pressable accessibilityLabel="Historiku i stokut" accessibilityRole="button"
             style={({ pressed }) => [styles.target, pressed && { backgroundColor: c.line }]}
             onPress={() => router.push('/pharmacy/stock-history')}>
             <Icon ios="clock.arrow.circlepath" md="history" size={24} />
           </Pressable>
-        )}
-      </View>
+        ) : undefined}
+      />
       {actionError && !list.some(({ medicine }) => medicine.id === actionError.medId) && (
         <Notice tone="error" text={actionError.message} onClose={() => setActionError(null)} />
       )}
@@ -124,7 +125,8 @@ export default function PharmacyStock() {
           actionLabel="Shih të gjitha" onAction={() => { setFilter(0); setQuery(''); }} />;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }} edges={['top']}>
+    // On iOS the native large title sits above the list, so no top inset of our own.
+    <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }} edges={Platform.OS === 'ios' ? [] : ['top']}>
       <FlatList data={list} keyExtractor={(line) => line.medicine.id}
         contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic"
         refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
@@ -199,7 +201,7 @@ function StockStep({ label, symbol, disabled, onPress }: {
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 40, gap: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, gap: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   target: { minWidth: touch.min, minHeight: touch.min, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, borderCurve: 'continuous', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },

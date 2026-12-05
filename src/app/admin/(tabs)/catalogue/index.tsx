@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button, Empty, ErrorState, Icon, LinkText, MedLabel, Muted, Screen, Skeleton, Title } from '@/components/ui';
+import { TopTitle } from '@/components/nav';
+import { Button, Empty, ErrorState, Icon, LinkText, MedLabel, Muted, Screen, Skeleton } from '@/components/ui';
 import { listMedicines } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
@@ -33,17 +34,19 @@ export default function Catalogue() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <View style={st.header}>
-        <Title>Katalogu</Title>
-        <Button
-          label="Shto bar"
-          small
-          variant="green"
-          onPress={addMedicine}
-          icon={<Icon ios="plus" md="add" size={20} color={c.onGreen} />}
-        />
-      </View>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle
+        title="Katalogu"
+        right={(
+          <Button
+            label="Shto bar"
+            small
+            variant="green"
+            onPress={addMedicine}
+            icon={<Icon ios="plus" md="add" size={20} color={c.onGreen} />}
+          />
+        )}
+      />
       <Muted>{data ? `${data.length} barna në katalog. Prek një bar për ta ndryshuar.` : ' '}</Muted>
 
       <View style={[st.search, Platform.OS === 'web' && focused && st.searchFocused]}>

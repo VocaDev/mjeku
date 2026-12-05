@@ -1,6 +1,7 @@
 // The profile tab of a guest: sign in, register, or the entry for pharmacy, doctor and admin accounts.
 import { StyleSheet, Text } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { openLogin, openRegister, openStaffEntry } from '@/auth/gate';
 import { Body, Button, Card, Icon, Muted, Screen, SectionTitle } from '@/components/ui';
 import { makeStyles, space, sys, type, useColors } from '@/theme';
@@ -10,7 +11,8 @@ export function GuestProfile() {
   const st = useStyles();
 
   return (
-    <Screen>
+    <Screen large>
+      <TopTitle title="Profili" />
       <Card style={st.account}>
         <SectionTitle>Po shfleton si mysafir</SectionTitle>
         <Body>Hyr ose krijo llogari për të rezervuar barna, për të caktuar termine dhe për të marrë njoftime.</Body>

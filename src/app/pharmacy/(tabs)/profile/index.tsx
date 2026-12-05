@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { openStatus } from '@/components/hours';
 import { PharmacyActions, usePharmacyWork } from '@/components/PharmacyActions';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Body, Button, Card, Empty, ErrorState, Icon, Muted, Notice, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { Body, Button, Card, Empty, ErrorState, Icon, Muted, Notice, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { getPharmacy } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
@@ -37,8 +38,8 @@ export default function PharmacyProfile() {
   };
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <Title>Profili</Title>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Profili" />
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <View aria-hidden style={{ minWidth: 56, minHeight: 56, borderRadius: radius.label, borderCurve: 'continuous', alignItems: 'center',

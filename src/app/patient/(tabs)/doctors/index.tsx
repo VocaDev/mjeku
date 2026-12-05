@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { TopTitle } from '@/components/nav';
 import { useAccountScreen } from '@/auth/gate';
 import { LocationNote } from '@/components/LocationNote';
 import { bookingDays, dayPhrase, SlotGrid } from '@/components/doctors/booking';
-import { Button, Card, Chip, Empty, ErrorState, Icon, LinkText, Muted, Screen, Skeleton, Title } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorState, Icon, LinkText, Muted, Screen, Skeleton } from '@/components/ui';
 import { listDoctors, listFreeSlots, startOfDay, type DoctorListing } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
@@ -53,7 +54,7 @@ export default function DoctorsTab() {
   };
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={async () => {
+    <Screen large refreshing={refreshing} onRefresh={async () => {
       setRefreshing(true);
       try {
         await doctors.refresh();
@@ -62,7 +63,7 @@ export default function DoctorsTab() {
       }
     }}>
       <View style={st.filters}>
-        <Title>Gjej mjekun</Title>
+        <TopTitle title="Gjej mjekun" />
         <View style={[st.search, Platform.OS === 'web' && searchFocused && st.searchFocused]}>
           <Icon ios="magnifyingglass" md="search" size={22} color={c.muted} />
           <TextInput

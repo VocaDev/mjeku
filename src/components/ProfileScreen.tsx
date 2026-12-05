@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { flushToasts } from '@/components/Toast';
 import { Button, Card, Icon, Muted, Notice, Pill, Screen } from '@/components/ui';
@@ -42,7 +43,8 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
   };
 
   return (
-    <Screen>
+    <Screen large>
+      <TopTitle title="Profili" />
       <Card style={st.row}>
         <View aria-hidden style={[st.avatar, { backgroundColor: roleTone.bg }]}>
           <Text style={[st.initial, { color: roleTone.color }]}>{user.name.replace(/^(Dr\.|Farm\.)\s*/, '')[0]}</Text>

@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
+import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { SwipeRow } from '@/components/SwipeRow';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Button, Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Skeleton, Title } from '@/components/ui';
+import { Button, Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Skeleton } from '@/components/ui';
 import {
   getDoctor, getUnreadCount, getWorkingHours, listDoctorAppointments, listFreeSlots, recipientOf,
   setAppointmentStatus, startOfDay, type Appointment,
@@ -228,16 +229,18 @@ export default function DoctorToday() {
   }
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <View style={st.header}>
-        <Title>{user.name}</Title>
-        <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Njoftimet, ' + unread + ' të palexuara' : 'Njoftimet'}
-          onPress={() => router.push('/doctor/notifications')}
-          style={({ pressed }) => [st.bell, pressed && { backgroundColor: c.blueSoft }]}>
-          <Icon ios={unread ? 'bell.badge.fill' : 'bell'} md="notifications" size={24} />
-          {unread ? <View style={st.unread} /> : null}
-        </Pressable>
-      </View>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle
+        title={user.name}
+        right={(
+      <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Njoftimet, ' + unread + ' të palexuara' : 'Njoftimet'}
+        onPress={() => router.push('/doctor/notifications')}
+        style={({ pressed }) => [st.bell, pressed && { backgroundColor: c.blueSoft }]}>
+        <Icon ios={unread ? 'bell.badge.fill' : 'bell'} md="notifications" size={24} />
+        {unread ? <View style={st.unread} /> : null}
+      </Pressable>
+        )}
+      />
 
       <VerificationBanner status={loadedSlots?.doctor?.verification} note={loadedSlots?.doctor?.license?.note} who="doctor" />
 

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { showToast, usePendingKeys } from '@/components/Toast';
-import { Button, Card, Chip, Divider, ErrorState, Icon, Muted, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { Button, Card, Chip, Divider, ErrorState, Icon, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import { SLOT_OPTIONS, getWorkingHours, listFreeSlots, setWorkingHours, startOfDay, type DayHours, type WorkingHours } from '@/data/api';
 import { freeSlotsLabel, minutesLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -57,8 +58,8 @@ export default function DoctorHours() {
   const hours = draft ?? loaded?.stored;
   if (!hours) {
     return (
-      <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-        <Title>Orari i punës</Title>
+      <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+        <TopTitle title="Orari i punës" />
         {error || loaded
           ? <ErrorState actionVariant="blue" text="Orari nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
           : <Skeleton lines={3} />}
@@ -120,8 +121,8 @@ export default function DoctorHours() {
   );
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <Title>Orari i punës</Title>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Orari i punës" />
       <Muted>Pacientët shohin vetëm orët brenda këtij orari.</Muted>
 
       <Card style={st.schedule}>

@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { usePendingKeys } from '@/components/Toast';
 import { Card, Empty, ErrorState, Muted, Screen, Skeleton } from '@/components/ui';
@@ -46,8 +47,10 @@ export default function DoctorWeek() {
   const days = data?.docId === docId && data.today === today ? data.days : undefined;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <Muted>7 ditët në vijim</Muted>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Java">
+        <Muted>7 ditët në vijim</Muted>
+      </TopTitle>
       {!days ? (
         error ? <ErrorState actionVariant="blue" text="Java nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
           : <><Skeleton lines={2} /><Skeleton lines={2} /></>

@@ -1,9 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { TopTitle } from '@/components/nav';
 import { byExpiry, byOldest, PharmacyLabel, PharmacyMedicine, PharmacyReservationCard, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
-import { Button, Empty, ErrorState, Icon, Muted, Pill, Screen, Segmented, Skeleton, Title } from '@/components/ui';
+import { Button, Empty, ErrorState, Icon, Muted, Pill, Screen, Segmented, Skeleton } from '@/components/ui';
 import { isOpenReservation, type ReservationStatus } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
@@ -36,8 +37,8 @@ export default function PharmacyReservations() {
   const handover = () => router.push('/pharmacy/handover');
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <Title>Rezervimet</Title>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Rezervimet" />
       <Button label="Dorëzo me kod" onPress={handover}
         icon={<Icon ios="number" md="pin" size={20} color={c.paper} />} />
       <Segmented values={['Për konfirmim', 'Të mbajtura', 'Të mbyllura']} index={segment} onChange={setSegment} />

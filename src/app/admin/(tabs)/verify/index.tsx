@@ -2,9 +2,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { verificationKey } from '@/components/admin/keys';
 import { usePendingKeys } from '@/components/Toast';
-import { Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Segmented, Skeleton, Title } from '@/components/ui';
+import { Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Segmented, Skeleton } from '@/components/ui';
 import { listVerifications, type VerificationItem, type VerificationStatus } from '@/data/api';
 import { dayLabel, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
@@ -43,8 +44,8 @@ export default function Verifications() {
     router.push({ pathname: '/admin/verification', params: { kind: item.kind, id: item.id } });
 
   return (
-    <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
-      <Title>Verifikimet</Title>
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Verifikimet" />
       <Segmented
         values={TABS.map((t, i) => (lists[i] ? `${t.label} (${lists[i].length})` : t.label))}
         index={tab}

@@ -4,6 +4,7 @@ import { Fragment, useState, useSyncExternalStore } from 'react';
 import { Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { LargeTitle } from '@/components/nav';
 import { usePatient } from '@/auth/AuthContext';
 import { openStatus } from '@/components/hours';
 import { LocationNote } from '@/components/LocationNote';
@@ -82,18 +83,23 @@ export default function PatientHome() {
   };
 
   return (
-    <SafeAreaView style={st.screen} edges={['top', 'left', 'right']}>
-      <View style={st.appBar}>
-        <View style={st.brand}>
-          <BrandMark />
-          <Text style={st.brandName} maxFontSizeMultiplier={1.3}>Mjeku</Text>
+    <SafeAreaView style={st.screen} edges={Platform.OS === 'ios' ? ['left', 'right'] : ['top', 'left', 'right']}>
+      {Platform.OS === 'ios' ? (
+        // The native large title carries the brand name and the bell.
+        <LargeTitle title="Mjeku" right={<NotificationsButton />} />
+      ) : (
+        <View style={st.appBar}>
+          <View style={st.brand}>
+            <BrandMark />
+            <Text style={st.brandName} maxFontSizeMultiplier={1.3}>Mjeku</Text>
+          </View>
+          <NotificationsButton />
         </View>
-        <NotificationsButton />
-      </View>
+      )}
       <ScrollView
         style={st.scroll}
         contentContainerStyle={st.content}
-        contentInsetAdjustmentBehavior="never"
+        contentInsetAdjustmentBehavior={Platform.OS === 'ios' ? 'automatic' : 'never'}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag">
         <Title>Çfarë bari po kërkon?</Title>
@@ -409,9 +415,9 @@ function HomeNews({ now }: { now: number }) {
 const useStyles = makeStyles((c) => StyleSheet.create({
   screen: { flex: 1, backgroundColor: c.paper },
   scroll: { flex: 1 },
-  content: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 32, gap: 10 },
+  content: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 32, gap: 10 },
   appBar: {
-    minHeight: 52, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+    minHeight: 52, paddingHorizontal: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8,
   },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 },
   brandName: { ...type.section, color: c.ink, flexShrink: 1 },
