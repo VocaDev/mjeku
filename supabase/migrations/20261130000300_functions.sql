@@ -26,7 +26,7 @@ create function app_private.appointment_when(p_time timestamptz) returns text
 language sql stable strict set search_path = '' as $$
   select (array['E diel','E hënë','E martë','E mërkurë','E enjte','E premte','E shtunë'])
       [extract(dow from local_time)::int + 1] || ', ' || extract(day from local_time)::text || ' ' ||
-    (array['jan','shk','mar','pri','maj','qer','gus','sht','tet','nën','dhj'])
+    (array['jan','shk','mar','pri','maj','qer','kor','gus','sht','tet','nën','dhj'])
       [extract(month from local_time)::int] || ' në ' || app_private.hhmm(p_time)
   from (select p_time at time zone 'Europe/Belgrade' as local_time) as t
 $$;

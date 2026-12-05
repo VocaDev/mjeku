@@ -15,6 +15,35 @@ begin
 end;
 $$;
 
+-- The Albanian date text in notifications must match DAYS and MONTHS in src/lib/format.ts.
+-- Wall times are given in Europe/Belgrade, so daylight saving cannot move the expected hour.
+-- A missing or shifted month, or a NULL, fails here: a NULL would also break notifications.body.
+do $$
+declare
+  v_months constant text[] := array['jan','shk','mar','pri','maj','qer','kor','gus','sht','tet','nën','dhj'];
+  v_text text;
+  v_month integer;
+begin
+  -- Weekdays below were checked against the calendar (5 Dec 2026 is a Saturday).
+  if app_private.appointment_when(make_timestamp(2027, 7, 15, 10, 0, 0) at time zone 'Europe/Belgrade')
+      is distinct from 'E enjte, 15 kor në 10:00'
+    or app_private.appointment_when(make_timestamp(2026, 12, 15, 10, 0, 0) at time zone 'Europe/Belgrade')
+      is distinct from 'E martë, 15 dhj në 10:00'
+    or app_private.appointment_when(make_timestamp(2026, 12, 5, 12, 30, 0) at time zone 'Europe/Belgrade')
+      is distinct from 'E shtunë, 5 dhj në 12:30'
+    or app_private.appointment_when(make_timestamp(2026, 12, 6, 20, 0, 0) at time zone 'Europe/Belgrade')
+      is distinct from 'E diel, 6 dhj në 20:00' then
+    raise exception 'July or December appointment text is wrong';
+  end if;
+  for v_month in 1..12 loop
+    v_text := app_private.appointment_when(make_timestamp(2027, v_month, 15, 10, 0, 0) at time zone 'Europe/Belgrade');
+    if v_text is null or v_text !~ ('^E [^ ,]+, 15 ' || v_months[v_month] || ' në 10:00$') then
+      raise exception 'month % has the wrong appointment text: %', v_month, coalesce(v_text, 'NULL');
+    end if;
+  end loop;
+end;
+$$;
+
 do $$
 begin
   begin
