@@ -15,6 +15,8 @@ import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
 
+const webInputStyle = Platform.OS === 'web' ? { outlineWidth: 0 } : undefined;
+
 const searchText = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 async function loadDoctors() {
@@ -36,6 +38,7 @@ export default function DoctorsTab() {
   const { coords } = useLocation();
   const [spec, setSpec] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const query = searchText(search.trim());
@@ -60,13 +63,15 @@ export default function DoctorsTab() {
     }}>
       <View style={st.filters}>
         <Title>Gjej mjekun</Title>
-        <View style={st.search}>
+        <View style={[st.search, Platform.OS === 'web' && searchFocused && st.searchFocused]}>
           <Icon ios="magnifyingglass" md="search" size={22} color={c.muted} />
           <TextInput
             accessibilityLabel="Specializimi ose emri"
             placeholder="Specializimi ose emri"
             placeholderTextColor={c.muted}
-            style={st.input}
+            style={[st.input, webInputStyle]}
+            onFocus={() => setSearchFocused(true)}
+            onBlur={() => setSearchFocused(false)}
             value={search}
             onChangeText={setSearch}
             returnKeyType="search"
@@ -171,6 +176,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     borderWidth: 2, borderRadius: radius.input, borderColor: c.field, backgroundColor: c.card,
   },
   input: { ...type.body, color: c.ink, flex: 1, minWidth: 0, minHeight: touch.min, paddingVertical: 8 },
+  searchFocused: { borderColor: c.blue },
   chips: { gap: 8 },
   cards: { gap: 10 },
   card: { gap: 12 },
