@@ -142,7 +142,7 @@ function ReservationCard({ reservation: r, onChanged }: {
         }] : []),
         { label: 'Anulo rezervimin', destructive: true, onPress: confirm.ask },
       ]) : undefined}
-      style={[st.striped, { borderLeftColor: active ? c.green : c.field }]}
+      style={[st.striped, { borderLeftColor: ready ? c.green : active ? c.amber : c.field }]}
       footer={active ? (
         <CancelControls confirm={confirm} label="Anulo rezervimin" question="Ta anulosh rezervimin?"
           errorText="Rezervimi nuk u anulua. Provo përsëri." />
