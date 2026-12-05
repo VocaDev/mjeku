@@ -1,14 +1,15 @@
-import { useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { Button, Card, Eyebrow, Muted, Screen, Title } from '@/components/ui';
-import { ROLE_LABEL, TEST_PASSWORD, TEST_USERS, findTestUser, looksLikeEmail, type Role } from '@/config/test-users';
+import { ROLE_LABEL, getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
-const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor';
+const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor' || r === 'admin';
 
 // Every role signs in with email + password (docs/PROPOZIMI-001.md, section 2).
 export default function Login() {
@@ -16,17 +17,18 @@ export default function Login() {
   const st = useStyles();
   const { signIn } = useAuth();
   const params = useLocalSearchParams<{ role?: string }>();
-  const role: Role = isRole(params.role) ? params.role : 'patient';
-  const test = TEST_USERS[role];
+  // Without a role ("Hyr me email" on the first screen) any account can sign in.
+  const role: Role | undefined = isRole(params.role) ? params.role : undefined;
+  const { data: test } = useQuery(async () => (role ? getDemoAccount(role) : null), [role]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const submit = () => {
-    const user = findTestUser(role, email);
-    if (!user || password !== TEST_PASSWORD) {
+  const submit = async () => {
+    const res = await signIn({ email, password, role });
+    if (!res.ok) {
       haptic.error();
       setError('Email-i ose fjalëkalimi nuk është i saktë.');
       return;
@@ -34,7 +36,6 @@ export default function Login() {
     setError(null);
     haptic.success();
     // The route guard in _layout sends the user to their own dashboard.
-    signIn(user);
   };
 
   const ready = looksLikeEmail(email) && password.length > 0;
@@ -42,7 +43,7 @@ export default function Login() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Screen>
-        <Eyebrow color={roleColor(c, role)}>{ROLE_LABEL[role]}</Eyebrow>
+        <Eyebrow color={roleColor(c, role ?? 'patient')}>{role ? ROLE_LABEL[role] : 'Llogaria'}</Eyebrow>
         <Title>Hyr me email</Title>
         <Muted>Hyr me email-in dhe fjalëkalimin e llogarisë sate.</Muted>
 
@@ -83,29 +84,41 @@ export default function Login() {
           returnKeyType="go"
           style={[st.input, error && { borderColor: c.red }]}
           accessibilityLabel="Fjalëkalimi"
-          onSubmitEditing={submit}
+          onSubmitEditing={() => void submit()}
         />
 
         {error ? <Text style={st.error}>{error}</Text> : null}
 
-        <Button label="Hyr" onPress={submit} disabled={!ready} />
+        <Button label="Hyr" onPress={() => void submit()} disabled={!ready} />
 
-        <Card style={st.testCard}>
-          <Eyebrow>Llogari test</Eyebrow>
-          <Text style={st.testLine}>
-            {test.name} · {test.email} · fjalëkalimi {TEST_PASSWORD}
-          </Text>
+        <Button label="Kam harruar fjalëkalimin" variant="ghost" small onPress={() => router.push('/forgot')} />
+        {role !== 'admin' ? (
           <Button
-            label="Plotëso llogarinë test"
+            label="Nuk ke llogari? Regjistrohu"
             variant="ghost"
             small
-            onPress={() => {
-              setEmail(test.email);
-              setPassword(TEST_PASSWORD);
-              setError(null);
-            }}
+            onPress={() => router.push({ pathname: '/register', params: role ? { role } : {} })}
           />
-        </Card>
+        ) : null}
+
+        {test ? (
+          <Card style={st.testCard}>
+            <Eyebrow>Llogari test</Eyebrow>
+            <Text style={st.testLine}>
+              {test.name} · {test.email} · fjalëkalimi {test.password}
+            </Text>
+            <Button
+              label="Plotëso llogarinë test"
+              variant="ghost"
+              small
+              onPress={() => {
+                setEmail(test.email);
+                setPassword(test.password);
+                setError(null);
+              }}
+            />
+          </Card>
+        ) : null}
       </Screen>
     </KeyboardAvoidingView>
   );

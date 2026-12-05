@@ -61,9 +61,9 @@ export function useColors(): Palette {
   return useIsDark() ? dark : light;
 }
 
-export type RoleKey = 'patient' | 'pharmacy' | 'doctor';
+export type RoleKey = 'patient' | 'pharmacy' | 'doctor' | 'admin';
 export const roleColor = (c: Palette, role: RoleKey) =>
-  role === 'pharmacy' ? c.green : role === 'doctor' ? c.blue : c.ink;
+  role === 'pharmacy' ? c.green : role === 'doctor' ? c.blue : role === 'admin' ? c.amber : c.ink;
 
 /** `const useStyles = makeStyles((c) => StyleSheet.create({...}))`, then `const st = useStyles()` in the component. */
 export function makeStyles<T>(factory: (c: Palette) => T) {

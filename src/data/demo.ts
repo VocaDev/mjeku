@@ -1,6 +1,7 @@
-// In-memory demo data + actions shared by all three roles.
+// In-memory demo data + rules shared by all roles.
 // Everything here is fictional demo data. It resets on reload; Supabase replaces it later.
-import { useEffect, useSyncExternalStore } from 'react';
+// Only src/data/api.ts imports this file: screens go through api.ts.
+import { dayLabel, hhmm, shortName } from '../lib/format';
 
 export type Medicine = {
   id: string;
@@ -11,6 +12,22 @@ export type Medicine = {
   aliases: string[];
 };
 
+/** A pharmacy or doctor profile is public only after the admin has checked the licence (MVP 9, 14). */
+export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+
+/** The licence a pharmacy or doctor uploaded when registering. The file itself is a demo name; Supabase Storage keeps the real one. */
+export type License = {
+  number: string;
+  /** Name of the uploaded file (demo: nothing is really uploaded). */
+  fileName: string;
+  /** Pharmacist in charge, or the doctor's own name. */
+  responsible: string;
+  submittedAt: number;
+  decidedAt?: number;
+  /** Why the admin refused it. */
+  note?: string;
+};
+
 export type Pharmacy = {
   id: string;
   name: string;
@@ -19,7 +36,45 @@ export type Pharmacy = {
   hours: string;
   onDuty: boolean;
   phone: string;
+  verification: VerificationStatus;
+  license?: License;
 };
+
+/** One working day: from and to are minutes after midnight (09:00 = 540). */
+export type DayHours = { from: number; to: number };
+
+/**
+ * When a doctor works: one interval per weekday (`days[0]` is Sunday, like `Date.getDay()`, `null` = not working)
+ * and how long an appointment lasts. Free slots are computed from this (MVP 13).
+ */
+export type WorkingHours = { slotMinutes: number; days: (DayHours | null)[] };
+
+/** Appointment lengths a doctor can choose, in minutes. */
+export const SLOT_OPTIONS = [15, 20, 30, 45, 60];
+
+const MIN_OF_DAY = 24 * 60;
+
+/** Monday to Saturday, 09:00-16:00, 30-minute appointments: what every doctor had before they could set their own. */
+export const defaultWorkingHours = (): WorkingHours => ({
+  slotMinutes: 30,
+  days: [null, ...Array.from({ length: 6 }, () => ({ from: 9 * 60, to: 16 * 60 }))],
+});
+
+/** Whether the hours make sense: a known length, and every working day starts before it ends and fits at least one appointment. */
+export function validWorkingHours(w: WorkingHours): boolean {
+  if (!SLOT_OPTIONS.includes(w.slotMinutes) || w.days.length !== 7) return false;
+  return w.days.every(
+    (d) =>
+      d === null ||
+      (Number.isInteger(d.from) &&
+        Number.isInteger(d.to) &&
+        d.from >= 0 &&
+        d.to <= MIN_OF_DAY &&
+        d.from % 5 === 0 &&
+        d.to % 5 === 0 &&
+        d.to - d.from >= w.slotMinutes),
+  );
+}
 
 export type Doctor = {
   id: string;
@@ -31,6 +86,9 @@ export type Doctor = {
   km: number;
   price: number;
   rating: number;
+  verification: VerificationStatus;
+  license?: License;
+  workingHours: WorkingHours;
 };
 
 /**
@@ -77,11 +135,50 @@ export type Appointment = {
   patientId: string;
   patientName: string;
   start: number;
+  /** How long it lasts. Appointments from before doctors set their hours are 30. */
+  minutes?: number;
   reason: string;
   status: AppointmentStatus;
 };
 
-type State = {
+/** Why the stock of a medicine changed: the pharmacy set it, a handover took one box, or an "E kemi" answer put one box in. */
+export type StockReason = 'manual' | 'handover' | 'request';
+
+/** One change of a pharmacy's stock: who, when and old -> new (MVP 12). */
+export type StockMovement = {
+  id: string;
+  pharmacyId: string;
+  medId: string;
+  before: number;
+  after: number;
+  reason: StockReason;
+  /** Who did it: the pharmacist's name, or what caused it ("Dorëzim, kodi 6602"). */
+  by: string;
+  at: number;
+};
+
+/** What an in-app notification is about. `info` is anything else (a welcome, a reminder). */
+export type NotificationKind = 'reservation' | 'request' | 'appointment' | 'verification' | 'info';
+
+/**
+ * A notification for one person (MVP 8). `recipientId` is the account id for a patient or the admin, and the pharmacy or
+ * doctor record id for a pharmacy or doctor account: the same ids the other functions use. `route` is the screen it opens.
+ */
+export type AppNotification = {
+  id: string;
+  recipientId: string;
+  kind: NotificationKind;
+  title: string;
+  body: string;
+  at: number;
+  read: boolean;
+  route?: string;
+};
+
+/** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
+export const ADMIN_RECIPIENT = 'u-admin';
+
+export type State = {
   medicines: Medicine[];
   pharmacies: Pharmacy[];
   doctors: Doctor[];
@@ -90,6 +187,10 @@ type State = {
   reservations: Reservation[];
   requests: MedRequest[];
   appointments: Appointment[];
+  /** Every stock change, newest first. */
+  stockHistory: StockMovement[];
+  /** Every notification, newest first. */
+  notifications: AppNotification[];
 };
 
 // ---------- seed ----------
@@ -121,21 +222,25 @@ const medicines: Medicine[] = [
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
 ];
 
-const pharmacies: Pharmacy[] = [
+type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
+const verified = <T extends object>(list: Verified<T>[]) =>
+  list.map((x) => ({ ...x, verification: 'verified' as const })) as unknown as T[];
+
+const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph1', name: 'Barnatorja Qendra', address: 'Rr. Mbretëresha Teutë 12', km: 0.4, hours: '07:30–22:00', onDuty: true, phone: '028 000 101' },
   { id: 'ph2', name: 'Barnatorja Ibri', address: 'Rr. Adem Jashari 3', km: 0.9, hours: '08:00–20:00', onDuty: false, phone: '028 000 102' },
   { id: 'ph3', name: 'Barnatorja Shëndeti', address: 'Sheshi Minatori 5', km: 1.3, hours: '08:00–21:00', onDuty: false, phone: '028 000 103' },
   { id: 'ph4', name: 'Barnatorja Tavnik', address: 'Rr. Xhevdet Ahmeti 9', km: 2.1, hours: '24 orë', onDuty: true, phone: '028 000 104' },
   { id: 'ph5', name: 'Barnatorja Kroi', address: 'Rr. Bislim Bajgora 20', km: 3.4, hours: '08:00–19:00', onDuty: false, phone: '028 000 105' },
-];
+]);
 
-const doctors: Doctor[] = [
+const doctors: Doctor[] = verified<Doctor>([
   { id: 'd1', name: 'Dr. Arta Krasniqi', specialty: 'Mjeke familjare', clinic: 'Ordinanca Krasniqi', address: 'Rr. Ismail Qemali 4', phone: '028 000 201', km: 0.6, price: 15, rating: 4.8 },
   { id: 'd2', name: 'Dr. Blerim Hoxha', specialty: 'Kardiolog', clinic: 'Klinika Zemra', address: 'Rr. Fehmi Lladrovci 7', phone: '028 000 202', km: 1.1, price: 30, rating: 4.7 },
   { id: 'd3', name: 'Dr. Vjosa Berisha', specialty: 'Pediatre', clinic: 'Pediatria Fëmija', address: 'Rr. Skënderbeu 15', phone: '028 000 203', km: 1.8, price: 20, rating: 4.9 },
   { id: 'd4', name: 'Dr. Ilir Gashi', specialty: 'Dermatolog', clinic: 'Derma Plus', address: 'Rr. Ilir Konushevci 2', phone: '028 000 204', km: 2.5, price: 25, rating: 4.5 },
   { id: 'd5', name: 'Dr. Fjolla Rexhepi', specialty: 'Gjinekologe', clinic: 'Klinika Nëna', address: 'Rr. Shemsi Ahmeti 11', phone: '028 000 205', km: 3.0, price: 25, rating: 4.6 },
-];
+]).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
 
 // m6 (Euthyrox) and m10 (Lantus) are out of stock everywhere, to show the "Po kërkoj këtë bar" flow.
 const stock: State['stock'] = {
@@ -148,10 +253,44 @@ const stock: State['stock'] = {
 
 const now = Date.now();
 
+// Registrations waiting for the admin (the queue in the admin area). They are not public until approved.
+const pendingPharmacies: Pharmacy[] = [
+  {
+    id: 'ph6', name: 'Barnatorja Ilirida', address: 'Rr. Zahir Pajaziti 8', km: 2.8, hours: '08:00–20:00', onDuty: false, phone: '028 000 106',
+    verification: 'pending',
+    license: { number: 'BL-0000-2023', fileName: 'licenca-ilirida.jpg', responsible: 'Mr. Ph. Arben Zeqiri', submittedAt: now - 26 * HOUR },
+  },
+  {
+    id: 'ph7', name: 'Barnatorja Ura', address: 'Rr. Mbretëresha Teutë 40', km: 0.7, hours: '08:00–21:00', onDuty: false, phone: '028 000 107',
+    verification: 'pending',
+    license: { number: 'BL-0000-2024', fileName: 'licenca-ura.jpg', responsible: 'Mr. Ph. Drita Gashi', submittedAt: now - 5 * HOUR },
+  },
+  {
+    id: 'ph8', name: 'Barnatorja Dardania', address: 'Rr. Dardania 3, Vushtrri', km: 9.5, hours: '08:00–19:00', onDuty: false, phone: '028 000 108',
+    verification: 'pending',
+    license: { number: 'BL-0000-2025', fileName: 'licenca-dardania.pdf', responsible: 'Mr. Ph. Lirim Hasani', submittedAt: now - 2 * HOUR },
+  },
+];
+
+const pendingDoctors: Doctor[] = [
+  {
+    id: 'd6', name: 'Dr. Blerta Krasniqi', specialty: 'Pediatre', clinic: 'Klinika Shëndeti', address: 'Rr. Ibrahim Rugova 6', phone: '028 000 206', km: 1.5, price: 20, rating: 0,
+    verification: 'pending',
+    workingHours: defaultWorkingHours(),
+    license: { number: 'OMK-04127', fileName: 'licenca-omk.jpg', responsible: 'Dr. Blerta Krasniqi', submittedAt: now - 7 * HOUR },
+  },
+  {
+    id: 'd7', name: 'Dr. Arben Hoxha', specialty: 'Ortoped', clinic: 'Ortho Mitrovica', address: 'Rr. Nëna Terezë 14', phone: '028 000 207', km: 2.2, price: 30, rating: 0,
+    verification: 'pending',
+    workingHours: defaultWorkingHours(),
+    license: { number: 'OMK-03385', fileName: 'licenca-hoxha.pdf', responsible: 'Dr. Arben Hoxha', submittedAt: now - 30 * HOUR },
+  },
+];
+
 const seed: State = {
   medicines,
-  pharmacies,
-  doctors,
+  pharmacies: [...pharmacies, ...pendingPharmacies],
+  doctors: [...doctors, ...pendingDoctors],
   stock,
   reservations: [
     { id: 'r-s1', code: '3815', medId: 'm2', pharmacyId: 'ph1', patientId: 'p-x1', patientName: 'Liridon K.', forWhom: 'self', status: 'pending', createdAt: now - 12 * MIN },
@@ -162,6 +301,21 @@ const seed: State = {
   requests: [
     { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open' },
     { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open' },
+  ],
+  stockHistory: [
+    { id: 'sm-s1', pharmacyId: 'ph1', medId: 'm4', before: 3, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 3 * HOUR },
+    { id: 'sm-s2', pharmacyId: 'ph1', medId: 'm1', before: 32, after: 40, reason: 'manual', by: 'Farm. Drita Morina', at: now - 20 * HOUR },
+    { id: 'sm-s3', pharmacyId: 'ph1', medId: 'm7', before: 12, after: 11, reason: 'handover', by: 'Dorëzim, kodi 4108', at: now - 26 * HOUR },
+    { id: 'sm-s4', pharmacyId: 'ph1', medId: 'm2', before: 20, after: 25, reason: 'manual', by: 'Farm. Drita Morina', at: now - 50 * HOUR },
+    { id: 'sm-s5', pharmacyId: 'ph1', medId: 'm10', before: 1, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 74 * HOUR },
+  ],
+  notifications: [
+    { id: 'n-s1', recipientId: 'ph1', kind: 'reservation', title: 'Rezervim i ri', body: 'Liridon K. kërkon Ibuprofen 400 mg.', at: now - 12 * MIN, read: false, route: '/pharmacy/reservations' },
+    { id: 'n-s2', recipientId: 'ph1', kind: 'request', title: 'Kërkesë e re', body: 'Shpresa M. po kërkon Euthyrox 50 mcg.', at: now - 7 * MIN, read: false, route: '/pharmacy' },
+    { id: 'n-s3', recipientId: 'd1', kind: 'appointment', title: 'Termin i ri', body: 'Fatmir D., nesër në 10:00.', at: now - 2 * HOUR, read: false, route: '/doctor/week' },
+    { id: 'n-s4', recipientId: ADMIN_RECIPIENT, kind: 'verification', title: 'Verifikim i ri', body: 'Barnatorja Dardania pret verifikim.', at: now - 2 * HOUR, read: false, route: '/admin/verify' },
+    { id: 'n-s5', recipientId: ADMIN_RECIPIENT, kind: 'verification', title: 'Verifikim i ri', body: 'Barnatorja Ura pret verifikim.', at: now - 5 * HOUR, read: false, route: '/admin/verify' },
+    { id: 'n-s6', recipientId: 'u-patient', kind: 'info', title: 'Mirë se erdhe në Mjeku', body: 'Këtu shfaqen njoftimet për rezervimet, kërkesat dhe terminet e tua.', at: now - HOUR, read: false },
   ],
   appointments: [
     { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: at(0, 9, 0), reason: 'Kontroll i tensionit', status: 'done' },
@@ -185,18 +339,27 @@ function setState(update: (s: State) => State) {
   listeners.forEach((l) => l());
 }
 
-function subscribe(listener: () => void) {
+/** Calls `listener` after every change to the demo data. Returns the function that stops listening. */
+export function subscribe(listener: () => void) {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 }
 
-/** Read the whole demo state. Derive lists with useMemo in the component. */
-export function useDemo(): State {
-  return useSyncExternalStore(subscribe, () => state, () => state);
+/** The whole demo state, as it is right now. */
+export function getState(): State {
+  return state;
 }
 
 let counter = 0;
 const uid = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(counter++).toString(36)}`;
+/** Sends a notification to one person. Demo: it lands in the list; Supabase also pushes it to the phone (Expo Push). */
+function notify(recipientId: string, kind: NotificationKind, title: string, body: string, route?: string) {
+  const n: AppNotification = { id: uid('n'), recipientId, kind, title, body, route, at: Date.now(), read: false };
+  setState((s) => ({ ...s, notifications: [n, ...s.notifications] }));
+}
+
 const pickupCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
 // ---------- queries (pure) ----------
@@ -226,6 +389,7 @@ export function availableCount(s: State, pharmacyId: string, medId: string) {
 
 export function pharmaciesWith(s: State, medId: string) {
   return s.pharmacies
+    .filter((p) => p.verification === 'verified')
     .map((p) => ({ pharmacy: p, qty: availableCount(s, p.id, medId) }))
     .filter((x) => x.qty > 0)
     .sort((a, b) => a.pharmacy.km - b.pharmacy.km);
@@ -233,19 +397,25 @@ export function pharmaciesWith(s: State, medId: string) {
 
 export const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id);
 
-const SLOT_START = 9;
-const SLOT_END = 16;
+/** Whether an appointment of `minutes` starting at `start` lies inside the doctor's working hours for that day. */
+export function fitsWorkingHours(w: WorkingHours, start: number, minutes: number): boolean {
+  const day = startOfDay(start);
+  const hours = w.days[new Date(day).getDay()];
+  if (!hours) return false;
+  return start >= day + hours.from * MIN && start + minutes * MIN <= day + hours.to * MIN;
+}
 
-/** Free 30-minute slots for a doctor on a given day (dayStart = local midnight). */
+/** Free slots for a doctor on a given day (dayStart = local midnight), from the hours the doctor set. Past slots and the next 15 minutes are left out. */
 export function freeSlots(s: State, doctorId: string, dayStart: number): number[] {
-  const taken = new Set(
-    s.appointments
-      .filter((a) => a.doctorId === doctorId && a.status !== 'cancelled')
-      .map((a) => a.start),
-  );
+  const doctor = byId(s.doctors, doctorId);
+  const hours = doctor?.workingHours.days[new Date(dayStart).getDay()];
+  if (!doctor || !hours) return [];
+  const step = doctor.workingHours.slotMinutes * MIN;
+  const booked = s.appointments.filter((a) => a.doctorId === doctorId && a.status !== 'cancelled');
   const slots: number[] = [];
-  for (let t = dayStart + SLOT_START * HOUR; t < dayStart + SLOT_END * HOUR; t += 30 * MIN) {
-    if (t > Date.now() + 15 * MIN && !taken.has(t)) slots.push(t);
+  for (let t = dayStart + hours.from * MIN; t + step <= dayStart + hours.to * MIN; t += step) {
+    const taken = booked.some((a) => a.start < t + step && t < a.start + (a.minutes ?? 30) * MIN);
+    if (t > Date.now() + 15 * MIN && !taken) slots.push(t);
   }
   return slots;
 }
@@ -267,14 +437,26 @@ export function reserve(input: {
     createdAt: Date.now(),
   };
   setState((s) => ({ ...s, reservations: [reservation, ...s.reservations] }));
+  const med = byId(state.medicines, input.medId);
+  notify(
+    input.pharmacyId,
+    'reservation',
+    'Rezervim i ri',
+    `${shortName(input.patientName)} kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`,
+    '/pharmacy/reservations',
+  );
   return reservation;
 }
 
-function patchReservation(id: string, from: ReservationStatus[], patch: Partial<Reservation>) {
+/** Changes a reservation only if it is in one of the `from` statuses. Returns whether it changed. */
+function patchReservation(id: string, from: ReservationStatus[], patch: Partial<Reservation>): boolean {
+  const r = byId(state.reservations, id);
+  if (!r || !from.includes(r.status)) return false;
   setState((s) => ({
     ...s,
-    reservations: s.reservations.map((x) => (x.id === id && from.includes(x.status) ? { ...x, ...patch } : x)),
+    reservations: s.reservations.map((x) => (x.id === id ? { ...x, ...patch } : x)),
   }));
+  return true;
 }
 
 export type ConfirmResult = 'ok' | 'no-stock' | 'not-pending';
@@ -285,52 +467,93 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
   if (!r || r.status !== 'pending') return 'not-pending';
   if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
   patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
+  notify(
+    r.patientId,
+    'reservation',
+    'Rezervimi u konfirmua',
+    `${medName(r)} është gati te ${pharmacyName(r)}. Kodi ${r.code}, merre deri në ${hhmm(now + HOLD_MS)}.`,
+    `/patient/reservation/${r.id}`,
+  );
   return 'ok';
 }
 
 /** The pharmacy can't give it, for example because it ran out. */
-export function rejectReservation(id: string, now = Date.now()) {
-  patchReservation(id, ['pending'], { status: 'rejected', closedAt: now });
+export function rejectReservation(id: string, now = Date.now()): boolean {
+  const r = byId(state.reservations, id);
+  if (!patchReservation(id, ['pending'], { status: 'rejected', closedAt: now }) || !r) return false;
+  notify(
+    r.patientId,
+    'reservation',
+    'Rezervimi u refuzua',
+    `${pharmacyName(r)} nuk mund ta japë ${medName(r)}. Provo një barnatore tjetër.`,
+    `/patient/reservation/${r.id}`,
+  );
+  return true;
 }
 
 /** The patient cancels before handover. A held box is free again. */
-export function cancelReservation(id: string, now = Date.now()) {
-  patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now });
+export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patient', now = Date.now()): boolean {
+  const r = byId(state.reservations, id);
+  if (!patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now }) || !r) return false;
+  if (by === 'patient') {
+    notify(r.pharmacyId, 'reservation', 'Rezervimi u anulua', `${shortName(r.patientName)} e anuloi ${medName(r)}.`, '/pharmacy/reservations');
+  } else {
+    notify(r.patientId, 'reservation', 'Rezervimi u anulua', `${pharmacyName(r)} e anuloi rezervimin e ${medName(r)}.`, `/patient/reservation/${r.id}`);
+  }
+  return true;
 }
 
 /** Handover with the code: the held box leaves the stock for good. */
-export function handOver(id: string, now = Date.now()) {
+export function handOver(id: string, now = Date.now()): boolean {
+  const r = byId(state.reservations, id);
+  if (!r || r.status !== 'confirmed') return false;
   setState((s) => {
-    const r = byId(s.reservations, id);
-    if (!r || r.status !== 'confirmed') return s;
     const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
-    return {
-      ...s,
-      stock: { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: Math.max(0, qty - 1) } },
-      reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
-    };
+    const after = Math.max(0, qty - 1);
+    return withMovement(
+      {
+        ...s,
+        stock: { ...s.stock, [r.pharmacyId]: { ...s.stock[r.pharmacyId], [r.medId]: after } },
+        reservations: s.reservations.map((x) => (x.id === id ? { ...x, status: 'picked', closedAt: now } : x)),
+      },
+      { pharmacyId: r.pharmacyId, medId: r.medId, before: qty, after, reason: 'handover', by: `Dorëzim, kodi ${r.code}`, at: now },
+    );
   });
+  notify(r.patientId, 'reservation', 'Bari u dorëzua', `${medName(r)} u mor te ${pharmacyName(r)}.`, `/patient/reservation/${r.id}`);
+  return true;
 }
+
+/** Adds a row to the stock history when the quantity really changed. */
+function withMovement(
+  s: State,
+  m: { pharmacyId: string; medId: string; before: number; after: number; reason: StockReason; by: string; at: number },
+): State {
+  if (m.before === m.after) return s;
+  return { ...s, stockHistory: [{ ...m, id: uid('sm') }, ...s.stockHistory] };
+}
+
+const medName = (r: Reservation) => {
+  const m = byId(state.medicines, r.medId);
+  return m ? `${m.name} ${m.strength}` : 'Bari';
+};
+const pharmacyName = (r: Reservation) => byId(state.pharmacies, r.pharmacyId)?.name ?? 'Barnatorja';
 
 const isDue = (r: Reservation, now: number) =>
   r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
 
 /** Confirmed reservations not picked up in 2 hours expire, and their box is free again. The backend does this with pg_cron. */
-export function expireDue(now = Date.now()) {
-  if (!state.reservations.some((r) => isDue(r, now))) return;
+export function expireDue(now = Date.now()): number {
+  const due = state.reservations.filter((r) => isDue(r, now));
+  if (!due.length) return 0;
   setState((s) => ({
     ...s,
     reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt } : r)),
   }));
-}
-
-/** Checks for expired reservations every 30 seconds while the app is open. */
-export function useReservationExpiry() {
-  useEffect(() => {
-    expireDue();
-    const timer = setInterval(() => expireDue(), 30_000);
-    return () => clearInterval(timer);
-  }, []);
+  for (const r of due) {
+    notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor brenda 2 orëve; copa u lirua.`, `/patient/reservation/${r.id}`);
+    notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi', `${shortName(r.patientName)} nuk e mori ${medName(r)}; copa është e lirë.`, '/pharmacy/reservations');
+  }
+  return due.length;
 }
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {
@@ -347,62 +570,338 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
     status: 'open',
   };
   setState((s) => ({ ...s, requests: [request, ...s.requests] }));
+  const med = byId(state.medicines, input.medId);
+  for (const p of state.pharmacies.filter((x) => x.verification === 'verified')) {
+    notify(p.id, 'request', 'Kërkesë e re', `${shortName(input.patientName)} po kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`, '/pharmacy');
+  }
   return request;
 }
 
-/** A pharmacy answers a broadcast. "has" also marks at least one box in stock so the patient can reserve. */
-export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no') {
+/** A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve. */
+export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
+  const open = byId(state.requests, requestId);
+  if (!open || open.status !== 'open') return false;
+  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return false;
+  if (answer === 'has' && open.answers[pharmacyId] !== 'has') {
+    const med = byId(state.medicines, open.medId);
+    const ph = byId(state.pharmacies, pharmacyId);
+    notify(open.patientId, 'request', 'E kemi!', `${ph?.name ?? 'Një barnatore'} e ka ${med ? med.name : 'barin'}. Rezervoje para se të mbarojë.`, '/patient/mine');
+  }
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
     const qty = s.stock[pharmacyId]?.[req.medId] ?? 0;
-    const stockNext =
-      answer === 'has' && qty === 0
-        ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } }
-        : s.stock;
-    return {
-      ...s,
-      stock: stockNext,
-      requests: s.requests.map((r) =>
-        r.id === requestId ? { ...r, answers: { ...r.answers, [pharmacyId]: answer } } : r,
-      ),
-    };
+    const puts = answer === 'has' && qty === 0;
+    const stockNext = puts ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } } : s.stock;
+    return withMovement(
+      {
+        ...s,
+        stock: stockNext,
+        requests: s.requests.map((r) =>
+          r.id === requestId ? { ...r, answers: { ...r.answers, [pharmacyId]: answer } } : r,
+        ),
+      },
+      {
+        pharmacyId,
+        medId: req.medId,
+        before: qty,
+        after: puts ? 1 : qty,
+        reason: 'request',
+        by: 'Përgjigje "E kemi" te një kërkesë',
+        at: Date.now(),
+      },
+    );
   });
+  return true;
 }
 
-export function closeRequest(requestId: string) {
+export function closeRequest(requestId: string): boolean {
+  const open = byId(state.requests, requestId);
+  if (!open || open.status !== 'open') return false;
   setState((s) => ({
     ...s,
     requests: s.requests.map((r) => (r.id === requestId ? { ...r, status: 'closed' } : r)),
   }));
+  return true;
 }
 
-/** The stock can't go below the boxes held for confirmed reservations. */
-export function setStock(pharmacyId: string, medId: string, qty: number) {
-  setState((s) => ({
-    ...s,
-    stock: {
-      ...s.stock,
-      [pharmacyId]: { ...s.stock[pharmacyId], [medId]: Math.max(heldCount(s, pharmacyId, medId), qty) },
-    },
-  }));
+/**
+ * The stock can't go below the boxes held for confirmed reservations. Returns the quantity that was stored.
+ * A change is written to the stock history with `by` (the pharmacy's name when not given).
+ */
+export function setStock(pharmacyId: string, medId: string, qty: number, by?: string, now = Date.now()): number {
+  const stored = Math.max(heldCount(state, pharmacyId, medId), Math.max(0, Math.floor(qty)));
+  const before = state.stock[pharmacyId]?.[medId] ?? 0;
+  const who = by?.trim() || byId(state.pharmacies, pharmacyId)?.name || 'Barnatorja';
+  setState((s) =>
+    withMovement(
+      { ...s, stock: { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [medId]: stored } } },
+      { pharmacyId, medId, before, after: stored, reason: 'manual', by: who, at: now },
+    ),
+  );
+  return stored;
 }
 
+export type BookResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' };
+
+/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. */
 export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
   patientName: string;
   start: number;
   reason: string;
-}): Appointment {
-  const appointment: Appointment = { ...input, id: uid('a'), status: 'booked' };
+}): BookResult {
+  const doctor = byId(state.doctors, input.doctorId);
+  if (!doctor || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
+    return { ok: false, reason: 'slot-taken' };
+  }
+  const appointment: Appointment = {
+    ...input,
+    id: uid('a'),
+    minutes: doctor.workingHours.slotMinutes,
+    status: 'booked',
+  };
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
-  return appointment;
+  const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
+  notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(input.patientName)}, ${when}.`, '/doctor/week');
+  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${when}.`, '/patient/mine');
+  return { ok: true, appointment };
 }
 
-export function setAppointmentStatus(id: string, status: AppointmentStatus) {
+export type SetHoursResult = { ok: true; outsideHours: number } | { ok: false; reason: 'invalid' | 'not-found' };
+
+/**
+ * The doctor sets the working days and hours. Appointments already booked stay, even outside the new hours;
+ * `outsideHours` says how many upcoming ones are, so the doctor can deal with them.
+ */
+export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Date.now()): SetHoursResult {
+  if (!byId(state.doctors, doctorId)) return { ok: false, reason: 'not-found' };
+  if (!validWorkingHours(hours)) return { ok: false, reason: 'invalid' };
+  const next: WorkingHours = { slotMinutes: hours.slotMinutes, days: hours.days.map((d) => (d ? { ...d } : null)) };
+  setState((s) => ({ ...s, doctors: s.doctors.map((d) => (d.id === doctorId ? { ...d, workingHours: next } : d)) }));
+  const outsideHours = state.appointments.filter(
+    (a) =>
+      a.doctorId === doctorId &&
+      (a.status === 'booked' || a.status === 'arrived') &&
+      a.start > now &&
+      !fitsWorkingHours(next, a.start, a.minutes ?? 30),
+  ).length;
+  return { ok: true, outsideHours };
+}
+
+/** The statuses an appointment can move from, for each new status. */
+const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, AppointmentStatus[]> = {
+  arrived: ['booked'],
+  noshow: ['booked'],
+  done: ['arrived'],
+  cancelled: ['booked'],
+};
+
+/** Moves an appointment to a new status. Returns false when it is missing or can't move there. */
+export function setAppointmentStatus(id: string, status: Exclude<AppointmentStatus, 'booked'>): boolean {
+  const a = byId(state.appointments, id);
+  if (!a || !APPOINTMENT_FROM[status].includes(a.status)) return false;
   setState((s) => ({
     ...s,
-    appointments: s.appointments.map((a) => (a.id === id ? { ...a, status } : a)),
+    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status } : x)),
+  }));
+  if (status === 'cancelled') {
+    notify(a.doctorId, 'appointment', 'Termini u anulua', `${shortName(a.patientName)} e anuloi terminin e ${dayLabel(a.start)} në ${hhmm(a.start)}.`, '/doctor/week');
+  }
+  return true;
+}
+
+// ---------- accounts ----------
+
+/** Accounts created in this session. The test accounts live in src/config/test-users.ts. */
+export type AccountRole = 'patient' | 'pharmacy' | 'doctor';
+export type Account = {
+  id: string;
+  role: AccountRole;
+  name: string;
+  email: string;
+  password: string;
+  /** The pharmacy or doctor record a pharmacy or doctor account manages. */
+  linkedId?: string;
+};
+const accounts: Account[] = [];
+
+export const findAccount = (email: string) => accounts.find((a) => a.email === email);
+
+export function addAccount(input: { name: string; email: string; password: string }): Account {
+  const account: Account = { id: uid('u'), role: 'patient', ...input };
+  accounts.push(account);
+  return account;
+}
+
+type LicenseInput = { number: string; fileName: string; responsible: string };
+
+/** A new pharmacy account with its pharmacy profile. The profile is `pending` until the admin approves it. */
+export function addPharmacyAccount(input: {
+  email: string;
+  password: string;
+  ownerName: string;
+  name: string;
+  address: string;
+  phone: string;
+  license: LicenseInput;
+}): { account: Account; pharmacy: Pharmacy } {
+  const pharmacy: Pharmacy = {
+    id: uid('ph'),
+    name: input.name,
+    address: input.address,
+    phone: input.phone,
+    km: 1.5,
+    hours: '08:00–20:00',
+    onDuty: false,
+    verification: 'pending',
+    license: { ...input.license, submittedAt: Date.now() },
+  };
+  const account: Account = {
+    id: uid('u'),
+    role: 'pharmacy',
+    name: input.ownerName,
+    email: input.email,
+    password: input.password,
+    linkedId: pharmacy.id,
+  };
+  accounts.push(account);
+  setState((s) => ({ ...s, pharmacies: [...s.pharmacies, pharmacy] }));
+  notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${pharmacy.name} pret verifikim.`, '/admin/verify');
+  return { account, pharmacy };
+}
+
+/** A new doctor account with its doctor profile. The profile is `pending` until the admin approves it. */
+export function addDoctorAccount(input: {
+  email: string;
+  password: string;
+  name: string;
+  specialty: string;
+  clinic: string;
+  address: string;
+  phone: string;
+  price: number;
+  license: LicenseInput;
+}): { account: Account; doctor: Doctor } {
+  const doctor: Doctor = {
+    id: uid('d'),
+    name: input.name,
+    specialty: input.specialty,
+    clinic: input.clinic,
+    address: input.address,
+    phone: input.phone,
+    km: 1.5,
+    price: input.price,
+    rating: 0,
+    verification: 'pending',
+    workingHours: defaultWorkingHours(),
+    license: { ...input.license, submittedAt: Date.now() },
+  };
+  const account: Account = {
+    id: uid('u'),
+    role: 'doctor',
+    name: input.name,
+    email: input.email,
+    password: input.password,
+    linkedId: doctor.id,
+  };
+  accounts.push(account);
+  setState((s) => ({ ...s, doctors: [...s.doctors, doctor] }));
+  notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${doctor.name} pret verifikim.`, '/admin/verify');
+  return { account, doctor };
+}
+
+// ---------- admin: verification and the medicine catalogue ----------
+
+export type VerificationKind = 'pharmacy' | 'doctor';
+
+/** Admin decision on a pending registration. Only a `pending` profile with a licence can be decided. Returns whether it changed. */
+export function decideVerification(
+  kind: VerificationKind,
+  id: string,
+  decision: 'verified' | 'rejected',
+  note?: string,
+  now = Date.now(),
+): boolean {
+  const list: (Pharmacy | Doctor)[] = kind === 'pharmacy' ? state.pharmacies : state.doctors;
+  const profile = list.find((x) => x.id === id);
+  if (!profile || profile.verification !== 'pending' || !profile.license) return false;
+  const next = {
+    ...profile,
+    verification: decision,
+    license: { ...profile.license, decidedAt: now, note: decision === 'rejected' ? note : undefined },
+  };
+  setState((s) =>
+    kind === 'pharmacy'
+      ? { ...s, pharmacies: s.pharmacies.map((x) => (x.id === id ? (next as Pharmacy) : x)) }
+      : { ...s, doctors: s.doctors.map((x) => (x.id === id ? (next as Doctor) : x)) },
+  );
+  const route = kind === 'pharmacy' ? '/pharmacy/profile' : '/doctor/profile';
+  if (decision === 'verified') {
+    notify(id, 'verification', 'Profili u miratua', 'Licenca u verifikua. Profili yt tani shfaqet te pacientët.', route);
+  } else {
+    notify(id, 'verification', 'Verifikimi u refuzua', note ? `Arsyeja: ${note}` : 'Licenca nuk u pranua.', route);
+  }
+  return true;
+}
+
+export type MedicineInput = { name: string; strength: string; form: string; rx: boolean; aliases: string[] };
+
+/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
+const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
+
+export type MedicineWrite =
+  | { ok: true; medicine: Medicine }
+  | { ok: false; reason: 'missing-name' | 'duplicate' | 'not-found' };
+
+export function addMedicine(input: MedicineInput): MedicineWrite {
+  if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
+  const medicine: Medicine = { ...input, id: uid('m') };
+  if (state.medicines.some((m) => medicineKey(m) === medicineKey(medicine))) return { ok: false, reason: 'duplicate' };
+  setState((s) => ({ ...s, medicines: [...s.medicines, medicine] }));
+  return { ok: true, medicine };
+}
+
+export function updateMedicine(id: string, input: MedicineInput): MedicineWrite {
+  const old = byId(state.medicines, id);
+  if (!old) return { ok: false, reason: 'not-found' };
+  if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
+  const medicine: Medicine = { ...input, id };
+  if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
+    return { ok: false, reason: 'duplicate' };
+  }
+  setState((s) => ({ ...s, medicines: s.medicines.map((m) => (m.id === id ? medicine : m)) }));
+  return { ok: true, medicine };
+}
+
+export type RemoveMedicineResult = 'ok' | 'not-found' | 'in-use';
+
+/** A medicine that a reservation or request refers to, or that a pharmacy still has on the shelf, stays in the catalogue. */
+export function removeMedicine(id: string): RemoveMedicineResult {
+  if (!byId(state.medicines, id)) return 'not-found';
+  const used =
+    state.reservations.some((r) => r.medId === id) ||
+    state.requests.some((r) => r.medId === id) ||
+    Object.values(state.stock).some((shelf) => (shelf[id] ?? 0) > 0);
+  if (used) return 'in-use';
+  setState((s) => ({ ...s, medicines: s.medicines.filter((m) => m.id !== id) }));
+  return 'ok';
+}
+
+// ---------- notifications ----------
+
+/** Marks one notification read. Returns false when it does not exist. */
+export function markRead(id: string): boolean {
+  if (!byId(state.notifications, id)) return false;
+  setState((s) => ({ ...s, notifications: s.notifications.map((n) => (n.id === id ? { ...n, read: true } : n)) }));
+  return true;
+}
+
+export function markAllRead(recipientId: string) {
+  if (!state.notifications.some((n) => n.recipientId === recipientId && !n.read)) return;
+  setState((s) => ({
+    ...s,
+    notifications: s.notifications.map((n) => (n.recipientId === recipientId ? { ...n, read: true } : n)),
   }));
 }

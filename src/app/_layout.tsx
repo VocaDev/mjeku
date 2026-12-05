@@ -11,7 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { useStackOptions } from '@/components/nav';
-import { useReservationExpiry } from '@/data/demo';
+import { useReservationExpiry } from '@/lib/useApi';
 import { useColors, useIsDark } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -63,6 +63,8 @@ function RootStack() {
       <Stack.Protected guard={!user}>
         <Stack.Screen name="index" />
         <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
+        <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
+        <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
       </Stack.Protected>
       <Stack.Protected guard={role === 'patient'}>
         <Stack.Screen name="patient" />
@@ -72,6 +74,9 @@ function RootStack() {
       </Stack.Protected>
       <Stack.Protected guard={role === 'doctor'}>
         <Stack.Screen name="doctor" />
+      </Stack.Protected>
+      <Stack.Protected guard={role === 'admin'}>
+        <Stack.Screen name="admin" />
       </Stack.Protected>
     </Stack>
   );

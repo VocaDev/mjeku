@@ -55,3 +55,6 @@ export const timeLeft = (ms: number) => {
   const m = min % 60;
   return m ? `${h} orë e ${m} min` : `${h} orë`;
 };
+
+/** Minutes after midnight as "09:30" (540 -> "09:00"). */
+export const minutesLabel = (m: number) => `${pad(Math.floor(m / 60))}:${pad(m % 60)}`;

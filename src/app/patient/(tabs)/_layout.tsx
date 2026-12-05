@@ -1,21 +1,18 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
 import { useUser } from '@/auth/AuthContext';
-import { useDemo } from '@/data/demo';
+import { getPatientSummary } from '@/data/api';
+import { useQuery } from '@/lib/useApi';
 import { useColors } from '@/theme';
 
 // System tab bar: Liquid Glass on iOS 26, Material bottom navigation on Android.
 export default function PatientTabs() {
   const c = useColors();
   const user = useUser();
-  const s = useDemo();
+  const { data: summary } = useQuery(() => getPatientSummary(user.id), [user.id]);
 
   // Badge on "Të miat": pharmacies that answered "E kemi" + reservations ready to pick up.
-  const replies = s.requests
-    .filter((r) => r.patientId === user.id && r.status === 'open')
-    .reduce((n, r) => n + Object.values(r.answers).filter((a) => a === 'has').length, 0);
-  const ready = s.reservations.filter((r) => r.patientId === user.id && r.status === 'confirmed').length;
-  const badge = replies + ready;
+  const badge = summary ? summary.replies + summary.readyReservations : 0;
 
   return (
     <NativeTabs tintColor={c.ink} minimizeBehavior="onScrollDown">

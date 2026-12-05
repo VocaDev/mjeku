@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { Button, Card, Eyebrow, Icon, Muted, Screen } from '@/components/ui';
-import { ROLE_LABEL } from '@/config/test-users';
+import { ROLE_LABEL } from '@/data/api';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
 export function ProfileScreen({ children }: { children?: ReactNode }) {

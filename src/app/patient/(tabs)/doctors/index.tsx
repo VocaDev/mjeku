@@ -1,38 +1,41 @@
 import { router } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { LocationNote } from '@/components/LocationNote';
 import { Card, Chip, Muted, Screen } from '@/components/ui';
-import { freeSlots, startOfDay, useDemo } from '@/data/demo';
+import { listDoctors, startOfDay } from '@/data/api';
 import { hhmm, km, relativeDay } from '@/lib/format';
+import { distanceKm, sortByDistance } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, makeStyles, useColors } from '@/theme';
-
-const DAY = 86_400_000;
 
 export default function DoctorsTab() {
   const c = useColors();
   const st = useStyles();
-  const s = useDemo();
+  const { data: doctors = [] } = useQuery(listDoctors, []);
+  const { coords } = useLocation();
   const [spec, setSpec] = useState<string | null>(null);
+  const today = startOfDay();
 
-  const specialties = useMemo(() => [...new Set(s.doctors.map((d) => d.specialty))], [s.doctors]);
-  const list = s.doctors.filter((d) => !spec || d.specialty === spec).sort((a, b) => a.km - b.km);
+  const specialties = [...new Set(doctors.map((d) => d.specialty))];
+  const list = sortByDistance(
+    doctors.filter((d) => !spec || d.specialty === spec),
+    coords,
+    (d) => d,
+  );
 
-  const nextFree = (doctorId: string) => {
-    const today = startOfDay();
-    for (let i = 0; i < 7; i++) {
-      const slot = freeSlots(s, doctorId, today + i * DAY)[0];
-      if (slot) return `${relativeDay(today + i * DAY, today)} ${hhmm(slot)}`;
-    }
-    return null;
-  };
+  const nextFree = (slot: number | null) =>
+    slot ? `${relativeDay(startOfDay(slot), today)} ${hhmm(slot)}` : null;
 
   const open = (id: string) => router.push({ pathname: '/patient/doctor/[id]', params: { id } });
 
   return (
     <Screen>
       <Muted>Mjekët afër teje, me orarin e lirë të radhës.</Muted>
+      <LocationNote />
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -45,7 +48,7 @@ export default function DoctorsTab() {
       </ScrollView>
 
       {list.map((d) => {
-        const free = nextFree(d.id);
+        const free = nextFree(d.nextFree);
         return (
           <Card
             key={d.id}
@@ -57,10 +60,10 @@ export default function DoctorsTab() {
                 { label: 'Udhëzime', onPress: () => directions(d.clinic, d.address) },
               ])
             }
-            accessibilityLabel={`${d.name}, ${d.specialty}, ${km(d.km)}`}>
+            accessibilityLabel={`${d.name}, ${d.specialty}, ${km(distanceKm(coords, d))}`}>
             <View style={st.rowBetween}>
               <Text style={st.name}>{d.name}</Text>
-              <Text style={st.km}>{km(d.km)}</Text>
+              <Text style={st.km}>{km(distanceKm(coords, d))}</Text>
             </View>
             <Muted>
               {d.specialty} · {d.clinic}

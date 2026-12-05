@@ -1,14 +1,15 @@
 // Sheet: confirm a doctor appointment, then offer "add to calendar".
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { Button, Eyebrow, Icon, Muted, SheetBody } from '@/components/ui';
-import { bookAppointment, byId, startOfDay, useDemo, type Appointment } from '@/data/demo';
+import { bookAppointment, getDoctor, startOfDay, type Appointment } from '@/data/api';
 import { dayLabel, hhmm, relativeDay, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { addToCalendar } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
 import { f, makeStyles, useColors } from '@/theme';
 
 export default function BookSheet() {
@@ -16,10 +17,10 @@ export default function BookSheet() {
   const st = useStyles();
   const params = useLocalSearchParams<{ doctorId: string; start: string; reason?: string }>();
   const user = useUser();
-  const s = useDemo();
   const [booked, setBooked] = useState<Appointment | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const doctor = byId(s.doctors, params.doctorId);
+  const { data: doctor } = useQuery(() => getDoctor(params.doctorId), [params.doctorId]);
   const start = Number(params.start);
   if (!doctor || !start) return null;
   const when = `${relativeDay(startOfDay(start), startOfDay())} · ${hhmm(start)}`;
@@ -73,17 +74,26 @@ export default function BookSheet() {
         <Button
           label="Cakto terminin"
           variant="blue"
-          onPress={() => {
-            haptic.success();
-            setBooked(
-              bookAppointment({
-                doctorId: doctor.id,
-                patientId: user.id,
-                patientName: shortName(user.name),
-                start,
-                reason: params.reason ?? '',
-              }),
-            );
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            const res = await bookAppointment({
+              doctorId: doctor.id,
+              patientId: user.id,
+              patientName: shortName(user.name),
+              start,
+              reason: params.reason ?? '',
+            });
+            setBusy(false);
+            if (res.ok) {
+              haptic.success();
+              setBooked(res.appointment);
+              return;
+            }
+            // Somebody booked this slot first.
+            haptic.error();
+            Alert.alert('Ky orar u zu', 'Dikush e caktoi para teje. Zgjidh një orë tjetër.');
+            router.back();
           }}
         />
       )}

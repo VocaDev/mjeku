@@ -42,6 +42,12 @@
         {
           "calendarPermission": "Mjeku shton terminet te mjeku në kalendarin tënd."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mjeku e përdor vendndodhjen tënde vetëm kur e ke hapur aplikacionin, për të të treguar barnatoret dhe mjekët më afër teje."
+        }
       ]
     ],
     "experiments": {

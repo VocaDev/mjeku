@@ -7,6 +7,7 @@ export default function DoctorLayout() {
   return (
     <Stack screenOptions={options}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="notifications" options={{ title: 'Njoftimet' }} />
     </Stack>
   );
 }

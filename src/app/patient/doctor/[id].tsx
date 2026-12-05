@@ -2,11 +2,14 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { Button, Card, Chip, Empty, Eyebrow, Icon, Muted, Screen, SectionTitle, Title } from '@/components/ui';
-import { byId, freeSlots, startOfDay, useDemo } from '@/data/demo';
+import { Button, Card, Chip, Empty, Eyebrow, Icon, Muted, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
 import { hhmm, km, relativeDay } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 const DAY = 86_400_000;
@@ -15,14 +18,23 @@ export default function DoctorBooking() {
   const c = useColors();
   const st = useStyles();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const s = useDemo();
+  const { coords } = useLocation();
   const today = startOfDay();
 
   const [day, setDay] = useState(today);
   const [picked, setPicked] = useState<number | null>(null);
   const [reason, setReason] = useState('');
 
-  const doctor = byId(s.doctors, id);
+  const { data: doctor } = useQuery(() => getDoctor(id), [id]);
+  const { data: slots = [] } = useQuery(() => listFreeSlots(id, day), [id, day]);
+  if (doctor === undefined) {
+    return (
+      <Screen>
+        <Skeleton />
+        <Skeleton lines={2} />
+      </Screen>
+    );
+  }
   if (!doctor) {
     return (
       <Screen>
@@ -37,7 +49,6 @@ export default function DoctorBooking() {
     const d = today + i * DAY;
     if (new Date(d).getDay() !== 0) days.push(d);
   }
-  const slots = freeSlots(s, doctor.id, day);
   // A slot that just got booked disappears from the list, so it can't be booked twice.
   const slot = picked && slots.includes(picked) ? picked : null;
   const setSlot = setPicked;
@@ -49,7 +60,7 @@ export default function DoctorBooking() {
         <Eyebrow color={c.blue}>{doctor.specialty}</Eyebrow>
         <Title>{doctor.name}</Title>
         <Muted>
-          {doctor.clinic} · {km(doctor.km)} · ★ {doctor.rating.toFixed(1)} · vizita {doctor.price} €
+          {doctor.clinic} · {km(distanceKm(coords, doctor))} · ★ {doctor.rating.toFixed(1)} · vizita {doctor.price} €
         </Muted>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Button

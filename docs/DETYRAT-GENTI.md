@@ -34,9 +34,9 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 
 ### 3. Një skedar i vetëm për të dhënat, dhe lista për Hatën
 
-- [ ] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
-- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
-- [ ] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
+- [x] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
+- [x] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
+- [x] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
 
 **Gati kur:** asnjë ekran nuk e përdor `demo.ts` drejtpërdrejt, dhe Hata e ka marrë listën.
 
@@ -44,17 +44,19 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 
 Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 
-- [ ] Regjistrimi i barnatores dhe i mjekut, me ngarkimin e licencës. Profili mbetet "Në verifikim" derisa ta miratojë admini (MVP 9).
-- [ ] Admini, roli i katërt: radha e verifikimit, kontrolli i licencës dhe katalogu i barnave (MVP 14 dhe 15), me një llogari test (`admin@mjeku.test`).
-- [ ] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
-- [ ] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
-- [ ] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
-- [ ] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin".
+- [x] Regjistrimi i barnatores dhe i mjekut, me ngarkimin e licencës. Profili mbetet "Në verifikim" derisa ta miratojë admini (MVP 9). Ngarkimi është i simuluar (demo).
+- [x] Admini, roli i katërt: radha e verifikimit, kontrolli i licencës dhe katalogu i barnave (MVP 14 dhe 15), me një llogari test (`admin@mjeku.test`).
+- [x] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
+- [x] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
+- [x] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
+- [x] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin" (demo: nuk dërgohet email).
+
+Kodi: `src/app/admin/`, `src/app/register.tsx`, `src/app/forgot.tsx`, `src/app/doctor/(tabs)/hours/`, `src/app/pharmacy/stock-history.tsx`, `src/components/NotificationsScreen.tsx`. Të dhënat: `src/data/api.ts` dhe `docs/NEVOJAT-E-APLIKACIONIT.md`.
 
 ### 5. "Afër meje" dhe harta
 
-- [ ] Leja për lokacionin (`expo-location`) dhe distancat nga pozita e vërtetë, me koordinata te barnatoret dhe te mjekët demo.
-- [ ] Harta me barnatoret që e kanë barin (`react-native-maps`, që punon në Expo Go).
+- [x] Leja për lokacionin (`expo-location`) dhe distancat nga pozita e vërtetë, me koordinata te barnatoret dhe te mjekët demo.
+- [x] Harta me barnatoret që e kanë barin (`react-native-maps`, që punon në Expo Go).
 
 **Gati kur:** listat renditen sipas distancës nga ku ndodhem, dhe harta i tregon barnatoret.
 

@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 
 import { Button, Icon } from '@/components/ui';
-import type { Pharmacy } from '@/data/demo';
+import type { Pharmacy } from '@/data/api';
 import { call, directions } from '@/lib/native';
 import { useColors } from '@/theme';
 

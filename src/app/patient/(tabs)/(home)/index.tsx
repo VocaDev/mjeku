@@ -1,8 +1,9 @@
 import { router, Stack } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
+import { LocationNote } from '@/components/LocationNote';
 import { PharmacyActions } from '@/components/PharmacyActions';
 import {
   Card,
@@ -17,9 +18,12 @@ import {
   SectionTitle,
   Stamp,
 } from '@/components/ui';
-import { byId, isOpenReservation, pharmaciesWith, searchMedicines, useDemo } from '@/data/demo';
+import { getPatientSummary, listMedicines, listOnDutyPharmacies, searchMedicines } from '@/data/api';
 import { firstName, greeting, km } from '@/lib/format';
+import { distanceKm, sortByDistance } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
+import { useQuery } from '@/lib/useApi';
+import { useLocation } from '@/lib/useLocation';
 import { f, fixed, makeStyles, useColors } from '@/theme';
 
 const POPULAR = ['m1', 'm2', 'm8', 'm9', 'm5'];
@@ -28,17 +32,16 @@ export default function PatientHome() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
   const [query, setQuery] = useState('');
 
-  const results = useMemo(() => searchMedicines(s, query), [s, query]);
-  const onDuty = s.pharmacies.filter((p) => p.onDuty);
-  const activeReservations = s.reservations.filter(
-    (r) => r.patientId === user.id && isOpenReservation(r),
-  ).length;
-  const replies = s.requests
-    .filter((r) => r.patientId === user.id && r.status === 'open')
-    .reduce((n, r) => n + Object.values(r.answers).filter((a) => a === 'has').length, 0);
+  const { data: results } = useQuery(() => searchMedicines(query), [query]);
+  const { data: onDutyList = [] } = useQuery(listOnDutyPharmacies, []);
+  const { coords } = useLocation();
+  const onDuty = sortByDistance(onDutyList, coords, (p) => p);
+  const { data: medicines = [] } = useQuery(listMedicines, []);
+  const { data: summary } = useQuery(() => getPatientSummary(user.id), [user.id]);
+  const activeReservations = summary?.activeReservations ?? 0;
+  const replies = summary?.replies ?? 0;
 
   const openMedicine = (id: string) => router.push({ pathname: '/patient/medicine/[id]', params: { id } });
 
@@ -73,9 +76,9 @@ export default function PatientHome() {
         ) : null}
 
         {query.trim() ? (
-          results.length ? (
+          !results ? null : results.length ? (
             results.map((m) => {
-              const n = pharmaciesWith(s, m.id).length;
+              const n = m.pharmacyCount;
               return (
                 <MedLabel
                   key={m.id}
@@ -112,7 +115,7 @@ export default function PatientHome() {
             <Eyebrow>Të kërkuara shpesh</Eyebrow>
             <View style={st.chips}>
               {POPULAR.map((id) => {
-                const m = byId(s.medicines, id);
+                const m = medicines.find((x) => x.id === id);
                 return m ? <Chip key={id} label={m.name} onPress={() => openMedicine(id)} /> : null;
               })}
             </View>
@@ -130,6 +133,8 @@ export default function PatientHome() {
               </Card>
             </View>
 
+            <LocationNote />
+
             <SectionTitle>Kujdestare tani</SectionTitle>
             {onDuty.map((p) => (
               <Card
@@ -141,10 +146,10 @@ export default function PatientHome() {
                     { label: 'Udhëzime', onPress: () => directions(p.name, p.address) },
                   ])
                 }
-                accessibilityLabel={`${p.name}, ${km(p.km)}`}>
+                accessibilityLabel={`${p.name}, ${km(distanceKm(coords, p))}`}>
                 <View style={st.rowBetween}>
                   <Text style={st.phName}>{p.name}</Text>
-                  <Text style={st.km}>{km(p.km)}</Text>
+                  <Text style={st.km}>{km(distanceKm(coords, p))}</Text>
                 </View>
                 <Muted>
                   {p.address} · {p.hours}

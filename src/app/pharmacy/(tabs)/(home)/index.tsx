@@ -3,10 +3,19 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { ReservationPill } from '@/components/status';
+import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button, Card, Empty, Eyebrow, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
-import { answerRequest, byId, isOpenReservation, useDemo } from '@/data/demo';
+import {
+  answerRequest,
+  getPharmacy,
+  getPharmacySummary,
+  isOpenReservation,
+  listPharmacyRequests,
+  listPharmacyReservations,
+} from '@/data/api';
 import { km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -14,17 +23,25 @@ export default function PharmacyDashboard() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
-  const s = useDemo();
-  const { refreshing, onRefresh } = useRefresh();
   const phId = user.linkedId ?? 'ph1';
-  const ph = byId(s.pharmacies, phId);
+  const { data, refresh } = useQuery(
+    () =>
+      Promise.all([
+        getPharmacy(phId),
+        listPharmacyRequests(phId),
+        listPharmacyReservations(phId),
+        getPharmacySummary(phId),
+      ]),
+    [phId],
+  );
+  const { refreshing, onRefresh } = useRefresh(refresh);
+  const [ph, open = [], reservations = [], summary] = data ?? [];
 
-  const open = s.requests.filter((r) => r.status === 'open');
-  const fresh = open.filter((r) => !r.answers[phId]);
-  const answered = open.filter((r) => r.answers[phId]);
-  const active = s.reservations.filter((r) => r.pharmacyId === phId && isOpenReservation(r));
+  const fresh = open.filter((r) => !r.myAnswer);
+  const answered = open.filter((r) => r.myAnswer);
+  const active = reservations.filter(isOpenReservation);
   const toConfirm = active.filter((r) => r.status === 'pending');
-  const outOfStock = s.medicines.filter((m) => (s.stock[phId]?.[m.id] ?? 0) === 0).length;
+  const outOfStock = summary?.outOfStock ?? 0;
 
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
@@ -33,6 +50,8 @@ export default function PharmacyDashboard() {
         {ph?.onDuty ? <Pill label="KUJDESTARE SOT" color={c.green} bg={c.greenSoft} /> : null}
       </View>
 
+      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
+
       <View style={st.stats}>
         <Stat value={fresh.length} label="Kërkesa të reja" color={c.amber} />
         <Stat value={toConfirm.length} label="Për konfirmim" color={c.green} />
@@ -40,17 +59,16 @@ export default function PharmacyDashboard() {
       </View>
 
       <SectionTitle>Po kërkojnë afër jush</SectionTitle>
-      {refreshing ? (
+      {refreshing || !data ? (
         <>
           <Skeleton />
           <Skeleton />
         </>
       ) : fresh.length ? (
         fresh.map((r) => {
-          const med = byId(s.medicines, r.medId);
-          if (!med) return null;
-          const inStock = s.stock[phId]?.[med.id] ?? 0;
-          const others = Object.values(r.answers).filter((a) => a === 'has').length;
+          const med = r.medicine;
+          const inStock = r.inStock;
+          const others = r.othersHave;
           return (
             <Card key={r.id} style={st.request}>
               <View style={st.rowBetween}>
@@ -76,7 +94,7 @@ export default function PharmacyDashboard() {
                   style={{ flex: 1 }}
                   onPress={() => {
                     haptic.success();
-                    answerRequest(r.id, phId, 'has');
+                    void answerRequest(r.id, phId, 'has');
                   }}
                 />
                 <Button
@@ -85,7 +103,7 @@ export default function PharmacyDashboard() {
                   style={{ flex: 1 }}
                   onPress={() => {
                     haptic.tick();
-                    answerRequest(r.id, phId, 'no');
+                    void answerRequest(r.id, phId, 'no');
                   }}
                 />
               </View>
@@ -98,11 +116,10 @@ export default function PharmacyDashboard() {
 
       {answered.length ? <SectionTitle>U përgjigjët</SectionTitle> : null}
       {answered.map((r) => {
-        const med = byId(s.medicines, r.medId);
-        const has = r.answers[phId] === 'has';
+        const has = r.myAnswer === 'has';
         return (
           <Card key={r.id} style={st.compact}>
-            <Text style={[st.medNameSmall, { flex: 1 }]}>{med?.name}</Text>
+            <Text style={[st.medNameSmall, { flex: 1 }]}>{r.medicine.name}</Text>
             <Pill label={has ? 'E KEMI' : 'NUK E KEMI'} color={has ? c.green : c.muted} bg={has ? c.greenSoft : c.line} />
           </Card>
         );
@@ -114,11 +131,10 @@ export default function PharmacyDashboard() {
       </SectionTitle>
       {active.length ? (
         active.slice(0, 3).map((r) => {
-          const med = byId(s.medicines, r.medId);
           return (
             <Card key={r.id} style={st.compact}>
               <View style={{ flex: 1 }}>
-                <Text style={st.medNameSmall}>{med?.name}</Text>
+                <Text style={st.medNameSmall}>{r.medicine.name}</Text>
                 <Muted>
                   {r.patientName} · kodi {r.code}
                 </Muted>
