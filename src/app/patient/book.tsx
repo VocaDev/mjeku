@@ -31,10 +31,7 @@ export default function BookSheet() {
       initialReason={reason}
     />
   ) : (
-    <>
-      <LoginRequired reason="book" sheet />
-      <SheetBody><Button label="Jo tani" small variant="link" onPress={dismiss} /></SheetBody>
-    </>
+    <LoginRequired reason="book" sheet />
   );
 
   if (Platform.OS !== 'web') {

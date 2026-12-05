@@ -24,10 +24,7 @@ export default function ReserveSheet() {
   const content = patient ? (
     <ReserveForm key={`${patient.id}:${medId}:${pharmacyId}`} user={patient} medId={medId} pharmacyId={pharmacyId} />
   ) : (
-    <>
-      <LoginRequired reason="reserve" sheet />
-      <SheetBody><Button label="Anulo" variant="link" small onPress={dismiss} /></SheetBody>
-    </>
+    <LoginRequired reason="reserve" sheet />
   );
   if (Platform.OS !== 'web') return content;
   return (
