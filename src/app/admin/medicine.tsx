@@ -11,6 +11,9 @@ import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { makeStyles, sys, touch, type, useColors } from '@/theme';
 
+// react-native-web colours the thumb of a switch that is on with `activeThumbColor` (native ignores the prop).
+const WEB_THUMB = { activeThumbColor: '#FFFFFF' } as object;
+
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/catalogue'));
 
 export default function MedicineScreen() {
@@ -166,7 +169,7 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
         style={st.rxRow}>
         <Text style={st.rxText} maxFontSizeMultiplier={1.4}>Me recetë</Text>
         <View pointerEvents="none" aria-hidden>
-          <Switch value={rx} trackColor={{ true: c.green }} />
+          <Switch value={rx} thumbColor="#FFFFFF" {...WEB_THUMB} trackColor={{ true: c.green, false: c.line }} ios_backgroundColor={c.line} />
         </View>
       </Pressable>
 

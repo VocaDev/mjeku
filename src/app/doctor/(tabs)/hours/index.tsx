@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
@@ -14,6 +14,9 @@ import { useRefresh } from '@/lib/useRefresh';
 import { cardShadow, makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const STEP = 30;
+// react-native-web colours the thumb of a switch that is on with `activeThumbColor` (native ignores the prop).
+const WEB_THUMB = { activeThumbColor: '#FFFFFF' } as object;
+
 const DAY_NAMES = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
 const ORDER = [1, 2, 3, 4, 5, 6, 0];
 const OPEN: DayHours = { from: 9 * 60, to: 16 * 60 };
@@ -154,8 +157,9 @@ export default function DoctorHours() {
                   accessibilityLabel={name + (day ? ', ditë pune' : ', pushim')}
                   onPress={() => updateDay(index, day ? null : { ...OPEN })}
                   style={({ pressed }) => [st.switchTarget, pressed && { opacity: 0.75 }]}>
-                  <View style={[st.track, day && st.trackOn]}>
-                    <View style={[st.thumb, day && st.thumbOn]} />
+                  {/* The platform's own switch; the whole 48 px area is the target, the switch only draws. */}
+                  <View pointerEvents="none" aria-hidden>
+                    <Switch value={!!day} thumbColor="#FFFFFF" {...WEB_THUMB} trackColor={{ true: c.blue, false: c.line }} ios_backgroundColor={c.line} />
                   </View>
                 </Pressable>
               </View>
@@ -230,11 +234,6 @@ const useStyles = makeStyles((c) =>
     dayName: { ...type.body, ...sys.bold, color: c.ink },
     time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.blueText },
     switchTarget: { width: 52, minHeight: touch.min, justifyContent: 'center' },
-    track: { height: 32, borderRadius: radius.pill, borderCurve: 'continuous', backgroundColor: c.line, borderColor: c.field, borderWidth: 1,
-      padding: 2, justifyContent: 'center' },
-    trackOn: { backgroundColor: c.blue, borderColor: c.blue, alignItems: 'flex-end' },
-    thumb: { width: 26, height: 26, borderRadius: radius.pill, borderCurve: 'continuous', backgroundColor: c.card },
-    thumbOn: { backgroundColor: c.onBlue },
     editor: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingBottom: 12 },
     stepper: { flexBasis: 151, flexGrow: 1, gap: 4 },
     stepRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 4 },

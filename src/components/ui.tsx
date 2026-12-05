@@ -1,3 +1,4 @@
+import { SegmentedControl as NativeSegmented } from '@expo/ui/community/segmented-control';
 import { Image } from 'expo-image';
 import { SymbolView, type AndroidSymbol, type SFSymbol, type SymbolViewProps } from 'expo-symbols';
 import medium from 'expo-symbols/androidWeights/medium';
@@ -19,7 +20,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
-import { cardShadow, fixed, makeStyles, palettes, radius, space, sys, touch, type, type Palette, useColors } from '@/theme';
+import { cardShadow, fixed, makeStyles, palettes, radius, space, sys, touch, type, type Palette, useColors, useIsDark } from '@/theme';
 
 // ---------- icon ----------
 
@@ -382,7 +383,10 @@ export function Chip({
   );
 }
 
-/** Use real touch targets and allow labels to wrap at larger text sizes. */
+/**
+ * On a phone: the platform's own segmented control (UISegmentedControl on iOS, Material segmented buttons on Android).
+ * On the web: a built-in one with 48 px segments that can wrap at larger text sizes.
+ */
 export function Segmented({
   values,
   index,
@@ -398,6 +402,21 @@ export function Segmented({
   const st = useStyles();
   const theme = useColors();
   const c = forceDark ? palettes.dark : theme;
+  const dark = useIsDark() || !!forceDark;
+  if (Platform.OS !== 'web') {
+    return (
+      <NativeSegmented
+        values={values}
+        selectedIndex={index}
+        appearance={dark ? 'dark' : 'light'}
+        onChange={(e) => {
+          haptic.tick();
+          onChange(e.nativeEvent.selectedSegmentIndex);
+        }}
+        style={{ height: 36 }}
+      />
+    );
+  }
   return (
     <View style={[st.segmented, { backgroundColor: c.card2, borderColor: c.line }]}>
       {values.map((label, i) => (
