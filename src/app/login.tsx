@@ -1,10 +1,11 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { GATE_REASONS, useFinishSignIn, type GateReason } from '@/auth/gate';
 import { AccountScreen, EMAIL_ERROR, Field, backToPatient } from '@/components/Field';
+import { GateCard, GateScreen } from '@/components/LoginRequired';
 import { Button, Card, ErrorState, Muted, Notice, Skeleton, Title } from '@/components/ui';
 import { getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
@@ -19,10 +20,11 @@ export default function Login() {
   const finishSignIn = useFinishSignIn();
   const params = useLocalSearchParams<{ role?: string; reason?: string }>();
   const role = isRole(params.role) ? params.role : undefined;
-  const reason =
+  const gate =
     params.reason && Object.prototype.hasOwnProperty.call(GATE_REASONS, params.reason)
-      ? GATE_REASONS[params.reason as GateReason]
+      ? (params.reason as GateReason)
       : null;
+  const reason = gate ? GATE_REASONS[gate] : null;
   const testRole = role ?? (reason ? 'patient' : undefined);
   const { data: test, error: testError, loading, refresh } = useQuery(
     async () => (testRole ? getDemoAccount(testRole) : null),
@@ -37,6 +39,8 @@ export default function Login() {
   const [passwordError, setPasswordError] = useState<string>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  // A guest who tapped something that needs an account sees why first; "Hyr me email" opens the form here.
+  const [formOpen, setFormOpen] = useState(!gate);
 
   const submit = async () => {
     if (submitting.current) return;
@@ -70,6 +74,23 @@ export default function Login() {
       setBusy(false);
     }
   };
+
+  if (gate && !formOpen) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <GateScreen>
+          <GateCard
+            reason={gate}
+            onEmail={() => setFormOpen(true)}
+            // Straight to the form, not through `openRegister`, which would forget what the guest was doing.
+            onRegister={() => router.push({ pathname: '/register', params: role ? { role } : {} })}
+            onDismiss={backToPatient}
+          />
+        </GateScreen>
+      </>
+    );
+  }
 
   return (
     <AccountScreen back={backToPatient} brand>

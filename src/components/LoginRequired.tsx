@@ -6,7 +6,7 @@ import { openLogin, openRegister, type GateReason } from '@/auth/gate';
 import { Body, Button, Icon, SheetBody, Title } from '@/components/ui';
 import { f, makeStyles, space, touch, type, useColors } from '@/theme';
 
-const COPY: Record<GateReason, { title: string; text: string }> = {
+export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
   reserve: {
     title: 'Hyr për ta rezervuar',
     text: "Barnatorja duhet të dijë kujt t'ia mbajë barin. Pas hyrjes të kthejmë këtu.",
@@ -33,18 +33,20 @@ const COPY: Record<GateReason, { title: string; text: string }> = {
   },
 };
 
-/** Reserve and book supply their own sheet presentation and grabber. */
-export function LoginRequired({ reason, sheet }: { reason: GateReason; sheet?: boolean }) {
+/**
+ * The gate itself: why an account is needed, and the three ways out. Used by `LoginRequired` (tabs and sheets) and by the
+ * login screen, which shows it first when a guest tapped something that needs an account.
+ */
+export function GateCard({ reason, onEmail, onRegister, onDismiss }: {
+  reason: GateReason;
+  onEmail: () => void;
+  onRegister: () => void;
+  onDismiss: () => void;
+}) {
   const c = useColors();
   const st = useStyles();
-  const { bottom } = useSafeAreaInsets();
-  const { title, text } = COPY[reason];
-  const dismiss = () => {
-    if (reason === 'mine') router.navigate('/patient');
-    else if (router.canGoBack()) router.back();
-    else router.replace('/patient');
-  };
-  const content = (
+  const { title, text } = GATE_COPY[reason];
+  return (
     <>
       <View style={st.lock}>
         <Icon ios="lock.open" md="lock_open" size={34} color={c.greenText} />
@@ -52,25 +54,44 @@ export function LoginRequired({ reason, sheet }: { reason: GateReason; sheet?: b
       <Title style={st.title}>{title}</Title>
       <Body style={st.copy}>{text}</Body>
       <View style={st.actions}>
-        <Button label="Hyr me email" variant="green" onPress={() => openLogin(reason)} />
-        <Button label="Krijo llogari" variant="ghost" onPress={openRegister} />
-        <Pressable accessibilityRole="button" onPress={dismiss}
+        <Button label="Hyr me email" variant="green" onPress={onEmail} />
+        <Button label="Krijo llogari" variant="ghost" onPress={onRegister} />
+        <Pressable accessibilityRole="button" onPress={onDismiss}
           style={({ pressed }) => [st.dismiss, pressed && { opacity: 0.75 }]}>
           <Text style={st.dismissLabel} maxFontSizeMultiplier={1.4}>Jo tani</Text>
         </Pressable>
       </View>
     </>
   );
+}
 
-  if (sheet) return <SheetBody>{content}</SheetBody>;
+/** A card that sits at the bottom of the screen, like a sheet. */
+export function GateScreen({ children }: { children: React.ReactNode }) {
+  const st = useStyles();
+  const { bottom } = useSafeAreaInsets();
   return (
     <ScrollView style={st.screen} contentContainerStyle={st.screenContent}
       contentInsetAdjustmentBehavior="automatic">
       <View style={[st.surface, { paddingBottom: bottom + space[16] }]}>
-        {content}
+        {children}
       </View>
     </ScrollView>
   );
+}
+
+/** Reserve and book supply their own sheet presentation and grabber. */
+export function LoginRequired({ reason, sheet }: { reason: GateReason; sheet?: boolean }) {
+  const dismiss = () => {
+    if (reason === 'mine') router.navigate('/patient');
+    else if (router.canGoBack()) router.back();
+    else router.replace('/patient');
+  };
+  const content = (
+    <GateCard reason={reason} onEmail={() => openLogin(reason)} onRegister={openRegister} onDismiss={dismiss} />
+  );
+
+  if (sheet) return <SheetBody>{content}</SheetBody>;
+  return <GateScreen>{content}</GateScreen>;
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({
