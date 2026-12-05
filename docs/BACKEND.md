@@ -228,6 +228,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - Ndërto Edge Function që dërgon push dhe vendos SMTP të posaçëm. Cron-i krijon kujtesa brenda aplikacionit.
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
+- Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.
 - Rezervimet `pending` s’kanë skadim automatik, njësoj si demo. Rregullin e vendosin Genti dhe Hata. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
 - Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 

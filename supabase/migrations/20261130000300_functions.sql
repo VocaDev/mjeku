@@ -554,8 +554,9 @@ begin
 
   if (p_status = 'rejected' and v_r.status = 'pending')
     or (p_status = 'cancelled' and v_r.status in ('pending', 'confirmed'))
+    -- A handover needs the pickup code: a NULL code never matches, whoever calls this.
     or (p_status = 'picked' and v_r.status = 'confirmed' and v_r.expires_at > v_now
-        and v_qty > 0 and (p_code is null or p_code = v_r.code)) then
+        and v_qty > 0 and p_code is not null and p_code = v_r.code) then
     -- Closing a late hold records expiry at its original deadline and emits the
     -- same notices the cron job would have written.
     if v_r.status = 'confirmed' and v_r.expires_at <= v_now then
@@ -607,14 +608,15 @@ begin
 end;
 $$;
 
-create function public.hand_over_reservation(p_id uuid, p_code text default null) returns text
+-- The pickup code is required. A missing, blank, malformed or wrong code changes nothing.
+create function public.hand_over_reservation(p_id uuid, p_code text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   v_actor public.profiles := app_private.actor();
   v_pharmacy uuid;
   v_code text := btrim(p_code);
 begin
-  if v_actor.role <> 'pharmacy' or (p_code is not null and v_code !~ '^[0-9]{4}$') then return 'not-allowed'; end if;
+  if v_actor.role <> 'pharmacy' or v_code is null or v_code !~ '^[0-9]{4}$' then return 'not-allowed'; end if;
   select r.pharmacy_id into v_pharmacy from public.reservations as r where r.id = p_id and r.status = 'confirmed';
   if not found or not app_private.lock_owned_pharmacy(v_pharmacy, true) then return 'not-allowed'; end if;
   return app_private.finish_reservation(p_id, 'picked', v_actor.id, false, v_code);

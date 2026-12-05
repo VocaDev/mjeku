@@ -320,7 +320,12 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     },
     rejectReservation(id) { return action('reject_reservation', { p_id: id }); },
     cancelReservation(id) { return action('cancel_reservation', { p_id: id }); },
-    handOverReservation(id, code) { return action('hand_over_reservation', { p_id: id, p_code: code ?? null }); },
+    async handOverReservation(id, code) {
+      // The server only hands a reservation over with its pickup code, so without one there is nothing to ask.
+      const pickupCode = code?.trim();
+      if (!pickupCode) return 'not-allowed';
+      return action('hand_over_reservation', { p_id: id, p_code: pickupCode });
+    },
     async getReservation(id) {
       const row = optionalRow<ReservationDetail>(await privateRead('get_reservation', { p_id: id }));
       return row ? reservationDetail(row) : null;

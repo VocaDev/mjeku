@@ -466,6 +466,11 @@ export interface DataSource {
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;
   cancelReservation(id: string, by?: 'patient' | 'pharmacy'): Promise<ActionResult>;
+  /**
+   * Supabase hands a reservation over only with its pickup code (a missing or wrong code gives 'not-allowed').
+   * Demo still accepts a missing code, because the handover screens call this with the id only. Once they pass the
+   * code the pharmacist entered, the demo should require it too.
+   */
   handOverReservation(id: string, code?: string): Promise<ActionResult>;
   expireReservations(now?: number): Promise<number>;
   getReservation(id: string): Promise<ReservationDetail | null>;

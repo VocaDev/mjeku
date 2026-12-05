@@ -62,9 +62,9 @@ Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Bëhet `rejected`,
 Merr: id dhe `by` (`'patient'` ose `'pharmacy'`, parazgjedhje `'patient'`; aplikacioni e dërgon vetëm që të dijë kë ta njoftojë, me Supabase vjen nga sesioni). Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). Bëhet `cancelled`. Nëse ishte `confirmed`, copa mbajtur lirohet. Nuk anulohet pasi është `picked`, `rejected` ose `expired`.
 
-**`handOverReservation(id)`** · MVP 11
-Merr: id e rezervimit. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed`. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. Aplikacioni e gjen rezervimin me kodin nga lista e barnatores; nëse e do, kodi mund të kontrollohet edhe në server.
+**`handOverReservation(id, code)`** · MVP 11
+Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Në Supabase kodi kërkohet dhe e kontrollon serveri:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Demo ende pranon thirrjen pa kod, sepse ekranet e dorëzimit e dërgojnë vetëm `id`; kur ta dërgojnë kodin, demo duhet ta kërkojë edhe ajo.
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
@@ -301,7 +301,7 @@ Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexoj
 
 2. Kodi i marrjes: e kontrollon serveri te `handOverReservation`, apo mjafton që barnatorja ta gjejë rezervimin me kodin nga lista e saj?
 
-   **Përgjigje (propozim, për rishikim nga Hata):** `find_reservation_by_code` kërkon kodin te rezervimet e konfirmuara dhe të paskaduara të barnatores së kyçur. `hand_over_reservation` kontrollon kodin kur i dërgohet. Pa kod lejohet rrjedha e sotme, ku ekrani e gjen rezervimin në listën e vet dhe dërgon `id`. Serveri kontrollon gjithmonë barnatoren, statusin, afatin dhe stokun.
+   **Përgjigje (propozim, për rishikim nga Hata):** `find_reservation_by_code` kërkon kodin te rezervimet e konfirmuara dhe të paskaduara të barnatores së kyçur. `hand_over_reservation(p_id, p_code)` e kërkon kodin dhe e kontrollon gjithmonë: pa kod, me kod bosh ose të gabuar kthen `'not-allowed'`. Serveri kontrollon edhe barnatoren, statusin, afatin dhe stokun. Kujdes: për sa kohë lista e rezervimeve të barnatores kthen kodet, kontrolli mbron nga dorëzimi i rezervimit të gabuar ose të pakonfirmuar, por nuk provon që pacienti e tregoi kodin. Që të provojë, ekrani duhet të përdorë `find_reservation_by_code` dhe lista të mos i kthejë më kodet.
 
 3. "E kemi" që vendos stok 1: e mbajmë edhe në backend, apo barnatorja e përditëson stokun vetë?
 

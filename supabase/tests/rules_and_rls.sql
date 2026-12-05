@@ -389,17 +389,34 @@ declare
   v_ph uuid := current_setting('mjeku_test.ph_a')::uuid;
   v_res_a uuid := current_setting('mjeku_test.res_a')::uuid;
   v_res_b uuid := current_setting('mjeku_test.res_b')::uuid;
+  v_free text;
 begin
-  if public.hand_over_reservation(v_res_a) is distinct from 'not-allowed'
+  -- Even with the right code, a hold that has run out cannot be handed over.
+  if public.hand_over_reservation(v_res_a, public.get_reservation(v_res_a)->>'code') is distinct from 'not-allowed'
     or public.get_reservation(v_res_a)->>'freeUnits' is distinct from '1' then
     raise exception 'late cron blocked stock or allowed expired handover';
   end if;
   if public.confirm_reservation(v_res_b) is distinct from 'ok' then
     raise exception 'expired hold prevented another confirmation';
   end if;
-  if public.hand_over_reservation(v_res_b, '0000') is distinct from 'not-allowed'
-    or public.hand_over_reservation(v_res_b, public.get_reservation(v_res_b)->>'code') is distinct from 'ok' then
-    raise exception 'handover did not check the code';
+  -- Pickup codes run from 1000 to 9999, so '0000' is never the real one.
+  v_free := public.get_reservation(v_res_b)->>'freeUnits';
+  if public.hand_over_reservation(v_res_b, null) is distinct from 'not-allowed'
+    or public.hand_over_reservation(v_res_b, '') is distinct from 'not-allowed'
+    or public.hand_over_reservation(v_res_b, '   ') is distinct from 'not-allowed'
+    or public.hand_over_reservation(v_res_b, 'abcd') is distinct from 'not-allowed'
+    or public.hand_over_reservation(v_res_b, '12345') is distinct from 'not-allowed'
+    or public.hand_over_reservation(v_res_b, '0000') is distinct from 'not-allowed' then
+    raise exception 'handover accepted a missing, blank, malformed or wrong code';
+  end if;
+  if public.get_reservation(v_res_b)->>'status' is distinct from 'confirmed'
+    or public.get_reservation(v_res_b)->>'freeUnits' is distinct from v_free
+    or exists (select 1 from jsonb_array_elements(public.list_stock_history(v_ph)) as movement
+      where movement->>'reason' = 'handover') then
+    raise exception 'a refused handover changed the reservation, the stock or the history';
+  end if;
+  if public.hand_over_reservation(v_res_b, public.get_reservation(v_res_b)->>'code') is distinct from 'ok' then
+    raise exception 'handover with the right code failed';
   end if;
   if public.answer_request(current_setting('mjeku_test.req_a')::uuid, v_ph, 'has') is distinct from 'ok'
     then raise exception 'restocking from a request failed'; end if;
