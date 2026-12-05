@@ -44,9 +44,10 @@ export default function PatientTabs() {
           <Tabs.Screen key={name} name={name} options={{
             title,
             tabBarBadge: name === 'mine' && badge ? badge : undefined,
+            // Doctors are the blue part of the app, like in the mockups; the other tabs are green.
             tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: c.greenSoft }]}>
-                <Icon ios={sf} md={md} color={focused ? c.greenText : c.muted} />
+              <View style={[styles.icon, focused && { backgroundColor: name === 'doctors' ? c.blueSoft : c.greenSoft }]}>
+                <Icon ios={sf} md={md} color={focused ? (name === 'doctors' ? c.blueText : c.greenText) : c.muted} />
               </View>
             ),
           }} />
