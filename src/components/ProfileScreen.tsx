@@ -3,6 +3,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth, useUser } from '@/auth/AuthContext';
+import { flushToasts } from '@/components/Toast';
 import { Button, Card, Icon, Muted, Notice, Pill, Screen } from '@/components/ui';
 import { ROLE_LABEL } from '@/data/api';
 import { f, makeStyles, space, type, useColors } from '@/theme';
@@ -28,6 +29,8 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
     setBusy(true);
     setFailed(false);
     try {
+      // An action still waiting out its "Zhbëj" window is written now, while the person is still signed in.
+      flushToasts();
       await signOut();
       if (user.role === 'patient') router.navigate('/patient');
     } catch {
