@@ -94,7 +94,7 @@ export default function Handover() {
                     if (submitted.current) return;
                     submitted.current = true;
                     close();
-                    changeReservation(match, 'handover');
+                    changeReservation(match, 'handover', code);
                   }} />
               </>
             ) : <Muted style={{ textAlign: 'center' }}>Shkruaj 4 shifrat që të tregon pacienti.</Muted>}

@@ -32,6 +32,13 @@ export function PharmacyActions({ pharmacy }: { pharmacy: Pharmacy }) {
   );
 }
 
+/**
+ * The backend (PR #10) only hands a reservation over with its pickup code and answers 'not-allowed' without a valid one.
+ * This branch's `api.ts` still takes just the id, so the call is typed with the code here; the demo ignores it.
+ * Once both branches meet, `api.ts` has the parameter and this cast can go.
+ */
+const handOver = handOverReservation as (id: string, code?: string) => ReturnType<typeof handOverReservation>;
+
 type Receipt = { id: number; name: string; added: number; total: number };
 type StockChange = { mode: 'step' | 'set' | 'add'; amount: number };
 type StockResult = { announce?: () => void } | { error: string };
@@ -144,12 +151,21 @@ function usePharmacyState() {
       "Përgjigjja s'u dërgua. Rifresko kërkesat dhe provo përsëri.");
   }
 
-  function changeReservation(r: ReservationDetail, action: 'confirm' | 'reject' | 'cancel' | 'handover') {
+  /** `code` is the pickup code the pharmacist typed: a handover needs it, the other changes don't. */
+  function changeReservation(r: ReservationDetail, action: 'confirm' | 'reject' | 'cancel' | 'handover', code?: string) {
+    if (action === 'handover' && !code) {
+      showToast({ message: 'Shkruaj kodin e pacientit që ta dorëzosh.' });
+      return;
+    }
     const [write, result, retry] = ({
       confirm: [() => confirmReservation(r.id), 'u konfirmua', "Rezervimi s'u konfirmua. Rifresko listën dhe provo përsëri."],
       reject: [() => rejectReservation(r.id), 'u refuzua', "Rezervimi s'u refuzua. Rifresko listën dhe provo përsëri."],
       cancel: [() => cancelReservation(r.id, 'pharmacy'), 'u anulua', "Rezervimi s'u anulua. Rifresko listën dhe provo përsëri."],
-      handover: [() => handOverReservation(r.id), 'u dorëzua', "Dorëzimi s'u ruajt. Rifresko rezervimet dhe verifiko kodin."],
+      handover: [
+        () => handOver(r.id, code),
+        'u dorëzua',
+        "Nuk u dorëzua: kodi nuk përputhet ose rezervimi nuk është më i vlefshëm. Kontrollo kodin dhe provo sërish.",
+      ],
     } as const)[action];
     if (action === 'reject' || action === 'cancel') haptic.warning();
     else haptic.success();
