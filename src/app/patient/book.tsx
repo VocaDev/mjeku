@@ -6,7 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { bookingDate, bookingLabel, ReasonInput } from '@/components/doctors/booking';
+import { bookingDate, bookingLabel, downloadCalendar, ReasonInput } from '@/components/doctors/booking';
 import { SlideIn } from '@/components/motion';
 import { Button, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
 import { bookAppointment, getDoctor, startOfDay, type Appointment, type User } from '@/data/api';
@@ -178,28 +178,6 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
       {!booked && <Button label="Anulo" small variant="link" disabled={busy} onPress={dismiss} />}
     </SheetBody>
   );
-}
-
-function downloadCalendar(event: { id: string; title: string; startDate: Date; endDate: Date; location: string; notes?: string }) {
-  const timestamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
-  const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n|\r/g, '\\n').replace(/[;,]/g, '\\$&');
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Mjeku//Terminet//SQ', 'BEGIN:VEVENT',
-    `UID:${escape(event.id)}@mjeku`,
-    `DTSTAMP:${timestamp(new Date())}`,
-    `DTSTART:${timestamp(event.startDate)}`, `DTEND:${timestamp(event.endDate)}`,
-    `SUMMARY:${escape(event.title)}`, `LOCATION:${escape(event.location)}`,
-    ...(event.notes ? [`DESCRIPTION:${escape(event.notes)}`] : []),
-    'END:VEVENT', 'END:VCALENDAR', '',
-  ];
-  const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'termini.ics';
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({

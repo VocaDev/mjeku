@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
+import { downloadCalendar } from '@/components/doctors/booking';
 import { LoginRequired } from '@/components/LoginRequired';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
@@ -234,16 +235,14 @@ function AppointmentCard({ appointment: a, upcoming, onChanged }: {
 
   const calendar = async () => {
     try {
-      if (Platform.OS === 'web') {
-        setCalendarError(true);
-        return;
-      }
-      await createEventInCalendarAsync({
-        title: `Vizitë me ${d.name}`,
+      const event = {
+        title: `Vizitë: ${d.name}`,
         startDate: new Date(a.start),
         endDate: new Date(a.start + (a.minutes ?? 30) * 60_000),
-        location: `${d.clinic}, ${d.address}`,
-      });
+        location: `${d.clinic}, ${d.address}, Mitrovicë`,
+      };
+      if (Platform.OS === 'web') downloadCalendar({ id: a.id, ...event });
+      else await createEventInCalendarAsync(event);
       setCalendarError(false);
     } catch {
       setCalendarError(true);
