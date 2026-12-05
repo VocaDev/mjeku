@@ -154,7 +154,6 @@ function SearchResults({ term, onClear, onOpen }: {
   onOpen: (id: string) => void;
 }) {
   const c = useColors();
-  const st = useStyles();
   const { data, error, refresh } = useQuery(() => searchMedicines(term), [term]);
 
   if (!data) return error ? <HomeLoadError onRetry={refresh} /> : <Skeleton />;
@@ -177,11 +176,7 @@ function SearchResults({ term, onClear, onOpen }: {
       form={medicine.form}
       rx={medicine.rx}
       stripe={medicine.pharmacyCount ? c.green : c.grey}
-      right={
-        <Muted style={st.searchStatus}>
-          {medicine.pharmacyCount > 0 ? `Ka në ${medicine.pharmacyCount} barnatore` : "S'ka afër · pyet barnatoret"}
-        </Muted>
-      }
+      note={medicine.pharmacyCount > 0 ? `Ka në ${medicine.pharmacyCount} barnatore` : "S'ka afër · pyet barnatoret"}
       onPress={() => onOpen(medicine.id)}
     />
   ));
@@ -428,7 +423,6 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   input: { ...type.body, color: c.ink, flex: 1, minWidth: 108, minHeight: 54, paddingVertical: 8 },
   clear: { minWidth: touch.min, minHeight: touch.min, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
   clearLabel: { ...type.meta, color: c.greenText, fontFamily: f.bodyBold, textAlign: 'center' },
-  searchStatus: { maxWidth: 135, paddingVertical: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   ticket: { borderRadius: 20, padding: 18, paddingBottom: 14, gap: 4 },
   pending: { backgroundColor: c.card2 },

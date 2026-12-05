@@ -575,6 +575,8 @@ export function MedLabel({
   strength,
   form,
   rx,
+  otc,
+  note,
   large,
   stripe,
   right,
@@ -585,6 +587,10 @@ export function MedLabel({
   strength: string;
   form: string;
   rx?: boolean;
+  /** Say "Pa recetë" under the name when the medicine is sold without one. It sits with the details, so it never squeezes the name. */
+  otc?: boolean;
+  /** One line of status under the details, for text that would squeeze the name if it sat beside it. */
+  note?: string;
   large?: boolean;
   stripe?: string;
   right?: ReactNode;
@@ -607,7 +613,9 @@ export function MedLabel({
             {strength} · {form}
           </Text>
           {rx ? <Pill label="Me recetë" color={c.amberText} bg={c.amberSoft} /> : null}
+          {!rx && otc ? <Pill label="Pa recetë" color={c.muted} bg={c.card2} /> : null}
         </View>
+        {note ? <Text style={st.medNote} maxFontSizeMultiplier={1.4}>{note}</Text> : null}
       </View>
       {right ? <View style={st.medAside}>{right}</View> : null}
     </>
@@ -794,6 +802,7 @@ const useStyles = makeStyles((c) =>
     medContent: { flex: 1, paddingVertical: space[12], paddingStart: 14, paddingEnd: space[4] },
     medDetails: { flexDirection: 'row', alignItems: 'center', gap: space[8], marginTop: 2, flexWrap: 'wrap' },
     medAside: { paddingEnd: 14, flexShrink: 1 },
+    medNote: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, marginTop: 2 },
     medName: { ...type.medName, color: c.ink },
     medMeta: { ...type.meta, color: c.muted, flexShrink: 1 },
     stamp: {

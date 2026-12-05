@@ -147,8 +147,8 @@ function MedicineDetails({ id }: { id: string }) {
           <Empty title="Bari nuk u gjet" text="Kthehu te kërkimi për të gjetur një bar." actionLabel="Kërko një bar" onAction={home} />
         ) : (
           <>
-            <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} large
-              stripe={list.length ? c.green : c.amber} right={med.rx ? undefined : <Pill label="Pa recetë" color={c.muted} bg={c.card2} />} />
+            <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} otc large
+              stripe={list.length ? c.green : c.amber} />
             <LocationNote />
             {stopping && !list.length ? <Muted>Kërkesa u ndal.</Muted> : null}
 
