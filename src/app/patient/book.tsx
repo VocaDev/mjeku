@@ -157,7 +157,7 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
                 icon={<Icon ios="calendar.badge.plus" md="event_available" size={20} />}
                 onPress={saveCalendar}
               />
-              <Button label="Te terminet e mia" variant="blue" onPress={() => {
+              <Button label="Shiko terminet e mia" variant="blue" onPress={() => {
                 router.dismissAll();
                 router.navigate('/patient/mine');
               }} />
