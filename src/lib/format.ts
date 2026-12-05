@@ -1,0 +1,48 @@
+const DAYS = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
+const MONTHS = ['jan', 'shk', 'mar', 'pri', 'maj', 'qer', 'kor', 'gus', 'sht', 'tet', 'nën', 'dhj'];
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+export const hhmm = (t: number) => {
+  const d = new Date(t);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+/** "E premte, 6 nën" */
+export const dayLabel = (t: number) => {
+  const d = new Date(t);
+  return `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+};
+
+/** "Sot" / "Nesër" / "E hënë" */
+export const relativeDay = (dayStart: number, today: number) => {
+  const diff = Math.round((dayStart - today) / 86_400_000);
+  if (diff === 0) return 'Sot';
+  if (diff === 1) return 'Nesër';
+  return DAYS[new Date(dayStart).getDay()];
+};
+
+export const timeAgo = (t: number) => {
+  const min = Math.floor((Date.now() - t) / 60_000);
+  if (min < 1) return 'tani';
+  if (min < 60) return `para ${min} min`;
+  const h = Math.floor(min / 60);
+  return h === 1 ? 'para 1 ore' : `para ${h} orësh`;
+};
+
+export const km = (n: number) => `${n.toFixed(1).replace('.', ',')} km`;
+
+/** "Arbër Demo" -> "Arbër D." (what a pharmacy or doctor sees) */
+export const shortName = (name: string) => {
+  const [first, last] = name.trim().split(/\s+/);
+  return last ? `${first} ${last[0]}.` : first;
+};
+
+export const firstName = (name: string) => name.replace(/^(Dr\.|Farm\.)\s*/, '').split(/\s+/)[0];
+
+export const greeting = () => {
+  const h = new Date().getHours();
+  if (h < 11) return 'Mirëmëngjes';
+  if (h < 18) return 'Mirëdita';
+  return 'Mirëmbrëma';
+};
