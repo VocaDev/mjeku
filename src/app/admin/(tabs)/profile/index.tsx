@@ -1,11 +1,12 @@
 import { ProfileScreen } from '@/components/ProfileScreen';
-import { Card, Eyebrow, Muted } from '@/components/ui';
+import { Body, Card, Muted } from '@/components/ui';
+import { f } from '@/theme';
 
 export default function AdminProfile() {
   return (
     <ProfileScreen>
-      <Card style={{ gap: 4 }}>
-        <Eyebrow>Roli</Eyebrow>
+      <Card>
+        <Body style={{ fontFamily: f.bodyBold }}>Roli: admin</Body>
         <Muted>
           Admini verifikon licencat e barnatoreve dhe të mjekëve dhe mban katalogun e përbashkët të barnave. Roli nuk zgjidhet nga
           regjistrimi: llogarinë e krijon ekipi.

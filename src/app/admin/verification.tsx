@@ -1,64 +1,115 @@
 // Admin: check one registration's licence side by side with the data, then approve or refuse (MVP 14).
 // The check against the official register is done by hand; the two ticks record that it was done.
+// Approving or refusing is written after 5 seconds, so "Zhbëj" can take it back without any extra question.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { verificationKey } from '@/components/admin/keys';
 import { Field } from '@/components/Field';
-import { Button, Card, Chip, Eyebrow, Icon, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { approveVerification, getVerification, rejectVerification, type VerificationKind } from '@/data/api';
+import { showToast, usePendingKeys } from '@/components/Toast';
+import { Body, Button, Card, Chip, Empty, ErrorState, Icon, Muted, Notice, Pill, Screen, Skeleton, Title } from '@/components/ui';
+import { approveVerification, getVerification, listVerifications, rejectVerification, type VerificationKind } from '@/data/api';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, useColors } from '@/theme';
+import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
 
-const REASONS = ['Licenca nuk lexohet', 'Nuk përputhet me regjistrin zyrtar', 'Licencë e skaduar', 'Dokument i gabuar'];
+const REASONS = ['Licenca ka skaduar', 'Emri nuk përputhet', 'Dokumenti nuk lexohet'];
 
 const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 'doctor';
 
+const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/verify'));
+
 export default function VerifyLicense() {
-  const c = useColors();
-  const st = useStyles();
   const params = useLocalSearchParams<{ kind?: string; id?: string }>();
   const kind = isKind(params.kind) ? params.kind : 'pharmacy';
   const id = params.id ?? '';
-  const { data: item } = useQuery(() => getVerification(kind, id), [kind, id]);
+  return <VerifyRequest key={`${kind}:${id}`} kind={kind} id={id} />;
+}
+
+function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
+  const c = useColors();
+  const st = useStyles();
+  const pendingKeys = usePendingKeys();
+  const { data: item, error, refresh } = useQuery(() => getVerification(kind, id), [kind, id]);
+  const { data: queue } = useQuery(() => listVerifications('pending'), []);
 
   const [registry, setRegistry] = useState(false);
   const [address, setAddress] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
 
-  if (!item) {
+  const waiting = queue?.filter((q) => !pendingKeys.has(verificationKey(q.kind, q.id))).length;
+  const back = (
+    <Pressable accessibilityRole="button" onPress={leave} style={st.back}>
+      <Icon ios="arrow.left" md="arrow_back" size={22} />
+      <Text style={st.backText} maxFontSizeMultiplier={1.4}>
+        Verifikimet{waiting ? ` (${waiting})` : ''}
+      </Text>
+    </Pressable>
+  );
+
+  if (item === undefined) {
     return (
-      <Screen>
-        <Skeleton lines={4} />
+      <Screen header={false}>
+        {back}
+        {error ? <ErrorState onRetry={() => void refresh()} /> : <><Skeleton lines={3} /><Skeleton lines={2} /></>}
+      </Screen>
+    );
+  }
+  if (item === null) {
+    return (
+      <Screen header={false}>
+        {back}
+        <Empty title="Kërkesa nuk u gjet" text="Mund të jetë vendosur tashmë." actionLabel="Kthehu te verifikimet" onAction={leave} />
       </Screen>
     );
   }
 
   const isPharmacy = item.kind === 'pharmacy';
-  const registryLabel = isPharmacy ? 'Përputhet me regjistrin e AKPPM-së' : 'Përputhet me regjistrin e Odës së Mjekëve';
+  const registryLabel = isPharmacy ? 'Emri përputhet me regjistrin e AKPPM-së' : 'Emri përputhet me regjistrin e Odës së Mjekëve';
+  const addressLabel = isPharmacy ? `Adresa u kontrollua në hartë: ${item.subtitle}` : 'Adresa e ordinancës u kontrollua në hartë';
+  const key = verificationKey(item.kind, item.id);
+  const deciding = pendingKeys.has(key);
   const pending = item.status === 'pending';
+  const ready = registry && address;
 
-  const approve = async () => {
-    const res = await approveVerification(item.kind, item.id, { registry, address });
-    if (res === 'ok') {
-      haptic.success();
-      router.back();
-    } else {
-      haptic.error();
-    }
+  const approve = () => {
+    if (!ready) return;
+    haptic.success();
+    showToast({
+      message: `${item.name} u miratua dhe u publikua`,
+      pendingKeys: [key],
+      commit: async () => {
+        try {
+          if ((await approveVerification(item.kind, item.id, { registry, address })) === 'ok') return;
+        } catch {
+          // The request comes back to the queue below.
+        }
+        return `${item.name} nuk u miratua. Hape kërkesën dhe provo përsëri.`;
+      },
+    });
+    leave();
   };
 
-  const reject = async () => {
-    const res = await rejectVerification(item.kind, item.id, reason);
-    if (res === 'ok') {
-      haptic.warning();
-      router.back();
-    } else {
-      haptic.error();
-    }
+  const reject = () => {
+    const why = reason.trim();
+    if (!why) return;
+    haptic.warning();
+    showToast({
+      message: `${item.name} u refuzua`,
+      pendingKeys: [key],
+      commit: async () => {
+        try {
+          if ((await rejectVerification(item.kind, item.id, why)) === 'ok') return;
+        } catch {
+          // The request comes back to the queue below.
+        }
+        return `${item.name} nuk u refuzua. Hape kërkesën dhe provo përsëri.`;
+      },
+    });
+    leave();
   };
 
   const check = (label: string, on: boolean, set: (v: boolean) => void) => (
@@ -71,51 +122,45 @@ export default function VerifyLicense() {
       accessibilityState={{ checked: on }}
       accessibilityLabel={label}
       style={st.check}>
-      <Icon ios={on ? 'checkmark.square.fill' : 'square'} md={on ? 'check_box' : 'check_box_outline_blank'} size={26} color={on ? c.green : c.grey} />
-      <Text style={st.checkText}>{label}</Text>
+      <Icon
+        ios={on ? 'checkmark.circle.fill' : 'circle'}
+        md={on ? 'check_circle' : 'radio_button_unchecked'}
+        size={28}
+        color={on ? c.greenText : c.field}
+      />
+      <Text style={st.checkText} maxFontSizeMultiplier={1.4}>{label}</Text>
     </Pressable>
   );
 
   return (
-    <Screen>
-      <Eyebrow color={isPharmacy ? c.green : c.blue}>{isPharmacy ? 'Barnatore' : 'Mjek'}</Eyebrow>
-      <Text style={st.name} maxFontSizeMultiplier={1.3}>
-        {item.name}
-      </Text>
-      <Muted>{item.subtitle}</Muted>
-      <Muted>
-        Dorëzuar {timeAgo(item.submittedAt)} · {dayLabel(item.submittedAt)}, {hhmm(item.submittedAt)}
-      </Muted>
+    <Screen header={false}>
+      {back}
+      <View>
+        <Title>{item.name}</Title>
+        <Muted>
+          {isPharmacy ? 'Barnatore' : 'Mjek'} · licenca nr. {item.licenseNumber} · dorëzuar {timeAgo(item.submittedAt)}
+        </Muted>
+        <Muted>{dayLabel(item.submittedAt)}, {hhmm(item.submittedAt)} · {item.subtitle}</Muted>
+      </View>
 
-      <Card style={{ gap: 10 }}>
-        <Eyebrow>{isPharmacy ? 'Licencë për barnatore' : 'Licenca e Odës së Mjekëve'}</Eyebrow>
-        <View style={st.line}>
-          <Muted>Nr. i licencës</Muted>
-          <Text style={st.value}>{item.licenseNumber}</Text>
-        </View>
-        <View style={st.line}>
-          <Muted>{isPharmacy ? 'Farmacisti përgjegjës' : 'Mjeku'}</Muted>
-          <Text style={st.value}>{item.responsible}</Text>
-        </View>
-        <View style={st.file}>
-          <Icon ios="doc.fill" md="description" size={22} color={c.ink} />
-          <Text style={[st.value, { flex: 1 }]} numberOfLines={1}>
-            {item.licenseFile}
-          </Text>
-          <Pill label="U NGARKUA" color={c.green} bg={c.greenSoft} />
-        </View>
-        <Muted style={{ fontSize: 13 }}>Kontrolli te regjistri zyrtar bëhet me dorë dhe shënohet më poshtë.</Muted>
-      </Card>
+      <View style={st.document} accessible accessibilityLabel={`Dokumenti i ngarkuar: ${item.licenseFile}`}>
+        <Icon ios="doc.text" md="description" size={36} color={c.muted} />
+        <Text style={st.fileName} maxFontSizeMultiplier={1.4}>{item.licenseFile}</Text>
+        <Muted style={{ textAlign: 'center' }}>
+          {isPharmacy ? 'Farmacisti përgjegjës' : 'Mjeku'}: {item.responsible}
+        </Muted>
+      </View>
 
-      {pending ? (
+      {deciding ? (
+        <Notice tone="info" text="Vendimi po ruhet. Mund ta zhbësh nga njoftimi poshtë." />
+      ) : pending ? (
         <>
-          <SectionTitle>Kontrolli</SectionTitle>
           {check(registryLabel, registry, setRegistry)}
-          {check('Adresa u kontrollua në hartë', address, setAddress)}
+          {check(addressLabel, address, setAddress)}
 
           {rejecting ? (
-            <Card style={{ gap: 12 }}>
-              <Eyebrow color={c.red}>Pse e refuzon?</Eyebrow>
+            <Card style={st.reject}>
+              <Body style={{ fontFamily: f.bodyBold }}>Pse e refuzon?</Body>
               <Muted>Arsyen e sheh personi te profili i vet.</Muted>
               <View style={st.chips}>
                 {REASONS.map((r) => (
@@ -123,30 +168,27 @@ export default function VerifyLicense() {
                 ))}
               </View>
               <Field label="Ose shkruaje vetë" value={reason} onChangeText={setReason} placeholder="Arsyeja" returnKeyType="done" />
-              <Button label="Konfirmo refuzimin" variant="danger" disabled={!reason.trim()} onPress={() => void reject()} />
-              <Button label="Ndrysho mendje" variant="ghost" small onPress={() => setRejecting(false)} />
+              <Button label="Konfirmo refuzimin" variant="danger" disabled={!reason.trim()} onPress={reject} />
+              <Button label="Anulo" variant="link" small onPress={() => setRejecting(false)} />
             </Card>
           ) : (
             <>
-              <Button label="Mirato" variant="green" disabled={!registry || !address} onPress={() => void approve()} />
-              <Button label="Refuzo" variant="danger" onPress={() => setRejecting(true)} />
-              {!registry || !address ? <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted> : null}
+              <Button label="Mirato dhe publiko" variant="green" disabled={!ready} onPress={approve} />
+              {!ready ? <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted> : null}
+              {/* 24 px of air between the two decisions, so one is never tapped for the other. */}
+              <Button label="Refuzo" variant="danger" onPress={() => setRejecting(true)} style={st.refuse} />
             </>
           )}
         </>
       ) : (
-        <Card style={{ gap: 6 }}>
+        <Card>
           <Pill
-            label={item.status === 'verified' ? 'MIRATUAR' : 'REFUZUAR'}
-            color={item.status === 'verified' ? c.green : c.red}
+            label={item.status === 'verified' ? 'Miratuar' : 'Refuzuar'}
+            color={item.status === 'verified' ? c.greenText : c.red}
             bg={item.status === 'verified' ? c.greenSoft : c.redSoft}
           />
-          {item.decidedAt ? (
-            <Muted>
-              {dayLabel(item.decidedAt)}, {hhmm(item.decidedAt)}
-            </Muted>
-          ) : null}
-          {item.note ? <Text style={st.value}>Arsyeja: {item.note}</Text> : null}
+          {item.decidedAt ? <Muted>{dayLabel(item.decidedAt)}, {hhmm(item.decidedAt)}</Muted> : null}
+          {item.note ? <Body>Arsyeja: {item.note}</Body> : null}
         </Card>
       )}
     </Screen>
@@ -155,31 +197,36 @@ export default function VerifyLicense() {
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    name: { fontFamily: f.display, fontSize: 32, lineHeight: 36, color: c.ink, textTransform: 'uppercase' },
-    line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, alignItems: 'center' },
-    value: { fontFamily: f.bodyBold, fontSize: 16, color: c.ink, flexShrink: 1, textAlign: 'right' },
-    file: {
-      flexDirection: 'row',
+    back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: touch.min, minWidth: touch.min },
+    backText: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+    document: {
+      minHeight: 150,
       alignItems: 'center',
-      gap: 10,
-      backgroundColor: c.paper,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: c.line,
-      padding: 12,
+      justifyContent: 'center',
+      gap: 8,
+      padding: 20,
+      borderRadius: radius.card,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: c.field,
+      backgroundColor: c.card2,
     },
+    fileName: { ...type.body, fontFamily: f.bodyBold, color: c.ink, textAlign: 'center' },
     check: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      minHeight: 52,
-      backgroundColor: c.card,
-      borderRadius: 14,
+      minHeight: touch.primary,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: radius.button,
       borderWidth: 1,
       borderColor: c.line,
-      paddingHorizontal: 14,
+      backgroundColor: c.card,
     },
-    checkText: { fontFamily: f.bodyBold, fontSize: 16, color: c.ink, flex: 1 },
+    checkText: { ...type.body, color: c.ink, flex: 1 },
+    refuse: { marginTop: 14 },
+    reject: { gap: 12 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   }),
 );

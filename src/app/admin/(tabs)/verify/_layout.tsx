@@ -1,5 +1,5 @@
-import { TabStack } from '@/components/nav';
+import { Stack } from 'expo-router';
 
 export default function Layout() {
-  return <TabStack title="Verifikimet" />;
+  return <Stack screenOptions={{ headerShown: false }} />;
 }
