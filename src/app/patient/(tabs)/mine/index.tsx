@@ -4,7 +4,14 @@ import { StyleSheet, Text, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { Button, Card, Empty, MedLabel, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { byId, cancelReservation, closeRequest, setAppointmentStatus, useDemo } from '@/data/demo';
+import {
+  byId,
+  cancelReservation,
+  closeRequest,
+  isOpenReservation,
+  setAppointmentStatus,
+  useDemo,
+} from '@/data/demo';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { addToCalendar, share, showActions } from '@/lib/native';
@@ -88,7 +95,7 @@ export default function Mine() {
         const med = byId(s.medicines, r.medId);
         const ph = byId(s.pharmacies, r.pharmacyId);
         if (!med || !ph) return null;
-        const active = r.status === 'pending' || r.status === 'ready';
+        const active = isOpenReservation(r);
         const open = () => router.push({ pathname: '/patient/reservation/[id]', params: { id: r.id } });
         return (
           <Card
@@ -97,8 +104,15 @@ export default function Mine() {
             onLongPress={
               active
                 ? () =>
-                    showActions(`${med.name} · ${r.code}`, [
-                      { label: 'Ndaje kodin', onPress: () => share(`Kodi i marrjes për ${med.name}: ${r.code} (${ph.name})`) },
+                    showActions(med.name, [
+                      ...(r.status === 'confirmed'
+                        ? [
+                            {
+                              label: 'Ndaje kodin',
+                              onPress: () => share(`Kodi i marrjes për ${med.name}: ${r.code} (${ph.name})`),
+                            },
+                          ]
+                        : []),
                       {
                         label: 'Anulo rezervimin',
                         destructive: true,
@@ -113,10 +127,11 @@ export default function Mine() {
             style={{ gap: 4 }}>
             <View style={st.rowBetween}>
               <Text style={st.medName}>{med.name}</Text>
-              <Text style={st.code}>{r.code}</Text>
+              {r.status === 'confirmed' ? <Text style={st.code}>{r.code}</Text> : null}
             </View>
             <Muted>{ph.name}</Muted>
             <ReservationPill status={r.status} />
+            {r.status === 'confirmed' && r.expiresAt ? <Muted>Merre deri në {hhmm(r.expiresAt)}</Muted> : null}
           </Card>
         );
       })}

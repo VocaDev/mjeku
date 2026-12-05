@@ -1,107 +1,154 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { ReservationPill } from '@/components/status';
 import { SwipeRow } from '@/components/SwipeRow';
 import { Button, Card, Empty, Muted, Screen, SectionTitle } from '@/components/ui';
-import { byId, setReservationStatus, useDemo, type Reservation } from '@/data/demo';
-import { hhmm } from '@/lib/format';
+import {
+  availableCount,
+  byId,
+  cancelReservation,
+  confirmReservation,
+  isOpenReservation,
+  rejectReservation,
+  useDemo,
+  type Reservation,
+} from '@/data/demo';
+import { hhmm, timeAgo, timeLeft } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { showActions } from '@/lib/native';
+import { useNow } from '@/lib/useNow';
 import { f, makeStyles, useColors } from '@/theme';
+
+const SOON_MS = 15 * 60_000;
 
 export default function PharmacyReservations() {
   const c = useColors();
   const st = useStyles();
   const user = useUser();
   const s = useDemo();
+  const now = useNow(30_000);
   const phId = user.linkedId ?? 'ph1';
   const [code, setCode] = useState('');
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const mine = s.reservations.filter((r) => r.pharmacyId === phId);
   const pending = mine.filter((r) => r.status === 'pending');
-  const ready = mine.filter((r) => r.status === 'ready');
-  const closed = mine.filter((r) => r.status === 'picked' || r.status === 'cancelled');
+  const confirmed = mine
+    .filter((r) => r.status === 'confirmed')
+    .sort((a, b) => (a.expiresAt ?? 0) - (b.expiresAt ?? 0));
+  const closed = mine
+    .filter((r) => !isOpenReservation(r))
+    .sort((a, b) => (b.closedAt ?? b.createdAt) - (a.closedAt ?? a.createdAt));
 
+  const medOf = (r: Reservation) => byId(s.medicines, r.medId);
   const handover = (id: string) => router.push({ pathname: '/pharmacy/handover', params: { id } });
-  const markReady = (id: string) => {
-    haptic.success();
-    setReservationStatus(id, 'ready');
+
+  const confirm = (r: Reservation) => {
+    const result = confirmReservation(r.id);
+    if (result === 'ok') {
+      haptic.success();
+      return;
+    }
+    haptic.error();
+    if (result === 'no-stock') {
+      Alert.alert('Nuk ka copë të lirë', 'Shtoje sasinë te Stoku, ose refuzoje rezervimin.');
+    }
   };
 
-  const onCode = (t: string) => {
-    const digits = t.replace(/\D/g, '').slice(0, 4);
+  const reject = (r: Reservation) => {
+    haptic.warning();
+    rejectReservation(r.id);
+  };
+
+  const onCode = (text: string) => {
+    const digits = text.replace(/\D/g, '').slice(0, 4);
     setCode(digits);
-    setError(false);
-    if (digits.length === 4) {
-      const match = mine.find((r) => r.code === digits && (r.status === 'pending' || r.status === 'ready'));
-      if (match) {
-        haptic.tick();
-        setCode('');
-        handover(match.id);
-      } else {
-        haptic.error();
-        setError(true);
-      }
+    setError(null);
+    if (digits.length < 4) return;
+    const match = mine.find((r) => r.code === digits && isOpenReservation(r));
+    if (match?.status === 'confirmed') {
+      haptic.tick();
+      setCode('');
+      handover(match.id);
+      return;
     }
+    haptic.error();
+    setError(match ? 'Ky rezervim ende nuk është konfirmuar.' : 'Asnjë rezervim i konfirmuar me këtë kod.');
   };
 
-  const row = (r: Reservation) => {
-    const med = byId(s.medicines, r.medId);
-    const active = r.status === 'pending' || r.status === 'ready';
-    const card = (
-      <Card
-        style={{ gap: 4 }}
-        onPress={active ? () => handover(r.id) : undefined}
-        onLongPress={
-          active
-            ? () =>
-                showActions(`${med?.name} · ${r.code}`, [
-                  ...(r.status === 'pending' ? [{ label: 'Shëno gati', onPress: () => markReady(r.id) }] : []),
-                  { label: 'Dorëzo', onPress: () => handover(r.id) },
-                  {
-                    label: 'Anulo rezervimin',
-                    destructive: true,
-                    onPress: () => {
-                      haptic.warning();
-                      setReservationStatus(r.id, 'cancelled');
-                    },
-                  },
-                ])
-            : undefined
-        }>
-        <View style={st.rowBetween}>
-          <Text style={st.medName}>{med?.name}</Text>
-          <Text style={st.code}>{r.code}</Text>
-        </View>
-        <Muted>
-          {med?.strength} · {r.patientName} · {r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër'} · {hhmm(r.createdAt)}
-        </Muted>
-        <View style={st.rowBetween}>
-          <ReservationPill status={r.status} />
-          {r.status === 'pending' ? <Button label="Shëno gati" small variant="ghost" onPress={() => markReady(r.id)} /> : null}
-          {r.status === 'ready' ? <Button label="Dorëzo" small variant="green" onPress={() => handover(r.id)} /> : null}
-        </View>
-      </Card>
+  const pendingCard = (r: Reservation) => {
+    const med = medOf(r);
+    const free = availableCount(s, phId, r.medId);
+    return (
+      <SwipeRow key={r.id} label="Konfirmo" color={c.green} onAction={() => confirm(r)}>
+        <Card
+          style={st.pending}
+          onLongPress={() =>
+            showActions(`${med?.name} · ${r.patientName}`, [
+              { label: 'Konfirmo', onPress: () => confirm(r) },
+              { label: 'Refuzo', destructive: true, onPress: () => reject(r) },
+            ])
+          }>
+          <View style={st.rowBetween}>
+            <Text style={st.medName}>{med?.name}</Text>
+            <Text style={st.meta}>{timeAgo(r.createdAt)}</Text>
+          </View>
+          <Muted>
+            {med?.strength} · {r.patientName} · {r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër'}
+          </Muted>
+          <Text style={[st.hint, free === 0 && { color: c.red }]}>
+            {free ? `Të lira në raft: ${free}` : 'Asnjë copë e lirë në sistem. Kontrolloni raftin.'}
+          </Text>
+          <View style={st.actions}>
+            <Button label="Konfirmo" variant="green" style={{ flex: 1 }} onPress={() => confirm(r)} />
+            <Button label="Refuzo" variant="ghost" style={{ flex: 1 }} onPress={() => reject(r)} />
+          </View>
+        </Card>
+      </SwipeRow>
     );
-    if (r.status === 'pending') {
-      return (
-        <SwipeRow key={r.id} label="Gati" color={c.green} onAction={() => markReady(r.id)}>
-          {card}
-        </SwipeRow>
-      );
-    }
-    if (r.status === 'ready') {
-      return (
-        <SwipeRow key={r.id} label="Dorëzo" color={c.green} onAction={() => handover(r.id)}>
-          {card}
-        </SwipeRow>
-      );
-    }
-    return <View key={r.id}>{card}</View>;
+  };
+
+  const confirmedCard = (r: Reservation) => {
+    const med = medOf(r);
+    const expiresAt = r.expiresAt ?? now;
+    const left = expiresAt - now;
+    return (
+      <SwipeRow key={r.id} label="Dorëzo" color={c.green} onAction={() => handover(r.id)}>
+        <Card
+          style={{ gap: 4 }}
+          onPress={() => handover(r.id)}
+          onLongPress={() =>
+            showActions(`${med?.name} · ${r.code}`, [
+              { label: 'Dorëzo', onPress: () => handover(r.id) },
+              {
+                label: 'Anulo rezervimin',
+                destructive: true,
+                onPress: () => {
+                  haptic.warning();
+                  cancelReservation(r.id);
+                },
+              },
+            ])
+          }>
+          <View style={st.rowBetween}>
+            <Text style={st.medName}>{med?.name}</Text>
+            <Text style={st.code}>{r.code}</Text>
+          </View>
+          <Muted>
+            {med?.strength} · {r.patientName}
+          </Muted>
+          <View style={st.rowBetween}>
+            <Text style={[st.hint, left < SOON_MS && { color: c.red }]}>
+              Mbahet deri në {hhmm(expiresAt)} · edhe {timeLeft(left)}
+            </Text>
+            <Button label="Dorëzo" small variant="green" onPress={() => handover(r.id)} />
+          </View>
+        </Card>
+      </SwipeRow>
+    );
   };
 
   return (
@@ -119,20 +166,30 @@ export default function PharmacyReservations() {
           maxFontSizeMultiplier={1.2}
           accessibilityLabel="Kodi i rezervimit me 4 shifra"
         />
-        {error ? <Text style={st.err}>Asnjë rezervim aktiv me këtë kod.</Text> : null}
+        {error ? <Text style={st.err}>{error}</Text> : null}
         <Muted style={{ fontSize: 13 }}>Rrëshqit majtas një rezervim për veprimin e shpejtë.</Muted>
       </Card>
 
-      {!pending.length && !ready.length ? <Empty title="Asnjë rezervim aktiv" /> : null}
+      {!pending.length && !confirmed.length ? <Empty title="Asnjë rezervim aktiv" /> : null}
 
-      {pending.length ? <SectionTitle>Në përgatitje</SectionTitle> : null}
-      {pending.map(row)}
+      {pending.length ? <SectionTitle>Për konfirmim</SectionTitle> : null}
+      {pending.map(pendingCard)}
 
-      {ready.length ? <SectionTitle>Gati për marrje</SectionTitle> : null}
-      {ready.map(row)}
+      {confirmed.length ? <SectionTitle>Të konfirmuara</SectionTitle> : null}
+      {confirmed.map(confirmedCard)}
 
       {closed.length ? <SectionTitle>Të mbyllura</SectionTitle> : null}
-      {closed.map(row)}
+      {closed.map((r) => (
+        <Card key={r.id} style={st.compact}>
+          <View style={{ flex: 1 }}>
+            <Text style={st.medNameSmall}>{medOf(r)?.name}</Text>
+            <Muted>
+              {r.patientName} · {hhmm(r.closedAt ?? r.createdAt)}
+            </Muted>
+          </View>
+          <ReservationPill status={r.status} />
+        </Card>
+      ))}
     </Screen>
   );
 }
@@ -141,7 +198,13 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
     medName: { fontFamily: f.display, fontSize: 20, color: c.ink, textTransform: 'uppercase', flex: 1 },
+    medNameSmall: { fontFamily: f.display, fontSize: 18, color: c.ink, textTransform: 'uppercase' },
+    meta: { fontFamily: f.body, fontSize: 14, color: c.muted },
     code: { fontFamily: f.display, fontSize: 22, letterSpacing: 3, color: c.ink },
+    pending: { borderLeftWidth: 6, borderLeftColor: c.amber, gap: 4 },
+    hint: { fontFamily: f.body, fontSize: 14, color: c.muted, flexShrink: 1 },
+    actions: { flexDirection: 'row', gap: 10, marginTop: 8 },
+    compact: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
     counter: { borderColor: c.green, borderWidth: 2, gap: 10 },
     counterTitle: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink },
     codeInput: {

@@ -1,5 +1,5 @@
 // Test accounts for the demo, one per role. Real auth (Supabase) replaces this later:
-// patients sign in with email + a 6-digit code, pharmacies and doctors with email + password.
+// every role signs in with email + password.
 // Values come from .env.local (EXPO_PUBLIC_*). The defaults below are used when a variable is missing.
 // EXPO_PUBLIC_* values are bundled into the app, so never put real secrets here.
 
@@ -16,7 +16,6 @@ export type TestUser = {
 
 const env = (value: string | undefined, fallback: string) => (value && value.trim()) || fallback;
 
-export const TEST_OTP = env(process.env.EXPO_PUBLIC_TEST_OTP, '123456');
 export const TEST_PASSWORD = env(process.env.EXPO_PUBLIC_TEST_PASSWORD, 'mjeku2026');
 
 export const TEST_USERS: Record<Role, TestUser> = {
@@ -41,9 +40,6 @@ export const TEST_USERS: Record<Role, TestUser> = {
     linkedId: 'd1',
   },
 };
-
-/** Patients get a code by email; pharmacies and doctors use a password. */
-export const usesPassword = (role: Role) => role !== 'patient';
 
 export const normalizeEmail = (email: string) => email.trim().toLowerCase();
 

@@ -20,13 +20,13 @@ Asgjë këtu nuk pret askënd: punohet me të dhëna demo, në `ui/genti`.
 
 Sipas rregullave te seksioni 3 i PROPOZIMI-001.
 
-- [ ] Statuset: *pret konfirmimin* → *e konfirmuar* → *e marrë*; ose *e refuzuar*, *e anuluar*, *e skaduar*.
-- [ ] Barnatorja i sheh rezervimet e reja me "Konfirmo" dhe "Refuzo", te paneli dhe te tab-i Rezervimet.
-- [ ] Kur barnatorja konfirmon, copa mbahet për pacientin dhe nuk shfaqet më e lirë për të tjerët; nis numërimi i 2 orëve.
-- [ ] Pacientit i shfaqet kodi i marrjes pasi barnatorja e konfirmon.
-- [ ] Pacienti mund ta anulojë deri në dorëzim, dhe copa kthehet në stok.
-- [ ] Pas 2 orësh pa dorëzim, rezervimi skadon vetë dhe copa kthehet. Në demo e kontrollon aplikacioni; në backend do ta bëjë `pg_cron`-i i Hatës.
-- [ ] Dorëzimi me kod e nxjerr copën përfundimisht nga stoku.
+- [x] Statuset: *pret konfirmimin* → *e konfirmuar* → *e marrë*; ose *e refuzuar*, *e anuluar*, *e skaduar*.
+- [x] Barnatorja i sheh rezervimet e reja me "Konfirmo" dhe "Refuzo", te paneli dhe te tab-i Rezervimet.
+- [x] Kur barnatorja konfirmon, copa mbahet për pacientin dhe nuk shfaqet më e lirë për të tjerët; nis numërimi i 2 orëve.
+- [x] Pacientit i shfaqet kodi i marrjes pasi barnatorja e konfirmon.
+- [x] Pacienti mund ta anulojë deri në dorëzim, dhe copa kthehet në stok.
+- [x] Pas 2 orësh pa dorëzim, rezervimi skadon vetë dhe copa kthehet. Në demo e kontrollon aplikacioni; në backend do ta bëjë `pg_cron`-i i Hatës.
+- [x] Dorëzimi me kod e nxjerr copën përfundimisht nga stoku.
 
 Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmacy/(tabs)/reservations/`, `src/app/pharmacy/handover.tsx`, `src/components/status.tsx`.
 
@@ -35,7 +35,7 @@ Kodi aktual: `src/data/demo.ts`, `src/app/patient/reserve.tsx`, `src/app/pharmac
 ### 3. Një skedar i vetëm për të dhënat, dhe lista për Hatën
 
 - [ ] `src/data/api.ts`: ekranet lexojnë dhe shkruajnë vetëm përmes funksioneve këtu. Sot ato përdorin të dhënat demo; kur të vijë skema e Hatës, ndryshon vetëm ky skedar.
-- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: dërgo kodin, verifiko kodin, hyr me fjalëkalim, dil.
+- [ ] Funksionet: kërkimi i barit; barnatoret që e kanë dhe ato kujdestare; rezervo, konfirmo, refuzo, anulo, dorëzo; "Po kërkoj": dërgo, përgjigju, mbyll; stoku; mjekët, orari i lirë, cakto dhe anulo terminin, statusi i terminit; login-i: hyr me email + fjalëkalim, regjistrohu, dil.
 - [ ] `docs/NEVOJAT-E-APLIKACIONIT.md`: për çdo funksion, çfarë merr dhe çfarë kthen. Ia dërgoj Hatës si input për skemën dhe funksionet SQL; emrat dhe formën përfundimtare i vendos ajo.
 
 **Gati kur:** asnjë ekran nuk e përdor `demo.ts` drejtpërdrejt, dhe Hata e ka marrë listën.
@@ -49,7 +49,7 @@ Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 - [ ] Mjeku cakton vetë ditët dhe orët e punës, në vend të orarit fiks 09:00–16:00 (MVP 13).
 - [ ] Barnatorja sheh historikun e ndryshimeve të stokut (MVP 12).
 - [ ] Njoftimet brenda aplikacionit (MVP 8). Push-i vjen me backend-in.
-- [ ] Login-i: "Dërgo kodin përsëri", "Ndrysho email-in" dhe "Kam harruar fjalëkalimin".
+- [ ] Login-i: regjistrimi i pacientit (emri, email-i, fjalëkalimi) dhe "Kam harruar fjalëkalimin".
 
 ### 5. "Afër meje" dhe harta
 
@@ -61,7 +61,7 @@ Me të dhëna demo; pamja sipas bordit të dizajnit (`design/mjeku-ui.html`).
 ## Pret Hatën
 
 - [ ] Lidhja me projektin e saj Supabase (URL-ja dhe çelësi publik).
-- [ ] Login-i i vërtetë me email: kodi për pacientët dhe fjalëkalimi për profesionistët.
+- [ ] Login-i i vërtetë me email + fjalëkalim për të gjitha rolet.
 - [ ] Funksionet e `api.ts` kalojnë nga të dhënat demo te Supabase, pasi skema e saj të bëhet merge.
 - [ ] Realtime për "Po kërkoj këtë bar" dhe njoftimet push.
 

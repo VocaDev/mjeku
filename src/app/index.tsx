@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useAuth } from '@/auth/AuthContext';
 import { Body, Card, Icon, Muted, Screen } from '@/components/ui';
-import type { Role } from '@/config/test-users';
+import { TEST_USERS, type Role } from '@/config/test-users';
+import { haptic } from '@/lib/haptics';
 import { f, makeStyles, roleColor, useColors } from '@/theme';
 
 const ROLES: { role: Role; title: string; text: string; ios: SFSymbol; md: AndroidSymbol }[] = [
@@ -30,9 +32,24 @@ const ROLES: { role: Role; title: string; text: string; ios: SFSymbol; md: Andro
   },
 ];
 
+// While we develop, tapping a role signs in straight away as its test account.
+// Set EXPO_PUBLIC_QUICK_LOGIN=false in .env.local to use the email + password screen instead.
+const QUICK_LOGIN = process.env.EXPO_PUBLIC_QUICK_LOGIN !== 'false';
+
 export default function RoleChooser() {
   const c = useColors();
   const st = useStyles();
+  const { signIn } = useAuth();
+
+  const open = (role: Role) => {
+    if (QUICK_LOGIN) {
+      haptic.success();
+      signIn(TEST_USERS[role]);
+      return;
+    }
+    router.push({ pathname: '/login', params: { role } });
+  };
+
   return (
     <Screen header={false}>
       <View style={st.brand}>
@@ -48,7 +65,7 @@ export default function RoleChooser() {
       {ROLES.map((r) => (
         <Card
           key={r.role}
-          onPress={() => router.push({ pathname: '/login', params: { role: r.role } })}
+          onPress={() => open(r.role)}
           accessibilityLabel={r.title}
           style={st.roleCard}>
           <View style={[st.roleIcon, { backgroundColor: roleColor(c, r.role) }]}>
@@ -62,7 +79,11 @@ export default function RoleChooser() {
         </Card>
       ))}
 
-      <Muted style={{ textAlign: 'center', marginTop: 12, fontSize: 13 }}>Prototip · të gjitha të dhënat janë demo</Muted>
+      <Muted style={{ textAlign: 'center', marginTop: 12, fontSize: 13 }}>
+        {QUICK_LOGIN
+          ? 'Zhvillim: prek një rol dhe hyn direkt si llogari test · të dhënat janë demo'
+          : 'Prototip · të gjitha të dhënat janë demo'}
+      </Muted>
     </Screen>
   );
 }

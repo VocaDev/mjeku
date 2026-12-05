@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Button, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { byId, setReservationStatus, useDemo } from '@/data/demo';
+import { byId, handOver, useDemo } from '@/data/demo';
 import { haptic } from '@/lib/haptics';
 import { f, makeStyles, useColors } from '@/theme';
 
@@ -18,6 +18,17 @@ export default function HandoverSheet() {
   const r = byId(s.reservations, id);
   const med = r && byId(s.medicines, r.medId);
   if (!r || !med) return null;
+
+  // Only a confirmed reservation is handed over.
+  if (!done && r.status !== 'confirmed') {
+    return (
+      <SheetBody>
+        <Eyebrow>Kodi {r.code}</Eyebrow>
+        <Muted>Ky rezervim nuk është i konfirmuar, prandaj nuk mund të dorëzohet.</Muted>
+        <Button label="Mbyll" variant="ghost" onPress={() => router.back()} />
+      </SheetBody>
+    );
+  }
 
   if (done) {
     return (
@@ -50,7 +61,7 @@ export default function HandoverSheet() {
         variant="green"
         onPress={() => {
           haptic.success();
-          setReservationStatus(r.id, 'picked');
+          handOver(r.id);
           setDone(true);
         }}
       />

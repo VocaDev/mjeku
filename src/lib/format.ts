@@ -46,3 +46,12 @@ export const greeting = () => {
   if (h < 18) return 'Mirëdita';
   return 'Mirëmbrëma';
 };
+
+/** Time left until a deadline: "1 orë e 12 min", "45 min". */
+export const timeLeft = (ms: number) => {
+  const min = Math.max(0, Math.ceil(ms / 60_000));
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} orë e ${m} min` : `${h} orë`;
+};
