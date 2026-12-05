@@ -305,27 +305,49 @@ export function PharmacyReservationCard({ reservation: r, now, manage = false }:
   );
 }
 
-export function PharmacyKeypad({ onDigit, onDelete, disabled, deleteLast = false }: {
-  onDigit: (digit: string) => void; onDelete: () => void; disabled?: boolean; deleteLast?: boolean;
-}) {
+/**
+ * One key. It registers on touch-down, so a quick tap is never lost when a finger slides a little (a pressed-and-moved
+ * `onPress` is cancelled). A screen reader's "activate" arrives as `onPress` without a touch-down: that one counts too,
+ * and a normal tap is not counted twice.
+ */
+function KeypadKey({ label, onActivate, disabled }: { label: string; onActivate: () => void; disabled?: boolean }) {
   const c = useColors();
-  const rows = [
-    ['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'],
-    deleteLast ? ['', '0', 'Fshij'] : ['Fshij', '0', ''],
-  ];
+  const touched = useRef(false);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      disabled={disabled}
+      onPressIn={() => {
+        touched.current = true;
+        onActivate();
+      }}
+      onPress={() => {
+        if (touched.current) touched.current = false;
+        else onActivate();
+      }}
+      onPressOut={() => {
+        // Released outside the key: the next press starts clean.
+        setTimeout(() => { touched.current = false; }, 0);
+      }}
+      style={({ pressed }) => [styles.key, { backgroundColor: pressed ? c.line : c.card2, borderColor: c.line }]}>
+      <Text maxFontSizeMultiplier={1.4} style={[label === 'Fshij' ? type.body : type.bigNumber, { color: c.ink }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** The one keypad of the pharmacy area (stock amounts and the pickup code): "Fshij" is always bottom-right, like a phone dialer. */
+export function PharmacyKeypad({ onDigit, onDelete, disabled }: {
+  onDigit: (digit: string) => void; onDelete: () => void; disabled?: boolean;
+}) {
+  const rows = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', 'Fshij']];
   return (
     <View style={{ gap: 8 }}>
       {rows.map((row) => (
         <View key={row.join()} style={{ flexDirection: 'row', gap: 8 }}>
           {row.map((key) => key ? (
-            <Pressable key={key} accessibilityRole="button" disabled={disabled}
-              onPress={() => key === 'Fshij' ? onDelete() : onDigit(key)}
-              style={({ pressed }) => [
-                styles.key, { backgroundColor: pressed ? c.line : c.card2, borderColor: c.line },
-              ]}>
-              <Text maxFontSizeMultiplier={1.4} style={[key === 'Fshij' ? type.body : type.bigNumber, { color: c.ink }]}>{key}</Text>
-            </Pressable>
-          ) : <View key="space" style={[styles.key, { borderColor: c.line, backgroundColor: c.card2 }]} aria-hidden />)}
+            <KeypadKey key={key} label={key} disabled={disabled}
+              onActivate={() => (key === 'Fshij' ? onDelete() : onDigit(key))} />
+          ) : <View key="space" style={styles.keySpace} aria-hidden />)}
         </View>
       ))}
     </View>
@@ -339,6 +361,7 @@ export function ChangePill({ change }: { change: number }) {
 }
 
 const styles = StyleSheet.create({
-  destructive: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', marginTop: 20, paddingVertical: 8 },
+  destructive: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', marginTop: 4 },
+  keySpace: { flex: 1, minWidth: touch.min, minHeight: touch.primary },
   key: { flex: 1, minWidth: touch.min, minHeight: touch.primary, borderWidth: 1, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
 });

@@ -99,7 +99,7 @@ export default function Handover() {
               </>
             ) : <Muted style={{ textAlign: 'center' }}>Shkruaj 4 shifrat që të tregon pacienti.</Muted>}
       <View style={{ marginTop: 4 }}>
-        <PharmacyKeypad onDigit={digit} onDelete={erase} deleteLast />
+        <PharmacyKeypad onDigit={digit} onDelete={erase} />
       </View>
     </Screen>
   );
