@@ -1,5 +1,4 @@
 import { router, useIsFocused } from 'expo-router';
-import * as WebBrowser from 'expo-web-browser';
 import { Fragment, useState, useSyncExternalStore } from 'react';
 import { Keyboard, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -8,7 +7,7 @@ import { LargeTitle } from '@/components/nav';
 import { usePatient } from '@/auth/AuthContext';
 import { openStatus } from '@/components/hours';
 import { LocationNote } from '@/components/LocationNote';
-import { newsAgo } from '@/components/NewsFeed';
+import { NewsHero, NewsList, openNews, pickMedia } from '@/components/NewsCards';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import {
   BigNumber, Body, BrandMark, Button, Card, Chip, Divider, Empty, Icon, LinkText,
@@ -374,31 +373,34 @@ function HomeNews({ now }: { now: number }) {
   const st = useStyles();
   const focused = useIsFocused();
   const { items, updatedAt, loading, refresh } = useNews(focused);
-  const [failedArticle, setFailedArticle] = useState<string>();
-  const openNews = () => router.push('/patient/(tabs)/(home)/news');
+  const [openFailed, setOpenFailed] = useState(false);
+  const openStory = () => router.push('/patient/(tabs)/(home)/news');
+  // Three stories, those with a picture or a video first: a big card, then two rows.
+  const [hero, ...more] = pickMedia(items, 3);
 
   return (
     <>
       <SectionTitle>Nga lajmet</SectionTitle>
-      {items.length ? (
-        <Card style={st.newsCard}>
-          {items.slice(0, 3).map((item, index) => (
-            <Fragment key={item.id}>
-              {index > 0 ? <Divider /> : null}
-              <Pressable
-                accessibilityRole="link"
-                style={({ pressed }) => [st.newsRow, pressed && st.pressed]}
-                onPress={() => {
-                  setFailedArticle(undefined);
-                  void WebBrowser.openBrowserAsync(item.url).catch(() => setFailedArticle(item.id));
-                }}>
-                <Body style={st.bold}>{item.title}</Body>
-                <Muted>{[item.source, newsAgo(item.publishedAt, now)].filter(Boolean).join(' · ')}</Muted>
-              </Pressable>
-              {failedArticle === item.id ? <Notice tone="error" text="Lajmi s’u hap. Provo përsëri." /> : null}
-            </Fragment>
-          ))}
-        </Card>
+      {hero ? (
+        <>
+          <NewsHero
+            item={hero}
+            now={now}
+            onPress={() => {
+              setOpenFailed(false);
+              void openNews(hero).catch(() => setOpenFailed(true));
+            }}
+          />
+          <NewsList
+            items={more}
+            now={now}
+            onOpen={(item) => {
+              setOpenFailed(false);
+              void openNews(item).catch(() => setOpenFailed(true));
+            }}
+          />
+          {openFailed ? <Notice tone="error" text="Lajmi s’u hap. Provo përsëri." /> : null}
+        </>
       ) : loading || !updatedAt ? (
         <Skeleton />
       ) : (
@@ -407,7 +409,7 @@ function HomeNews({ now }: { now: number }) {
           <LinkText label="Provo përsëri" onPress={refresh} />
         </View>
       )}
-      <LinkText label="Të gjitha lajmet" onPress={openNews} style={st.inlineLink} />
+      <LinkText label="Të gjitha lajmet" onPress={openStory} style={st.inlineLink} />
     </>
   );
 }
@@ -452,7 +454,5 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   callLabel: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1 },
   pressed: { backgroundColor: c.card2 },
   menu: { paddingBottom: 12, gap: 12 },
-  newsCard: { paddingVertical: 0, gap: 0 },
-  newsRow: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', paddingVertical: 10 },
   newsOffline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4 },
 }));
