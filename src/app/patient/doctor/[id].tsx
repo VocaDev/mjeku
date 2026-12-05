@@ -83,11 +83,11 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
         </Pressable>
 
         {details.error && doctor === undefined ? (
-          <ErrorState title="Të dhënat e mjekut nuk u ngarkuan" onRetry={details.refresh} />
+          <ErrorState actionVariant="blue" title="Të dhënat e mjekut nuk u ngarkuan" onRetry={details.refresh} />
         ) : doctor === undefined ? (
           <Skeleton />
         ) : !doctor ? (
-          <Empty title="Mjeku nuk u gjet" text="Kthehu te lista dhe zgjidh një mjek." actionLabel="Shfaq mjekët" onAction={goToDoctors} />
+          <Empty actionVariant="blue" title="Mjeku nuk u gjet" text="Kthehu te lista dhe zgjidh një mjek." actionLabel="Shfaq mjekët" onAction={goToDoctors} />
         ) : (
           <>
             <View style={st.details}>
@@ -145,11 +145,11 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
               </ScrollView>
               <Text style={st.date} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{bookingDate(day)}</Text>
               {availability.error && !week ? (
-                <ErrorState title="Oraret nuk u ngarkuan" onRetry={availability.refresh} />
+                <ErrorState actionVariant="blue" title="Oraret nuk u ngarkuan" onRetry={availability.refresh} />
               ) : !slots ? (
                 <Skeleton lines={2} />
               ) : slots.length === 0 ? (
-                <Empty
+                <Empty actionVariant="blue"
                   title="Nuk ka orar të lirë këtë ditë"
                   text={nextDay ? 'Zgjidh një ditë tjetër.' : 'Telefono ordinancën për një termin.'}
                   actionLabel={nextDay ? 'Shiko ditën tjetër me orar' : 'Telefono'}

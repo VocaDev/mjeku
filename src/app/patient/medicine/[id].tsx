@@ -224,7 +224,7 @@ function MedicineDetails({ id }: { id: string }) {
                     icon={<Icon ios="megaphone.fill" md="campaign" color={c.onAmber} size={20} />} />
                 </Card>
               ) : (
-                <Empty title="Asnjë barnatore afër nuk e ka në sistem"
+                <Empty actionVariant="amber" title="Asnjë barnatore afër nuk e ka në sistem"
                   text="Pyet barnatoret afër: shumë e kanë barin në raft por ende s'e kanë shënuar."
                   actionLabel={askLabel} onAction={ask} />
               )

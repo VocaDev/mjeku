@@ -77,10 +77,10 @@ export default function DoctorNotifications() {
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       {!data ? (
-        error ? <ErrorState text="Njoftimet nuk u ngarkuan." onRetry={() => void onRefresh()} />
+        error ? <ErrorState actionVariant="blue" text="Njoftimet nuk u ngarkuan." onRetry={() => void onRefresh()} />
           : <><Skeleton lines={2} /><Skeleton lines={2} /></>
       ) : !list.length ? (
-        <Empty title="Asnjë njoftim" text="Këtu shfaqen përditësimet për terminet dhe profilin."
+        <Empty actionVariant="blue" title="Asnjë njoftim" text="Këtu shfaqen përditësimet për terminet dhe profilin."
           actionLabel="Rifresko" onAction={() => void onRefresh()} />
       ) : (
         <>

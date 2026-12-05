@@ -58,7 +58,7 @@ function AppointmentHistory({ appointment }: { appointment: Appointment }) {
         data.length ? data.map((a) => (
           <Muted key={a.id}>{dayLabel(a.start)} · {hhmm(a.start)}{a.reason ? ' · ' + a.reason : ''}</Muted>
         )) : <Muted>Asnjë vizitë e mëparshme në këtë periudhë.</Muted>
-      ) : error ? <ErrorState text="Vizitat e mëparshme nuk u ngarkuan." onRetry={() => void refresh()} /> : <Skeleton lines={2} />}
+      ) : error ? <ErrorState actionVariant="blue" text="Vizitat e mëparshme nuk u ngarkuan." onRetry={() => void refresh()} /> : <Skeleton lines={2} />}
     </View>
   );
 }
@@ -262,7 +262,7 @@ export default function DoctorToday() {
 
       {!loadedWeek || !loadedSlots ? (
         weekError || availabilityError
-          ? <ErrorState text="Dita nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
+          ? <ErrorState actionVariant="blue" text="Dita nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
           : <><Skeleton lines={3} /><Skeleton lines={2} /></>
       ) : (
         <>
@@ -272,7 +272,7 @@ export default function DoctorToday() {
           </Text>
           {featured ? visitCard(featured, true) : null}
           {appointments.length === 0 ? (
-            <Empty title="Asnjë termin këtë ditë" text="Shiko orarin për të parë kur mund të rezervojnë pacientët."
+            <Empty actionVariant="blue" title="Asnjë termin këtë ditë" text="Shiko orarin për të parë kur mund të rezervojnë pacientët."
               actionLabel="Shiko orarin" onAction={() => router.navigate('/doctor/hours')} />
           ) : null}
           <View style={st.timeline}>

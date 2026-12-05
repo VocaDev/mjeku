@@ -60,7 +60,7 @@ export default function DoctorHours() {
       <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
         <Title>Orari i punës</Title>
         {error || loaded
-          ? <ErrorState text="Orari nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
+          ? <ErrorState actionVariant="blue" text="Orari nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
           : <Skeleton lines={3} />}
       </Screen>
     );

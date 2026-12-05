@@ -49,12 +49,12 @@ export default function DoctorWeek() {
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <Muted>7 ditët në vijim</Muted>
       {!days ? (
-        error ? <ErrorState text="Java nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
+        error ? <ErrorState actionVariant="blue" text="Java nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
           : <><Skeleton lines={2} /><Skeleton lines={2} /></>
       ) : (
         <>
           {!days.some(({ list, free }) => list.length || free) ? (
-            <Empty title="Asnjë termin ose orar i lirë" text="Cakto ditët dhe orët e punës."
+            <Empty actionVariant="blue" title="Asnjë termin ose orar i lirë" text="Cakto ditët dhe orët e punës."
               actionLabel="Ndrysho orarin" onAction={() => router.navigate('/doctor/hours')} />
           ) : null}
           {days.map(({ day, list, free }) => (

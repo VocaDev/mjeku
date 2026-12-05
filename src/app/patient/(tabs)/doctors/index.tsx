@@ -90,14 +90,14 @@ export default function DoctorsTab() {
       </View>
 
       {doctors.error && !doctors.data ? (
-        <ErrorState title="Mjekët nuk u ngarkuan" onRetry={doctors.refresh} />
+        <ErrorState actionVariant="blue" title="Mjekët nuk u ngarkuan" onRetry={doctors.refresh} />
       ) : !doctors.data ? (
         <View style={st.cards}>
           <Card><Skeleton /></Card>
           <Card><Skeleton /></Card>
         </View>
       ) : list.length === 0 ? (
-        <Empty
+        <Empty actionVariant="blue"
           title={query || spec ? 'Nuk u gjet asnjë mjek' : 'Ende nuk ka mjekë në listë'}
           text={query || spec ? 'Pastro kërkimin dhe filtrin për t’i parë të gjithë.' : 'Provo ta rifreskosh listën.'}
           actionLabel={query || spec ? 'Shfaq të gjithë' : 'Provo përsëri'}

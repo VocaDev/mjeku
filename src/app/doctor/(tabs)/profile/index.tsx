@@ -14,7 +14,7 @@ export default function DoctorProfile() {
   return (
     <ProfileScreen>
       {!data ? (
-        error ? <ErrorState text="Të dhënat e praktikës nuk u ngarkuan." onRetry={() => void refresh()} />
+        error ? <ErrorState actionVariant="blue" text="Të dhënat e praktikës nuk u ngarkuan." onRetry={() => void refresh()} />
           : <Skeleton lines={3} />
       ) : doctor ? (
         <>
@@ -30,7 +30,7 @@ export default function DoctorProfile() {
           </Card>
         </>
       ) : (
-        <Empty title="Praktika nuk u gjet" text="Rifresko për të kontrolluar nëse të dhënat janë shtuar."
+        <Empty actionVariant="blue" title="Praktika nuk u gjet" text="Rifresko për të kontrolluar nëse të dhënat janë shtuar."
           actionLabel="Rifresko" onAction={() => void refresh()} />
       )}
     </ProfileScreen>

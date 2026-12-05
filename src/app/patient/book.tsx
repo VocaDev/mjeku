@@ -128,10 +128,10 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
   return (
     <SheetBody>
       {!valid || doctor === null ? (
-        <Empty title="Termini nuk mund të hapet" text="Kthehu te mjekët dhe zgjidh një orar të lirë."
+        <Empty actionVariant="blue" title="Termini nuk mund të hapet" text="Kthehu te mjekët dhe zgjidh një orar të lirë."
           actionLabel="Shfaq mjekët" onAction={() => router.replace('/patient/doctors')} />
       ) : details.error && !doctor ? (
-        <ErrorState title="Termini nuk u ngarkua" onRetry={details.refresh} />
+        <ErrorState actionVariant="blue" title="Termini nuk u ngarkua" onRetry={details.refresh} />
       ) : !doctor ? (
         <Skeleton />
       ) : (

@@ -243,7 +243,7 @@ function PressableCard({
   return pressable;
 }
 
-type ButtonVariant = 'ink' | 'green' | 'blue' | 'amber' | 'ghost' | 'danger' | 'link';
+export type ButtonVariant = 'ink' | 'green' | 'blue' | 'amber' | 'ghost' | 'danger' | 'link';
 
 const btnColors = (c: Palette): Record<ButtonVariant, { bg: string; fg: string; border?: string }> => ({
   ink: { bg: c.ink, fg: c.paper },
@@ -432,12 +432,15 @@ export function Empty({
   icon,
   actionLabel,
   onAction,
+  actionVariant = 'green',
 }: {
   title: string;
   text?: string;
   icon?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
+  /** The accent of the screen's role: green by default, blue for doctors, amber for "Po kërkoj". */
+  actionVariant?: ButtonVariant;
 }) {
   const st = useStyles();
   return (
@@ -445,7 +448,7 @@ export function Empty({
       {icon}
       <Text style={st.emptyTitle} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{title}</Text>
       {text ? <Muted style={{ textAlign: 'center' }}>{text}</Muted> : null}
-      {actionLabel && onAction ? <Button label={actionLabel} onPress={onAction} style={st.emptyAction} /> : null}
+      {actionLabel && onAction ? <Button label={actionLabel} variant={actionVariant} onPress={onAction} style={st.emptyAction} /> : null}
     </View>
   );
 }
@@ -454,12 +457,14 @@ export function ErrorState({
   onRetry,
   title = "S'u ngarkua",
   text = 'Kontrollo internetin dhe provo përsëri.',
+  actionVariant,
 }: {
   onRetry: () => void;
   title?: string;
   text?: string;
+  actionVariant?: ButtonVariant;
 }) {
-  return <Empty title={title} text={text} actionLabel="Provo përsëri" onAction={onRetry} />;
+  return <Empty title={title} text={text} actionLabel="Provo përsëri" onAction={onRetry} actionVariant={actionVariant} />;
 }
 
 export function Notice({
