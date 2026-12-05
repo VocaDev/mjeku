@@ -25,7 +25,7 @@ import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, radius, space, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
 
 const findMedicine = () => router.navigate('/patient');
 const findDoctor = () => router.navigate('/patient/doctors');
@@ -346,15 +346,15 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   striped: { borderLeftWidth: 8, gap: space[4] },
   heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space[8] },
   medicine: { ...type.medName, color: c.ink, flexShrink: 1 },
-  itemTitle: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  itemTitle: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   tear: { height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.line, backgroundColor: 'transparent', marginVertical: space[4] },
   pickup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8], flexShrink: 1 },
-  code: { letterSpacing: 2 },
+  code: { ...type.code, fontSize: 28, letterSpacing: 2 },
   reply: { gap: space[8], marginTop: space[8] },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[12], marginTop: space[4] },
   action: { flexGrow: 1, flexBasis: 122, flexShrink: 1 },
   cancel: { minHeight: touch.min, minWidth: touch.min, padding: space[8], alignItems: 'center', justifyContent: 'center' },
-  cancelText: { ...type.meta, color: c.red, fontFamily: f.bodyBold, textAlign: 'center' },
+  cancelText: { ...type.meta, color: c.red, ...sys.bold, textAlign: 'center' },
   history: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12],
     backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.button,

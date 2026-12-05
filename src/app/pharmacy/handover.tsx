@@ -67,7 +67,7 @@ export default function Handover() {
         style={styles.code}>
         {[0, 1, 2, 3].map((i) => (
           <View key={i} style={[styles.box, { borderColor: border, backgroundColor: c.card }]} aria-hidden>
-            <BigNumber style={{ color: text, fontSize: 38 }}>{code[i] ?? ''}</BigNumber>
+            <BigNumber style={{ ...type.code, color: text, fontSize: 38 }}>{code[i] ?? ''}</BigNumber>
           </View>
         ))}
       </View>

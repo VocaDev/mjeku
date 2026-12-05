@@ -15,7 +15,7 @@ import { call, directions, share } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
-import { f, makeStyles, touch, type, useColors } from '@/theme';
+import { makeStyles, sys, touch, type, useColors } from '@/theme';
 
 const home = () => router.replace('/patient');
 
@@ -285,7 +285,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   guestHeader: { paddingHorizontal: 18, paddingTop: 8 },
   header: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
   control: { minHeight: touch.min, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  controlText: { ...type.body, color: c.ink, fontFamily: f.bodyBold, flexShrink: 1 },
+  controlText: { ...type.body, color: c.ink, ...sys.bold, flexShrink: 1 },
   ticket: { overflow: 'hidden', padding: 0, gap: 0, borderRadius: 20 },
   ticketTop: { padding: 18, gap: 14 },
   ticketHeading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 },
@@ -296,16 +296,16 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   step: { flexGrow: 1, flexBasis: 84, gap: 4 },
   middleStep: { flexBasis: 108 },
   stepBar: { height: 6, borderRadius: 3 },
-  stepText: { ...type.meta, fontFamily: f.bodyBold },
+  stepText: { ...type.meta, ...sys.bold },
   tear: { borderTopWidth: 2, borderStyle: 'dashed', borderColor: c.line, marginHorizontal: 14 },
   notch: { position: 'absolute', top: -12, width: 22, height: 22, borderRadius: 11, backgroundColor: c.paper, borderColor: c.line, borderWidth: 1 },
   notchLeft: { left: -26 },
   notchRight: { right: -26 },
   ticketBottom: { paddingHorizontal: 18, paddingTop: 14, paddingBottom: 18, gap: 6 },
-  code: { fontSize: 64, letterSpacing: 6 },
+  code: { ...type.code, fontSize: 64, letterSpacing: 6 },
   expiry: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 8 },
   time: { fontSize: 24 },
-  pharmacy: { ...type.body, color: c.ink, fontFamily: f.bodyBold },
+  pharmacy: { ...type.body, color: c.ink, ...sys.bold },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   action: { flexGrow: 1, flexBasis: 114 },
   cancel: { justifyContent: 'center' },

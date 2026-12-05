@@ -10,7 +10,7 @@ import { dayLabel, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const TABS: { label: string; status: VerificationStatus }[] = [
   { label: 'Në pritje', status: 'pending' },
@@ -111,6 +111,6 @@ const useStyles = makeStyles((c) =>
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: touch.primary },
     icon: { width: touch.min, height: touch.min, borderRadius: radius.button, alignItems: 'center', justifyContent: 'center' },
     details: { flex: 1, gap: 2 },
-    name: { ...type.body, fontFamily: f.bodyBold, color: c.ink },
+    name: { ...type.body, ...sys.bold, color: c.ink },
   }),
 );

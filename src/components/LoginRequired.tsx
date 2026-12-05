@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openLogin, openRegister, type GateReason } from '@/auth/gate';
 import { Body, Button, Icon, SheetBody, Title } from '@/components/ui';
-import { f, makeStyles, space, touch, type, useColors } from '@/theme';
+import { makeStyles, space, sys, touch, type, useColors } from '@/theme';
 
 export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
   reserve: {
@@ -106,5 +106,5 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   copy: { color: c.muted },
   actions: { gap: space[12], marginTop: space[8] },
   dismiss: { minHeight: touch.min, minWidth: touch.min, alignItems: 'center', justifyContent: 'center', padding: space[8] },
-  dismissLabel: { ...type.body, fontFamily: f.bodyBold, color: c.muted, textAlign: 'center' },
+  dismissLabel: { ...type.body, ...sys.bold, color: c.muted, textAlign: 'center' },
 }));

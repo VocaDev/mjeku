@@ -3,7 +3,7 @@ import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SlideIn } from '@/components/motion';
-import { cardShadow, f, radius, space, touch, type, useColors } from '@/theme';
+import { cardShadow, radius, space, sys, touch, type, useColors } from '@/theme';
 
 type ToastAction = () => void | string | Promise<void | string>;
 
@@ -192,5 +192,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space[12],
     borderRadius: 10,
   },
-  undoLabel: { ...type.body, fontFamily: f.bodyBold, textDecorationLine: 'underline' },
+  undoLabel: { ...type.body, ...sys.bold, textDecorationLine: 'underline' },
 });

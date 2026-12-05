@@ -6,7 +6,7 @@ import { Platform, Text, View } from 'react-native';
 import { requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
-import { f, radius, type, useColors } from '@/theme';
+import { radius, sys, type, useColors } from '@/theme';
 
 const tabs = [
   { name: '(home)', label: 'Sot', ios: 'calendar', md: 'today' },
@@ -33,7 +33,7 @@ export default function PharmacyTabs() {
         tabBarLabelPosition: 'below-icon',
         tabBarStyle: { height: 72, paddingTop: 5, paddingBottom: 8, backgroundColor: c.card, borderTopColor: c.line },
         tabBarItemStyle: { minHeight: 48, minWidth: 48 },
-        tabBarBadgeStyle: { backgroundColor: c.red, color: c.onRed, fontFamily: f.bodyBold, fontSize: 14 },
+        tabBarBadgeStyle: { backgroundColor: c.red, color: c.onRed, ...sys.bold, fontSize: 14 },
       }}>
         {tabs.map(({ name, label, ios, md }) => (
           <Tabs.Screen key={name} name={name} options={{
@@ -55,7 +55,7 @@ export default function PharmacyTabs() {
   }
   return (
     <NativeTabs tintColor={c.greenText} backgroundColor={c.card}
-      labelStyle={{ fontFamily: f.bodyBold, fontSize: type.tabLabel.fontSize }}
+      labelStyle={{ ...sys.bold, fontSize: type.tabLabel.fontSize }}
       badgeBackgroundColor={c.red} badgeTextColor={c.onRed}>
       {tabs.map(({ name, label, ios, md }) => (
         <NativeTabs.Trigger key={name} name={name}>

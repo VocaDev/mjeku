@@ -10,7 +10,7 @@ import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { cardShadow, f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { cardShadow, makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const STEP = 30;
 const DAY_NAMES = ['E diel', 'E hënë', 'E martë', 'E mërkurë', 'E enjte', 'E premte', 'E shtunë'];
@@ -226,8 +226,8 @@ const useStyles = makeStyles((c) =>
     schedule: { ...cardShadow(c), paddingHorizontal: 16, paddingVertical: 4 },
     dayRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     dayBody: { flex: 1, minHeight: touch.min, justifyContent: 'center', paddingVertical: 8, gap: 2, borderRadius: 8 },
-    dayName: { ...type.body, fontFamily: f.bodyBold, color: c.ink },
-    time: { fontFamily: f.display, fontSize: 18, fontVariant: ['tabular-nums'], color: c.blueText },
+    dayName: { ...type.body, ...sys.bold, color: c.ink },
+    time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.blueText },
     switchTarget: { width: 52, minHeight: touch.min, justifyContent: 'center' },
     track: { height: 32, borderRadius: radius.pill, backgroundColor: c.line, borderColor: c.field, borderWidth: 1,
       padding: 2, justifyContent: 'center' },
@@ -242,7 +242,7 @@ const useStyles = makeStyles((c) =>
     stepPressed: { backgroundColor: c.blueSoft },
     stepDisabled: { opacity: 0.5 },
     stepSign: { ...type.section, color: c.ink },
-    stepTime: { fontFamily: f.display, fontSize: 22, color: c.blueText, textAlign: 'center', flexShrink: 1 },
+    stepTime: { ...sys.heavy, fontSize: 22, color: c.blueText, textAlign: 'center', flexShrink: 1 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     status: { gap: 8 },
     warn: { ...type.meta, color: c.red },

@@ -16,7 +16,7 @@ import { hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { call, directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
-import { f, radius, touch, type, useColors } from '@/theme';
+import { radius, sys, touch, type, useColors } from '@/theme';
 
 export function PharmacyActions({ pharmacy }: { pharmacy: Pharmacy }) {
   const c = useColors();
@@ -288,7 +288,7 @@ export function PharmacyReservationCard({ reservation: r, now, manage = false }:
       {manage && (
         <Pressable accessibilityRole="button" onPress={() => changeReservation(r, awaiting ? 'reject' : 'cancel')}
           style={styles.destructive}>
-          <Text maxFontSizeMultiplier={1.4} style={[type.body, { color: c.red, fontFamily: f.bodyBold, textAlign: 'center' }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[type.body, { color: c.red, ...sys.bold, textAlign: 'center' }]}>
             {awaiting ? 'Refuzo' : 'Anulo rezervimin'}
           </Text>
         </Pressable>

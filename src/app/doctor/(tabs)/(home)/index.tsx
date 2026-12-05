@@ -18,7 +18,7 @@ import { showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, radius, touch, type, useColors, useIsDark } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors, useIsDark } from '@/theme';
 
 const MINUTE = 60_000;
 const DAYS = ['Die', 'Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht'];
@@ -306,15 +306,15 @@ const useStyles = makeStyles((c) =>
       borderWidth: 1, borderColor: c.line, borderRadius: radius.button, backgroundColor: c.card,
       alignItems: 'center', justifyContent: 'center', gap: 3 },
     selected: { backgroundColor: c.blue, borderColor: c.blue },
-    dayText: { fontFamily: f.bodyBold, fontSize: 15, color: c.muted },
-    dayNumber: { fontFamily: f.display, fontSize: 22, color: c.ink },
+    dayText: { ...sys.bold, fontSize: 15, color: c.muted },
+    dayNumber: { ...sys.heavy, fontSize: 22, color: c.ink },
     selectedText: { color: c.onBlue },
     dot: { width: 6, height: 6, borderRadius: radius.pill },
     summary: { ...type.meta, color: c.ink, marginTop: -6 },
-    total: { fontFamily: f.bodyBold },
+    total: { ...sys.bold },
     timeline: { gap: 10 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    time: { fontFamily: f.display, fontSize: 18, fontVariant: ['tabular-nums'], color: c.ink, width: '18%', minWidth: 48 },
+    time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.ink, width: '18%', minWidth: 48 },
     nowText: { color: c.red, fontSize: 15 },
     nowLine: { flex: 1, justifyContent: 'center', height: 2, backgroundColor: c.red },
     nowDot: { width: 10, height: 10, borderRadius: radius.pill, backgroundColor: c.red },
@@ -323,7 +323,7 @@ const useStyles = makeStyles((c) =>
     featured: { borderColor: c.blue, borderWidth: 2, padding: 16, gap: 6 },
     quiet: { backgroundColor: c.card2 },
     quietText: { color: c.muted },
-    name: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+    name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
     featureName: { ...type.section },
     split: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
     footer: { gap: 12, marginTop: 8 },

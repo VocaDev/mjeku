@@ -7,7 +7,7 @@ import { getMedicine, listStockHistory, startOfDay, type StockReason } from '@/d
 import { dayLabel, hhmm } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, useColors } from '@/theme';
+import { sys, useColors } from '@/theme';
 
 function changeLabel(reason: StockReason, delta: number) {
   if (reason === 'handover') return 'Dorëzim';
@@ -53,7 +53,7 @@ export default function StockHistory() {
             return (
               <Card key={row.id} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140 }}>
-                  <Body style={{ fontFamily: f.bodyBold }}>{row.medicine.name} {row.medicine.strength}</Body>
+                  <Body style={{ ...sys.bold }}>{row.medicine.name} {row.medicine.strength}</Body>
                   <Muted>{row.by} · {hhmm(row.at)}</Muted>
                 </View>
                 <View style={{ gap: 4 }}>

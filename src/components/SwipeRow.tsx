@@ -4,7 +4,7 @@ import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeabl
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
-import { f, radius, touch, type, useColors } from '@/theme';
+import { radius, sys, touch, type, useColors } from '@/theme';
 
 export function SwipeRow({ children, label, color, onAction }: {
   children: ReactNode; label: string; color: string; onAction: () => void;
@@ -29,5 +29,5 @@ export function SwipeRow({ children, label, color, onAction }: {
 
 const styles = StyleSheet.create({
   action: { width: 112, minHeight: touch.min, marginLeft: 10, borderRadius: radius.label, alignItems: 'center', justifyContent: 'center' },
-  label: { ...type.meta, fontFamily: f.bodyBold, textAlign: 'center' },
+  label: { ...type.meta, ...sys.bold, textAlign: 'center' },
 });

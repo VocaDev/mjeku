@@ -9,7 +9,7 @@ import { Body, Button, Card, Empty, ErrorState, Icon, Muted, Notice, Screen, Ske
 import { addMedicine, getMedicine, removeMedicine, updateMedicine, type Medicine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, touch, type, useColors } from '@/theme';
+import { makeStyles, sys, touch, type, useColors } from '@/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/catalogue'));
 
@@ -181,7 +181,7 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
       {editing ? (
         confirmRemove ? (
           <Card style={st.confirm}>
-            <Body style={{ fontFamily: f.bodyBold }}>Ta heqim nga katalogu?</Body>
+            <Body style={{ ...sys.bold }}>Ta heqim nga katalogu?</Body>
             <Muted>{name} hiqet për të gjithë barnatoret.</Muted>
             <View style={st.two}>
               <Button label="Po, hiqe" variant="danger" small disabled={busy} style={st.half} onPress={() => void remove()} />
@@ -199,11 +199,11 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: touch.min, minWidth: touch.min },
-    backText: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+    backText: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
     two: { flexDirection: 'row', gap: 12 },
     half: { flex: 1 },
     rxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch.primary },
-    rxText: { ...type.body, fontFamily: f.bodyBold, color: c.ink },
+    rxText: { ...type.body, ...sys.bold, color: c.ink },
     remove: { marginTop: 14 },
     confirm: { gap: 8, marginTop: 14 },
   }),

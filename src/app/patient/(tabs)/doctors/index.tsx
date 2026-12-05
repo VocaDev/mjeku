@@ -13,7 +13,7 @@ import { distanceKm, sortByDistance } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const webInputStyle = Platform.OS === 'web' ? { outlineWidth: 0 } : undefined;
 
@@ -187,9 +187,9 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     minWidth: 52, minHeight: 52, padding: 8, alignItems: 'center', justifyContent: 'center',
     backgroundColor: c.blueSoft, borderRadius: radius.label,
   },
-  initials: { fontFamily: f.bodyBold, fontSize: 18, color: c.blueText },
+  initials: { ...sys.bold, fontSize: 18, color: c.blueText },
   details: { flex: 1 },
-  name: { ...type.body, fontFamily: f.bodyBold, fontSize: 18, color: c.ink },
+  name: { ...type.body, ...sys.bold, fontSize: 18, color: c.ink },
   availability: { flexDirection: 'row', gap: 6, alignItems: 'center' },
-  availabilityText: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  availabilityText: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1 },
 }));

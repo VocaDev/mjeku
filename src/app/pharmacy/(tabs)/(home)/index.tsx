@@ -13,7 +13,7 @@ import { km, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, useColors } from '@/theme';
+import { sys, useColors } from '@/theme';
 
 export default function PharmacyDashboard() {
   const c = useColors();
@@ -54,9 +54,9 @@ export default function PharmacyDashboard() {
       )}
       {failed ? <ErrorState onRetry={onRefresh} /> : missing.length ? <><Skeleton /><Skeleton /></> : (
         <Body>
-          <Text style={{ fontFamily: f.bodyBold }}>{freshCount}</Text>{freshCount === 1 ? ' kërkesë e re' : ' kërkesa të reja'}
-          {' · '}<Text style={{ fontFamily: f.bodyBold }}>{confirmCount}</Text> për ta konfirmuar
-          {' · '}<Text style={{ fontFamily: f.bodyBold }}>{outOfStock}</Text> pa stok
+          <Text style={{ ...sys.bold }}>{freshCount}</Text>{freshCount === 1 ? ' kërkesë e re' : ' kërkesa të reja'}
+          {' · '}<Text style={{ ...sys.bold }}>{confirmCount}</Text> për ta konfirmuar
+          {' · '}<Text style={{ ...sys.bold }}>{outOfStock}</Text> pa stok
         </Body>
       )}
 

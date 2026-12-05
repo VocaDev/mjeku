@@ -10,7 +10,7 @@ import { getPharmacy } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, radius, type, useColors } from '@/theme';
+import { radius, sys, type, useColors } from '@/theme';
 
 export default function PharmacyProfile() {
   const c = useColors();
@@ -46,7 +46,7 @@ export default function PharmacyProfile() {
           <Text style={[type.bigNumber, { color: c.greenText }]}>{user.name.replace(/^Farm\.\s*/, '').charAt(0)}</Text>
         </View>
         <View style={{ flex: 1 }}>
-          <Body style={{ fontFamily: f.bodyBold }}>{user.name}</Body>
+          <Body style={{ ...sys.bold }}>{user.name}</Body>
           <Muted>{user.email}</Muted>
           <Muted>Barnatore</Muted>
         </View>
@@ -54,7 +54,7 @@ export default function PharmacyProfile() {
       <SectionTitle>Barnatorja</SectionTitle>
       {ph === undefined ? (error ? <ErrorState onRetry={onRefresh} /> : <Skeleton lines={2} />) : ph ? (
         <Card>
-          <Body style={{ fontFamily: f.bodyBold }}>{ph.name}</Body>
+          <Body style={{ ...sys.bold }}>{ph.name}</Body>
           <Muted>{ph.address}</Muted>
           {hours && <Muted>{hours.charAt(0).toUpperCase() + hours.slice(1)}</Muted>}
           <Muted>{ph.phone}</Muted>

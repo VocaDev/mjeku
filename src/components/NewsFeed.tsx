@@ -10,7 +10,7 @@ import { NEWS_SOURCES, SCOPE_LABEL, useNews, type NewsItem, type NewsScope } fro
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';
-import { f, makeStyles, touch, type, useColors } from '@/theme';
+import { makeStyles, sys, touch, type, useColors } from '@/theme';
 
 const FILTERS: (NewsScope | 'all')[] = ['all', 'kosove', 'rajoni', 'bote'];
 
@@ -320,7 +320,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   burst: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', zIndex: 1 },
   tags: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   tag: {
-    ...type.meta, fontFamily: f.bodyBold, color: c.ink, backgroundColor: c.card, borderRadius: 6,
+    ...type.meta, ...sys.bold, color: c.ink, backgroundColor: c.card, borderRadius: 6,
     paddingHorizontal: 8, paddingVertical: 3, overflow: 'hidden', flexShrink: 1,
   },
   title: { ...type.title, color: c.ink },
@@ -328,5 +328,5 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   meta: { ...type.meta, color: c.muted },
   rail: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-around', gap: 12 },
   railBtn: { minHeight: touch.min, minWidth: touch.min, alignItems: 'center', justifyContent: 'center', gap: 3, flexShrink: 1 },
-  railText: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, textAlign: 'center' },
+  railText: { ...type.meta, ...sys.bold, color: c.ink, textAlign: 'center' },
 }));

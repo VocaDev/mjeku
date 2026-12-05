@@ -18,7 +18,7 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { haptic } from '@/lib/haptics';
-import { cardShadow, f, fixed, makeStyles, palettes, radius, space, touch, type, useColors, type Palette } from '@/theme';
+import { cardShadow, fixed, makeStyles, palettes, radius, space, sys, touch, type, type Palette, useColors } from '@/theme';
 
 // ---------- icon ----------
 
@@ -714,7 +714,7 @@ const useStyles = makeStyles((c) =>
     },
     btnSmall: { minHeight: touch.min, paddingHorizontal: 14 },
     btnLink: { borderWidth: 0 },
-    btnText: { ...type.body, fontFamily: f.bodyBold, textAlign: 'center', flexShrink: 1 },
+    btnText: { ...type.body, ...sys.bold, textAlign: 'center', flexShrink: 1 },
     btnTextSmall: { fontSize: type.meta.fontSize, lineHeight: type.meta.lineHeight },
     pill: {
       borderRadius: radius.pill,
@@ -739,7 +739,7 @@ const useStyles = makeStyles((c) =>
       minWidth: touch.min,
       justifyContent: 'center',
     },
-    chipText: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1, textAlign: 'center' },
+    chipText: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1, textAlign: 'center' },
     segmented: {
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -757,7 +757,7 @@ const useStyles = makeStyles((c) =>
       justifyContent: 'center',
       borderRadius: 10,
     },
-    segmentText: { ...type.meta, fontFamily: f.bodyBold, flexShrink: 1, textAlign: 'center' },
+    segmentText: { ...type.meta, ...sys.bold, flexShrink: 1, textAlign: 'center' },
     stat: {
       flex: 1,
       backgroundColor: c.card,
@@ -783,7 +783,7 @@ const useStyles = makeStyles((c) =>
       alignItems: 'center',
       flexShrink: 1,
     },
-    linkText: { ...type.meta, fontFamily: f.bodyBold, textAlign: 'center' },
+    linkText: { ...type.meta, ...sys.bold, textAlign: 'center' },
     bigNumber: { ...type.bigNumber, color: c.ink },
     progress: { height: 10, borderRadius: 5, backgroundColor: c.card2, borderWidth: 1, borderColor: c.line, overflow: 'hidden' },
     progressFill: { height: '100%', borderRadius: 5 },
@@ -802,7 +802,7 @@ const useStyles = makeStyles((c) =>
     medContent: { flex: 1, paddingVertical: space[12], paddingStart: 14, paddingEnd: space[4] },
     medDetails: { flexDirection: 'row', alignItems: 'center', gap: space[8], marginTop: 2, flexWrap: 'wrap' },
     medAside: { paddingEnd: 14, flexShrink: 1 },
-    medNote: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, marginTop: 2 },
+    medNote: { ...type.meta, ...sys.bold, color: c.ink, marginTop: 2 },
     medName: { ...type.medName, color: c.ink },
     medMeta: { ...type.meta, color: c.muted, flexShrink: 1 },
     stamp: {

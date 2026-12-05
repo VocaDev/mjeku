@@ -9,7 +9,7 @@ import { dayLabel, freeSlotsLabel, hhmm } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, type } from '@/theme';
+import { makeStyles, sys, type } from '@/theme';
 
 const STATUS: Record<AppointmentStatus, string> = {
   booked: 'I caktuar', arrived: 'Erdhi', done: 'Kryer', noshow: 'Nuk erdhi', cancelled: 'I anuluar',
@@ -90,7 +90,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   day: { ...type.section, flexShrink: 1, color: c.ink },
   free: { color: c.blueText },
   visit: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingTop: 4 },
-  time: { fontFamily: f.display, fontSize: 18, fontVariant: ['tabular-nums'], color: c.muted },
+  time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.muted },
   person: { flex: 1, minWidth: 0 },
   name: { ...type.body, color: c.ink },
 }));

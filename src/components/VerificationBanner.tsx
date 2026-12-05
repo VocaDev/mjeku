@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui';
 import type { VerificationStatus } from '@/data/api';
-import { f, makeStyles, radius, space, type, useColors } from '@/theme';
+import { makeStyles, radius, space, sys, type, useColors } from '@/theme';
 
 export function VerificationBanner({
   status,
@@ -51,7 +51,7 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     box: { flexDirection: 'row', gap: space[12], borderRadius: radius.card, padding: space[16], alignItems: 'flex-start' },
     copy: { flex: 1, gap: space[4] },
-    title: { ...type.meta, fontFamily: f.bodyBold },
+    title: { ...type.meta, ...sys.bold },
     text: { ...type.meta, color: c.ink },
   }),
 );

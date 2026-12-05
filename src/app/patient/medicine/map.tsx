@@ -12,7 +12,7 @@ import { km } from '@/lib/format';
 import { distanceKm, haversineKm, sortByDistance, type Coords } from '@/lib/location';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { f, makeStyles, touch, type, useColors, useIsDark } from '@/theme';
+import { makeStyles, sys, touch, type, useColors, useIsDark } from '@/theme';
 
 const MAX_FIT_KM = 30;
 
@@ -128,6 +128,6 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   details: { paddingHorizontal: 18, paddingVertical: 12, gap: 10 },
   legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  name: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   distance: { fontSize: 20 },
 }));

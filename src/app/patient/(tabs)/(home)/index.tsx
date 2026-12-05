@@ -24,7 +24,7 @@ import { directions, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const POPULAR = ['m1', 'm2', 'm8'];
 const webInputStyle = Platform.OS === 'web' ? { outlineWidth: 0 } : undefined;
@@ -422,7 +422,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   searchFocused: { borderColor: c.greenText },
   input: { ...type.body, color: c.ink, flex: 1, minWidth: 108, minHeight: 54, paddingVertical: 8 },
   clear: { minWidth: touch.min, minHeight: touch.min, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 4 },
-  clearLabel: { ...type.meta, color: c.greenText, fontFamily: f.bodyBold, textAlign: 'center' },
+  clearLabel: { ...type.meta, color: c.greenText, ...sys.bold, textAlign: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   ticket: { borderRadius: 20, padding: 18, paddingBottom: 14, gap: 4 },
   pending: { backgroundColor: c.card2 },
@@ -430,20 +430,20 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   medName: { ...type.medName, color: c.ink, flexShrink: 1 },
   ticketDetails: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', gap: 12, marginTop: 8, marginBottom: 8 },
   shrink: { flexShrink: 1 },
-  code: { fontSize: 34, letterSpacing: 3 },
+  code: { ...type.code, letterSpacing: 3 },
   right: { textAlign: 'right' },
   deadline: { textAlign: 'right', fontSize: 26 },
   replies: { backgroundColor: c.amberSoft },
-  replyText: { color: c.amberText, fontFamily: f.bodyBold },
+  replyText: { color: c.amberText, ...sys.bold },
   inlineLink: { alignSelf: 'flex-start' },
-  bold: { fontFamily: f.bodyBold },
+  bold: { ...sys.bold },
   dutyCard: { paddingVertical: 4, gap: 0 },
   call: {
     minHeight: touch.min, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     flexShrink: 1, maxWidth: '60%', gap: 8, paddingHorizontal: 14, paddingVertical: 8,
     borderWidth: 1, borderColor: c.field, borderRadius: radius.button,
   },
-  callLabel: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  callLabel: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1 },
   pressed: { backgroundColor: c.card2 },
   menu: { paddingBottom: 12, gap: 12 },
   newsCard: { paddingVertical: 0, gap: 0 },

@@ -12,7 +12,7 @@ import { timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, space, type, useColors } from '@/theme';
+import { makeStyles, space, sys, type, useColors } from '@/theme';
 
 const destinations = {
   patient: { home: '/patient', label: 'Kërko një bar', text: 'Njoftimet për barnat që kërkon, rezervimet dhe terminet shfaqen këtu.' },
@@ -133,7 +133,7 @@ function NotificationsList({ user }: { user: User }) {
 
 const useStyles = makeStyles((c) => StyleSheet.create({
   titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[8] },
-  title: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  title: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   unread: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: c.green },
   body: { ...type.body, color: c.ink },

@@ -3,7 +3,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Button, Icon, LinkText, Muted } from '@/components/ui';
 import { openLocationSettings, requestLocation, useLocation } from '@/lib/useLocation';
-import { f, makeStyles, useColors } from '@/theme';
+import { makeStyles, sys, useColors } from '@/theme';
 
 export function LocationNote() {
   const c = useColors();
@@ -52,7 +52,7 @@ export function LocationNote() {
 const useStyles = makeStyles((c) => StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', columnGap: 8 },
   location: { flex: 1 },
-  center: { color: c.ink, fontFamily: f.bodyBold },
+  center: { color: c.ink, ...sys.bold },
   explanation: { gap: 12, paddingBottom: 8 },
   dismiss: { alignSelf: 'flex-start' },
 }));

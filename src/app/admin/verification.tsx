@@ -13,7 +13,7 @@ import { approveVerification, getVerification, listVerifications, rejectVerifica
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const REASONS = ['Licenca ka skaduar', 'Emri nuk përputhet', 'Dokumenti nuk lexohet'];
 
@@ -160,7 +160,7 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
 
           {rejecting ? (
             <Card style={st.reject}>
-              <Body style={{ fontFamily: f.bodyBold }}>Pse e refuzon?</Body>
+              <Body style={{ ...sys.bold }}>Pse e refuzon?</Body>
               <Muted>Arsyen e sheh personi te profili i vet.</Muted>
               <View style={st.chips}>
                 {REASONS.map((r) => (
@@ -198,7 +198,7 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: touch.min, minWidth: touch.min },
-    backText: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+    backText: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
     document: {
       minHeight: 150,
       alignItems: 'center',
@@ -211,7 +211,7 @@ const useStyles = makeStyles((c) =>
       borderColor: c.field,
       backgroundColor: c.card2,
     },
-    fileName: { ...type.body, fontFamily: f.bodyBold, color: c.ink, textAlign: 'center' },
+    fileName: { ...type.body, ...sys.bold, color: c.ink, textAlign: 'center' },
     check: {
       flexDirection: 'row',
       alignItems: 'center',

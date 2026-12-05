@@ -17,7 +17,7 @@ import { call, directions, showActions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const askLabel = 'Pyet barnatoret afër';
 const home = () => router.replace('/patient');
@@ -311,9 +311,9 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   back: { flexDirection: 'row', alignItems: 'center', minHeight: touch.min, minWidth: touch.min, gap: 6 },
   switch: { width: 150, maxWidth: '100%' },
-  controlText: { ...type.meta, color: c.ink, fontFamily: f.bodyBold, flexShrink: 1 },
+  controlText: { ...type.meta, color: c.ink, ...sys.bold, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  name: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   distance: { fontSize: 20 },
   summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardBody: { gap: 4 },
@@ -329,5 +329,5 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   center: { textAlign: 'center' },
   replyName: { flexShrink: 1 },
   stop: { minWidth: touch.min, minHeight: touch.min, alignItems: 'center', justifyContent: 'center' },
-  stopText: { ...type.body, fontFamily: f.bodyBold, color: c.red, textAlign: 'center' },
+  stopText: { ...type.body, ...sys.bold, color: c.red, textAlign: 'center' },
 }));

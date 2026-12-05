@@ -4,7 +4,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { startOfDay } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const weekdays = ['të dielën', 'të hënën', 'të martën', 'të mërkurën', 'të enjten', 'të premten', 'të shtunën'];
 const dayFormat = new Intl.DateTimeFormat('sq', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -128,7 +128,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', padding: 4,
   },
   slotActive: { backgroundColor: c.blue },
-  slotText: { ...type.body, fontFamily: f.bodyBold, fontVariant: ['tabular-nums'], color: c.blueText },
+  slotText: { ...type.body, ...sys.bold, fontVariant: ['tabular-nums'], color: c.blueText },
   slotTextActive: { color: c.onBlue },
   pressed: { opacity: 0.8 },
   scaled: { transform: [{ scale: 0.97 }] },

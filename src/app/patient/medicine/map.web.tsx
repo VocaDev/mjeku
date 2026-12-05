@@ -11,7 +11,7 @@ import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { f, makeStyles, type, useColors } from '@/theme';
+import { makeStyles, sys, type, useColors } from '@/theme';
 
 export default function PharmacyMap() {
   const c = useColors();
@@ -85,6 +85,6 @@ export default function PharmacyMap() {
 const useStyles = makeStyles((c) => StyleSheet.create({
   switch: { width: 150, maxWidth: '100%' },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  name: { ...type.body, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   distance: { fontSize: 20 },
 }));

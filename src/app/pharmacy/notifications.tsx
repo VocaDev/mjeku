@@ -10,7 +10,7 @@ import { timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, useColors } from '@/theme';
+import { sys, useColors } from '@/theme';
 
 export default function PharmacyNotifications() {
   const c = useColors();
@@ -56,7 +56,7 @@ export default function PharmacyNotifications() {
             {rows?.map((n) => {
               const content = (
                 <>
-                  <Body style={n.read ? undefined : { fontFamily: f.bodyBold }}>{n.title}</Body>
+                  <Body style={n.read ? undefined : { ...sys.bold }}>{n.title}</Body>
                   <Body>{n.body}</Body>
                   <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
                     <Muted>{timeAgo(n.at)}</Muted>

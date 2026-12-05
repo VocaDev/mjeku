@@ -4,7 +4,7 @@ import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, type
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { BrandMark, Button, Icon, Screen } from '@/components/ui';
-import { f, makeStyles, radius, space, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
 
 export const EMAIL_ERROR = 'Email-i duhet të ketë @ dhe domenin, p.sh. emri@shembull.com.';
 
@@ -120,7 +120,7 @@ const useStyles = makeStyles((c) =>
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
     wordmark: { ...type.section, color: c.ink, flexShrink: 1 },
     field: { gap: space[4] },
-    label: { ...type.meta, fontFamily: f.bodyBold, color: c.ink },
+    label: { ...type.meta, ...sys.bold, color: c.ink },
     frame: {
       backgroundColor: c.card,
       borderWidth: 1.5,

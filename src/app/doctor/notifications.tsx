@@ -10,7 +10,7 @@ import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, type, useColors } from '@/theme';
+import { makeStyles, sys, type, useColors } from '@/theme';
 
 const readKey = (id: string) => 'doctor:notification:' + id;
 const READ_ERROR = 'Njoftimet nuk u përditësuan. Provo përsëri.';
@@ -98,6 +98,6 @@ export default function DoctorNotifications() {
 const useStyles = makeStyles((c) => StyleSheet.create({
   card: { gap: 4 },
   heading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  title: { ...type.body, color: c.ink, fontFamily: f.bodyBold, flexShrink: 1 },
+  title: { ...type.body, color: c.ink, ...sys.bold, flexShrink: 1 },
   body: { ...type.body, color: c.ink },
 }));

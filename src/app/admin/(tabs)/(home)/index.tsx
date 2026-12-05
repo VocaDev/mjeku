@@ -11,7 +11,7 @@ import { firstName, greeting, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, type, useColors } from '@/theme';
+import { makeStyles, sys, type, useColors } from '@/theme';
 
 const LATE_MS = 24 * 3_600_000;
 
@@ -66,7 +66,7 @@ export default function AdminHome() {
               <View style={st.row}>
                 <Icon ios="checkmark.circle.fill" md="check_circle" color={c.greenText} size={28} />
                 <View style={st.heading}>
-                  <Body style={{ fontFamily: f.bodyBold }}>Asgjë nuk pret</Body>
+                  <Body style={{ ...sys.bold }}>Asgjë nuk pret</Body>
                   <Muted>Kur një barnatore ose mjek regjistrohet, shfaqet këtu.</Muted>
                 </View>
               </View>

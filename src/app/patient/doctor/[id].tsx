@@ -13,7 +13,7 @@ import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { f, makeStyles, radius, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
 const shortDays = ['Die', 'Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht'];
 const goToDoctors = () => router.replace('/patient/doctors');
@@ -189,7 +189,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start',
     minHeight: touch.min, minWidth: touch.min,
   },
-  controlText: { ...type.meta, fontFamily: f.bodyBold, color: c.ink, flexShrink: 1 },
+  controlText: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1 },
   details: { gap: 4 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   action: { flexGrow: 1, flexBasis: 140 },
@@ -202,7 +202,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', gap: 2,
   },
   dayActive: { borderColor: c.blue, backgroundColor: c.blue },
-  weekday: { ...type.meta, fontFamily: f.bodyBold, color: c.muted },
+  weekday: { ...type.meta, ...sys.bold, color: c.muted },
   dayNumber: { ...type.bigNumber, fontSize: 22, color: c.ink },
   unavailable: { color: c.muted },
   activeText: { color: c.onBlue },

@@ -64,12 +64,23 @@ export const fixed = {
   onAmber: '#14211B',
 } as const;
 
+/**
+ * Text uses the platform's own font (SF Pro on iOS, Roboto on Android, the system UI font on the web), set by weight:
+ * no `fontFamily` at all. Only the medicine label and the pickup code keep a display face (`f.display`, Archivo Narrow),
+ * because they imitate print on a medicine box.
+ */
 export const f = {
   display: 'ArchivoNarrow_700Bold',
-  displaySemi: 'ArchivoNarrow_600SemiBold',
-  body: 'AtkinsonHyperlegible_400Regular',
-  bodyBold: 'AtkinsonHyperlegible_700Bold',
 } as const;
+
+/** Weights for the system font: spread them into a text style (`...sys.bold`). */
+export const sys = {
+  regular: { fontWeight: '400' },
+  /** Buttons, labels, names: semibold, like iOS. */
+  bold: { fontWeight: '600' },
+  /** Titles and big numbers. */
+  heavy: { fontWeight: '700' },
+} as const satisfies Record<string, TextStyle>;
 
 export const space = { 4: 4, 8: 8, 12: 12, 16: 16, 20: 20, 24: 24, 32: 32 } as const;
 export const radius = { card: 18, label: 16, button: 14, input: 16, pill: 999 } as const;
@@ -78,15 +89,17 @@ export const touch = { min: 48, primary: 56 } as const;
 const medName = { fontFamily: f.display, fontSize: 22, textTransform: 'uppercase' } satisfies TextStyle;
 
 export const type = {
-  title: { fontFamily: f.bodyBold, fontSize: 28, lineHeight: 34 },
-  section: { fontFamily: f.bodyBold, fontSize: 20, lineHeight: 26 },
-  body: { fontFamily: f.body, fontSize: 17, lineHeight: 25 },
-  meta: { fontFamily: f.body, fontSize: 15, lineHeight: 21 },
-  pill: { fontFamily: f.bodyBold, fontSize: 14 },
-  tabLabel: { fontFamily: f.bodyBold, fontSize: 13 },
+  title: { ...sys.heavy, fontSize: 28, lineHeight: 34 },
+  section: { ...sys.bold, fontSize: 20, lineHeight: 26 },
+  body: { ...sys.regular, fontSize: 17, lineHeight: 25 },
+  meta: { ...sys.regular, fontSize: 15, lineHeight: 21 },
+  pill: { ...sys.bold, fontSize: 14 },
+  tabLabel: { ...sys.bold, fontSize: 13 },
   medName,
   medNameLarge: { ...medName, fontSize: 28 },
-  bigNumber: { fontFamily: f.display, fontSize: 28, fontVariant: ['tabular-nums'] },
+  bigNumber: { ...sys.heavy, fontSize: 28, fontVariant: ['tabular-nums'] },
+  /** A pickup code: printed-label look, like the medicine name. */
+  code: { fontFamily: f.display, fontSize: 34, fontVariant: ['tabular-nums'] },
 } satisfies Record<string, TextStyle>;
 
 const lightCardShadow: ViewStyle = {

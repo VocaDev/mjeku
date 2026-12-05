@@ -9,7 +9,7 @@ import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, Se
 import type { StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, radius, touch, type, useColors } from '@/theme';
+import { radius, sys, touch, type, useColors } from '@/theme';
 
 const filters = [
   { label: 'Të gjitha', empty: 'Katalogu është bosh', match: (_line: StockLine) => true },
@@ -193,7 +193,7 @@ function StockStep({ label, symbol, disabled, onPress }: {
       onPress={onPress} style={({ pressed }) => [
         styles.target, { borderWidth: 1, borderColor: c.field, backgroundColor: pressed ? c.line : c.card, opacity: disabled ? 0.45 : 1 },
       ]}>
-      <Text style={{ fontFamily: f.bodyBold, fontSize: 24, color: c.ink }} maxFontSizeMultiplier={1.4}>{symbol}</Text>
+      <Text style={{ ...sys.bold, fontSize: 24, color: c.ink }} maxFontSizeMultiplier={1.4}>{symbol}</Text>
     </Pressable>
   );
 }

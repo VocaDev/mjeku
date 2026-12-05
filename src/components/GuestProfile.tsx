@@ -3,7 +3,7 @@ import { StyleSheet, Text } from 'react-native';
 
 import { openLogin, openRegister, openStaffEntry } from '@/auth/gate';
 import { Body, Button, Card, Icon, Muted, Screen, SectionTitle } from '@/components/ui';
-import { f, makeStyles, space, type, useColors } from '@/theme';
+import { makeStyles, space, sys, type, useColors } from '@/theme';
 
 export function GuestProfile() {
   const c = useColors();
@@ -33,7 +33,7 @@ const useStyles = makeStyles((c) =>
   StyleSheet.create({
     account: { gap: space[12] },
     staff: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
-    staffText: { ...type.body, flex: 1, flexShrink: 1, fontFamily: f.bodyBold, color: c.ink },
+    staffText: { ...type.body, flex: 1, flexShrink: 1, ...sys.bold, color: c.ink },
     note: { textAlign: 'center' },
   }),
 );

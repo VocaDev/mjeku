@@ -6,7 +6,7 @@ import { useAuth, useUser } from '@/auth/AuthContext';
 import { flushToasts } from '@/components/Toast';
 import { Button, Card, Icon, Muted, Notice, Pill, Screen } from '@/components/ui';
 import { ROLE_LABEL } from '@/data/api';
-import { f, makeStyles, space, type, useColors } from '@/theme';
+import { makeStyles, space, sys, type, useColors } from '@/theme';
 
 export function ProfileScreen({ children }: { children?: ReactNode }) {
   const c = useColors();
@@ -76,7 +76,7 @@ const useStyles = makeStyles((c) =>
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
     avatar: { minWidth: 56, minHeight: 56, padding: space[8], borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
     details: { flex: 1, flexShrink: 1, gap: space[4] },
-    initial: { fontFamily: f.display, fontSize: 28 },
+    initial: { ...sys.heavy, fontSize: 28 },
     name: { ...type.section, color: c.ink },
     note: { textAlign: 'center' },
   }),

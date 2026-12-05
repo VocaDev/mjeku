@@ -1,8 +1,4 @@
-import { ArchivoNarrow_600SemiBold, ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow';
-import {
-  AtkinsonHyperlegible_400Regular,
-  AtkinsonHyperlegible_700Bold,
-} from '@expo-google-fonts/atkinson-hyperlegible';
+import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow';
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -18,12 +14,8 @@ import '@/web.css';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const [loaded, error] = useFonts({
-    ArchivoNarrow_600SemiBold,
-    ArchivoNarrow_700Bold,
-    AtkinsonHyperlegible_400Regular,
-    AtkinsonHyperlegible_700Bold,
-  });
+  // Only the display face (medicine names and pickup codes) is loaded; every other text uses the system font.
+  const [loaded, error] = useFonts({ ArchivoNarrow_700Bold });
   const dark = useIsDark();
   const c = useColors();
 
