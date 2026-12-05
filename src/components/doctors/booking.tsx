@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { startOfDay } from '@/data/api';
@@ -82,15 +83,18 @@ export function ReasonInput({ value, onChangeText, disabled }: {
 }) {
   const c = useColors();
   const st = useStyles();
+  const [focused, setFocused] = useState(false);
   return (
     <TextInput
       accessibilityLabel="Arsyeja (opsionale)"
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       value={value}
       onChangeText={onChangeText}
       editable={!disabled}
       placeholder="Arsyeja (opsionale)"
       placeholderTextColor={c.muted}
-      style={st.input}
+      style={[st.input, focused && { borderColor: c.blue }]}
       maxLength={120}
       multiline
     />
@@ -136,5 +140,6 @@ const useStyles = makeStyles((c) => StyleSheet.create({
     ...type.body, minHeight: touch.primary, textAlignVertical: 'center', paddingHorizontal: 14,
     paddingVertical: 12, borderWidth: 2, borderRadius: radius.input, borderCurve: 'continuous', borderColor: c.field,
     backgroundColor: c.card, color: c.ink,
+    ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}),
   },
 }));

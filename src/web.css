@@ -93,7 +93,9 @@
   line-height: 1.15;
 }
 
-:is(button, a[href], input, textarea, select, [tabindex]):focus-visible {
+/* Text inputs are left out on purpose: each one sits in a rounded field that shows its own focus border, and a
+   square outline inside a rounded field looks wrong. */
+:is(button, a[href], select, [tabindex]):focus-visible {
   outline: 2px solid var(--mjeku-focus);
   outline-offset: -2px;
 }
