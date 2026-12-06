@@ -400,6 +400,11 @@ export type PharmacyMedicineAvailability = { medicine: Medicine; qty: number; up
 export type PharmacyContact = { phone: string; hours: string };
 export type FavoriteKind = 'medicine' | VerificationKind;
 export type Favorite = { kind: FavoriteKind; targetId: string; createdAt: number };
+/** A medicine a patient saved ("Të ruajturat"), for the ones they buy every month. `notify` asks for a message when it is back in stock. */
+export type SavedMedicine = { medId: string; savedAt: number; notify: boolean };
+/** How far a pharmacy can be for the patient to count it as "afër", in km. The patient picks one in the Profile (default 5). */
+export const ALERT_RADIUS_OPTIONS = [2, 5, 10];
+export const DEFAULT_ALERT_RADIUS_KM = 5;
 export type TimeOff = { id: string; doctorId: string; start: number; end: number; note?: string };
 export type AddTimeOffResult =
   | { ok: true; id: string }
@@ -557,6 +562,12 @@ export interface DataSource {
   addMedicineBarcode(medicineId: string, barcode: string): Promise<ActionResult>;
   listFavorites(): Promise<Favorite[]>;
   setFavorite(kind: FavoriteKind, targetId: string, on: boolean): Promise<ActionResult>;
+  /** The signed-in patient's saved medicines, newest first. A guest has none. */
+  listSavedMedicines(): Promise<SavedMedicine[]>;
+  /** Saves or removes a saved medicine. `not-allowed` for a guest or an unknown medicine. */
+  setSavedMedicine(medId: string, on: boolean): Promise<ActionResult>;
+  /** The per-medicine "Më njofto kur ka në stok" switch. It only has an effect while the account setting is on. */
+  setSavedNotify(medId: string, on: boolean): Promise<ActionResult>;
   listRecentSearches(): Promise<string[]>;
   addRecentSearch(query: string): Promise<ActionResult>;
   clearRecentSearches(): Promise<void>;

@@ -6,7 +6,7 @@ import {
 import type {
   ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult,
   ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
-  MedicineWrite, PatientRequest, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
+  MedicineWrite, PatientRequest, SavedMedicine, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
   SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
 } from './data-contract';
@@ -612,6 +612,17 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     async setFavorite(kind, targetId, on) {
       if (!await session()) return guest.setFavorite(kind, targetId, on);
       return action('set_favorite', { p_kind: kind, p_target_id: targetId, p_on: on });
+    },
+    async listSavedMedicines() {
+      return await session() ? rows<SavedMedicine>(await rpc('list_saved_medicines')) : [];
+    },
+    async setSavedMedicine(medId, on) {
+      if (!await session()) return 'not-allowed';
+      return action('set_saved_medicine', { p_medicine_id: medId, p_on: on });
+    },
+    async setSavedNotify(medId, on) {
+      if (!await session()) return 'not-allowed';
+      return action('set_saved_notify', { p_medicine_id: medId, p_on: on });
     },
     async listRecentSearches() {
       if (!await session()) return guest.listRecentSearches();

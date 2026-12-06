@@ -8,7 +8,7 @@ import {
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor,
-  FavoriteKind, LicenseUpload, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
+  FavoriteKind, LicenseUpload, SavedMedicine, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
@@ -728,6 +728,7 @@ export function removeMedicine(id: string): RemoveMedicineResult {
   if (used) return 'in-use';
   for (const [barcode, medId] of barcodes) if (medId === id) barcodes.delete(barcode);
   personalLists.removeFavorite('medicine', id);
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).map(([user, list]) => [user, list.filter((item) => item.medId !== id)]));
   setState((s) => ({ ...s, medicines: s.medicines.filter((m) => m.id !== id) }));
   return 'ok';
 }
@@ -827,6 +828,38 @@ export function addMedicineBarcode(medicineId: string, barcode: string): ActionR
   return 'ok';
 }
 
+// ---------- saved medicines ----------
+
+/** Saved medicines per account id (the demo has one signed-in person at a time, so each account keeps its own list). */
+let savedByUser: Record<string, SavedMedicine[]> = {};
+
+export function listSavedMedicines(userId: string | undefined): SavedMedicine[] {
+  return userId ? (savedByUser[userId] ?? []).slice() : [];
+}
+
+export function setSavedMedicine(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  if (!userId) return 'not-allowed';
+  const list = savedByUser[userId] ?? [];
+  if (on) {
+    if (!byId(state.medicines, medId)) return 'not-allowed';
+    if (!list.some((item) => item.medId === medId)) {
+      savedByUser = { ...savedByUser, [userId]: [{ medId, savedAt: Date.now(), notify: false }, ...list] };
+    }
+  } else {
+    savedByUser = { ...savedByUser, [userId]: list.filter((item) => item.medId !== medId) };
+  }
+  changed();
+  return 'ok';
+}
+
+export function setSavedNotify(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  const list = userId ? savedByUser[userId] : undefined;
+  if (!userId || !list?.some((item) => item.medId === medId)) return 'not-allowed';
+  savedByUser = { ...savedByUser, [userId]: list.map((item) => (item.medId === medId ? { ...item, notify: on } : item)) };
+  changed();
+  return 'ok';
+}
+
 const personalLists = createPersonalLists(changed);
 export const { listFavorites, listRecentSearches, addRecentSearch, clearRecentSearches } = personalLists;
 
@@ -915,6 +948,7 @@ export function deleteAccount(account?: Account): ActionResult {
   else return 'not-allowed';
   const { id, linkedId, role } = account;
   const deletedAt = Date.now();
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).filter(([user]) => user !== id));
   if (linkedId && role !== 'patient') {
     personalLists.removeFavorite(role, linkedId);
     forgetCoords(linkedId);

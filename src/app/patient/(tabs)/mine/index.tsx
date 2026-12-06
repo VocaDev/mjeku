@@ -8,6 +8,7 @@ import { TopTitle } from '@/components/nav';
 import { usePatient } from '@/auth/AuthContext';
 import { downloadCalendar } from '@/components/doctors/booking';
 import { LoginRequired } from '@/components/LoginRequired';
+import { SavedMedicinesSection } from '@/components/SavedMedicines';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
 import {
@@ -23,6 +24,7 @@ import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm, type Coords } from '@/lib/location';
 import { share, showActions } from '@/lib/native';
+import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
@@ -44,6 +46,7 @@ function MineList({ patientId }: { patientId: string }) {
   const { coords } = useLocation();
   const now = useNow();
   const [historyOpen, setHistoryOpen] = useState(false);
+  const saved = useSavedMedicines();
   const { data, error, refresh } = useQuery(
     () => Promise.all([
       listPatientReservations(patientId),
@@ -76,7 +79,8 @@ function MineList({ patientId }: { patientId: string }) {
             {pending.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
             {activeRequests.map((r) => <RequestCard key={r.id} request={r} coords={coords} onChanged={refresh} />)}
             {upcoming.map((a) => <AppointmentCard key={a.id} appointment={a} upcoming onChanged={refresh} />)}
-            {!hasActive ? (
+            <SavedMedicinesSection items={saved.items} />
+            {!hasActive && !saved.items.length ? (
               <>
                 <Empty title={hasHistory ? 'Asgjë aktive për momentin' : "Ende s'ke rezervime"}
                   text="Kur rezervon një bar ose cakton një termin, e gjen këtu."

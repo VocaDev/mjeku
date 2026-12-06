@@ -1,15 +1,18 @@
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { usePatient } from '@/auth/AuthContext';
 import { useAccountScreen } from '@/auth/gate';
 import { MedicinePack } from '@/components/MedicinePack';
+import { SaveButton } from '@/components/SaveButton';
 import { SheetFrame } from '@/components/SheetFrame';
 import { Button, Divider, Empty, ErrorState, Icon, Muted, Pill, SheetBody, Skeleton, StockPill, Title } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine, type Medicine } from '@/data/api';
+import { getMedicine, pharmaciesWithMedicine, setSavedMedicine, type Medicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
+import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { makeStyles, sys, touch, type, useColors } from '@/theme';
@@ -18,8 +21,8 @@ export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin 
 
 /** The sheet with everything we know about one medicine. `from=medicine` means it was opened from that medicine's own page. */
 export default function MedicineInfoSheet() {
-  const { id, from } = useLocalSearchParams<{ id: string; from?: string }>();
-  const body = <InfoBody key={id} id={id} fromPage={from === 'medicine'} />;
+  const { id, from, save } = useLocalSearchParams<{ id: string; from?: string; save?: string }>();
+  const body = <InfoBody key={id} id={id} fromPage={from === 'medicine'} saveOnOpen={save === '1'} />;
   return <SheetFrame>{Platform.OS === 'web' ? body : <ScrollView>{body}</ScrollView>}</SheetFrame>;
 }
 
@@ -30,9 +33,20 @@ function dismiss() {
 
 const hostOf = (url: string) => /^https?:\/\/([^/]+)/i.exec(url)?.[1]?.replace(/^www\./, '') ?? url;
 
-function InfoBody({ id, fromPage }: { id: string; fromPage: boolean }) {
+function InfoBody({ id, fromPage, saveOnOpen }: { id: string; fromPage: boolean; saveOnOpen: boolean }) {
   const c = useColors();
   const st = useStyles();
+  const patient = usePatient();
+  const saved = useSavedMedicines();
+  // A guest who tapped Ruaj signs in and lands back here with `save=1`: the medicine is saved once, now.
+  const pendingSave = useRef(saveOnOpen);
+  const alreadySaved = saved.ids.has(id);
+  useEffect(() => {
+    if (!pendingSave.current || !patient || !saved.loaded) return;
+    pendingSave.current = false;
+    router.setParams({ save: undefined });
+    if (!alreadySaved) void setSavedMedicine(id, true).catch(() => {});
+  }, [patient, saved.loaded, alreadySaved, id]);
   const { coords } = useLocation();
   const openAccountScreen = useAccountScreen();
   const query = useQuery(async () => {
@@ -108,6 +122,7 @@ function InfoBody({ id, fromPage }: { id: string; fromPage: boolean }) {
           <View style={st.buttons}>
             <Button label={nearby.length ? `Rezervo te ${nearby[0].pharmacy.name}` : 'Pyet barnatoret afër'} variant="green"
               onPress={nearby.length ? () => reserve(nearby[0].pharmacy.id) : openPage} />
+            <SaveButton medId={id} name={med.name} saved={alreadySaved} variant="button" />
           </View>
           <Muted style={st.disclaimer}>{DISCLAIMER}</Muted>
         </>
