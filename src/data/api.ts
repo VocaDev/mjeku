@@ -78,6 +78,8 @@ export const {
   listSavedMedicines,
   setSavedMedicine,
   setSavedNotify,
+  getMedicineAlerts,
+  setMedicineAlerts,
   listRecentSearches,
   addRecentSearch,
   clearRecentSearches,
@@ -149,6 +151,7 @@ export type {
   PharmacyContact,
   FavoriteKind,
   SavedMedicine,
+  MedicineAlertSettings,
   MedicineInfo,
   Favorite,
   TimeOff,
@@ -160,7 +163,7 @@ export type {
   DataErrorCode,
   DataSource,
 } from './data-contract';
-export { ALERT_RADIUS_OPTIONS, DEFAULT_ALERT_RADIUS_KM, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, startOfDay } from './data-contract';
+export { ALERT_RADIUS_OPTIONS, DEFAULT_ALERT_RADIUS_KM, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, roundCoordinate, startOfDay } from './data-contract';
 export { ROLE_LABEL, looksLikeEmail, type Role } from '../config/test-users';
 export { NEWS_SOURCES, SCOPE_LABEL, type NewsItem, type NewsScope } from './news';
 export { useNews } from './useNews';

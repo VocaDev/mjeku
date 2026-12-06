@@ -4,10 +4,12 @@ import { StyleSheet, View } from 'react-native';
 
 import { useAccountScreen } from '@/auth/gate';
 import { SaveButton } from '@/components/SaveButton';
+import { SwitchRow } from '@/components/SwitchRow';
 import { Button, Card, Chip, LinkText, MedLabel, SectionTitle, Skeleton } from '@/components/ui';
-import { DEFAULT_ALERT_RADIUS_KM, getMedicine, pharmaciesWithMedicine, type SavedMedicine } from '@/data/api';
+import { getMedicine, pharmaciesWithMedicine, setSavedNotify, type SavedMedicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
+import { useMedicineAlerts } from '@/lib/medicineAlerts';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { makeStyles, space, useColors } from '@/theme';
@@ -23,20 +25,20 @@ export function availabilityLine(near: { km: number }[], elsewhere: number): str
   return elsewhere > 0 ? 'Ka vetëm larg teje' : "S'ka në stok afër tani";
 }
 
-export function SavedMedicinesSection({ items, radiusKm = DEFAULT_ALERT_RADIUS_KM }: {
-  items: SavedMedicine[];
-  radiusKm?: number;
-}) {
+export function SavedMedicinesSection({ items }: { items: SavedMedicine[] }) {
+  const { settings } = useMedicineAlerts();
   if (!items.length) return null;
   return (
     <>
       <SectionTitle>Të ruajturat</SectionTitle>
-      {items.map((item) => <SavedCard key={item.medId} item={item} radiusKm={radiusKm} />)}
+      {items.map((item) => (
+        <SavedCard key={item.medId} item={item} radiusKm={settings.radiusKm} alertsOn={settings.enabled} />
+      ))}
     </>
   );
 }
 
-function SavedCard({ item, radiusKm }: { item: SavedMedicine; radiusKm: number }) {
+function SavedCard({ item, radiusKm, alertsOn }: { item: SavedMedicine; radiusKm: number; alertsOn: boolean }) {
   const c = useColors();
   const st = useStyles();
   const { coords } = useLocation();
@@ -65,6 +67,14 @@ function SavedCard({ item, radiusKm }: { item: SavedMedicine; radiusKm: number }
         <Button label={`Rezervo te ${nearest.name}`} variant="green" small
           onPress={() => openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: medicine.id, pharmacyId: nearest.id } })} />
       ) : null}
+      <SwitchRow
+        label="Më njofto kur ka në stok"
+        hint={alertsOn ? undefined : 'Ndiz njoftimet për barnat e ruajtura te Profili për ta përdorur.'}
+        value={item.notify}
+        onChange={(next) => void setSavedNotify(item.medId, next)} />
+      {alertsOn ? null : (
+        <LinkText label="Hap Profilin" onPress={() => router.navigate('/patient/profile')} />
+      )}
     </Card>
   );
 }

@@ -43,6 +43,14 @@
         }
       ],
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0B7A4B",
+          "defaultChannel": "stock"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Mjeku e përdor vendndodhjen tënde vetëm kur e ke hapur aplikacionin, për të të treguar barnatoret dhe mjekët më afër teje."

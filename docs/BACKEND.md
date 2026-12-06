@@ -136,6 +136,9 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 3. `20261130000300_functions.sql`
 4. `20261130000400_jobs_realtime_storage.sql`
 5. `20261130000500_signup_location.sql`
+6. `20261201000100_medicine_info.sql`
+7. `20261201000200_saved_medicines.sql`
+8. `20261201000300_stock_alerts.sql`
 
 Në projektin joprodhues, ekzekuto tërë `supabase/tests/rules_and_rls.sql` në SQL Editor si operatori që aplikoi migrimet. Prova krijon vetë të dhënat e saj. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
 
@@ -226,6 +229,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 
 - Përfundo ekranet te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), sidomos rikuperimin, konfirmimin e email-it, licencat, fshirjen e llogarisë dhe trajtimin e `DataError`. Provo hyrjen, rikthimin e sesionit dhe ndërrimin e llogarive në staging.
 - Ndërto Edge Function që dërgon push dhe vendos SMTP të posaçëm. Cron-i krijon kujtesa brenda aplikacionit.
+- **Njoftimet për barnat e ruajtura (push i largët, ende pa bërë).** Migrimi `20261201000300_stock_alerts.sql` krijon njoftimin brenda aplikacionit (lloji `stock`) kur një barnatore e verifikuar brenda rrezes së pacientit kalon nga 0 në më shumë se 0 kuti të një bari të ruajtur, vetëm nëse pacienti e ka ndezur cilësimin dhe çelësin e atij bari. Rreshtat e rinj kanë `pushed_at is null`. Edge Function duhet t'i lexojë këta rreshta, t'i dërgojë te token-ët e tabelës `push_devices` përmes Expo Push dhe të vendosë `pushed_at`. Aplikacioni e regjistron token-in me `registerPushToken` kur pacienti e ndez cilësimin (vetëm nëse projekti ka `projectId` të EAS). Deri atëherë, njoftimi vjen në aplikacion dhe, me aplikacionin të hapur, shfaqet si njoftim lokal.
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.

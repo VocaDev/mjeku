@@ -1,12 +1,12 @@
 import { looksLikeEmail, normalizeEmail } from '../config/test-users';
 import {
-  accountFieldProblem, DataError, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
+  accountFieldProblem, ALERT_RADIUS_OPTIONS, DataError, DEFAULT_MEDICINE_ALERTS, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
   validWorkingHours,
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult,
   ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
-  MedicineWrite, PatientRequest, SavedMedicine, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
+  MedicineAlertSettings, MedicineWrite, PatientRequest, SavedMedicine, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
   SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
 } from './data-contract';
@@ -623,6 +623,27 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     async setSavedNotify(medId, on) {
       if (!await session()) return 'not-allowed';
       return action('set_saved_notify', { p_medicine_id: medId, p_on: on });
+    },
+    async getMedicineAlerts() {
+      if (!await session()) return { ...DEFAULT_MEDICINE_ALERTS };
+      const row = optionalRow<Row>(await rpc('get_medicine_alerts'));
+      const radiusKm = Number(row?.radiusKm);
+      const settings: MedicineAlertSettings = {
+        enabled: row?.enabled === true,
+        radiusKm: ALERT_RADIUS_OPTIONS.includes(radiusKm) ? radiusKm : DEFAULT_MEDICINE_ALERTS.radiusKm,
+      };
+      if (typeof row?.latitude === 'number' && typeof row.longitude === 'number' && validCoordinates(row.latitude, row.longitude)) {
+        settings.latitude = row.latitude;
+        settings.longitude = row.longitude;
+      }
+      return settings;
+    },
+    async setMedicineAlerts(settings) {
+      if (!await session()) return 'not-allowed';
+      return action('set_medicine_alerts', {
+        p_enabled: settings.enabled, p_radius_km: settings.radiusKm,
+        p_lat: settings.latitude ?? null, p_lng: settings.longitude ?? null,
+      });
     },
     async listRecentSearches() {
       if (!await session()) return guest.listRecentSearches();

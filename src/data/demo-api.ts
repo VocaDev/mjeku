@@ -670,6 +670,8 @@ export const demoApi = {
   async listSavedMedicines() { return demo.listSavedMedicines(activeAccount?.id); },
   async setSavedMedicine(medId, on) { return demo.setSavedMedicine(activeAccount?.id, medId, on); },
   async setSavedNotify(medId, on) { return demo.setSavedNotify(activeAccount?.id, medId, on); },
+  async getMedicineAlerts() { return demo.getMedicineAlerts(activeAccount?.id); },
+  async setMedicineAlerts(settings) { return demo.setMedicineAlerts(activeAccount?.id, settings); },
   async listRecentSearches() { return demo.listRecentSearches(); },
   async addRecentSearch(query) { return demo.addRecentSearch(query); },
   async clearRecentSearches() { return demo.clearRecentSearches(); },

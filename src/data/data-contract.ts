@@ -183,8 +183,8 @@ export type StockMovement = {
   at: number;
 };
 
-/** What an in-app notification is about. `info` is anything else (a welcome, a reminder). */
-export type NotificationKind = 'reservation' | 'request' | 'appointment' | 'verification' | 'info';
+/** What an in-app notification is about. `stock` = a saved medicine is back in a pharmacy near the patient. `info` is anything else (a welcome, a reminder). */
+export type NotificationKind = 'reservation' | 'request' | 'appointment' | 'verification' | 'stock' | 'info';
 
 /**
  * A notification for one person (MVP 8). `recipientId` is the account id for a patient or the admin, and the pharmacy or
@@ -405,6 +405,15 @@ export type SavedMedicine = { medId: string; savedAt: number; notify: boolean };
 /** How far a pharmacy can be for the patient to count it as "afër", in km. The patient picks one in the Profile (default 5). */
 export const ALERT_RADIUS_OPTIONS = [2, 5, 10];
 export const DEFAULT_ALERT_RADIUS_KM = 5;
+/**
+ * The patient's account-level setting for "Njoftimet për barnat e ruajtura". OFF by default: nothing is sent until the
+ * patient turns it on. `latitude`/`longitude` is where the patient is, rounded to 3 decimals (about 100 m), so the
+ * backend can tell which pharmacies are within `radiusKm` without following the phone.
+ */
+export type MedicineAlertSettings = { enabled: boolean; radiusKm: number; latitude?: number; longitude?: number };
+export const DEFAULT_MEDICINE_ALERTS: MedicineAlertSettings = { enabled: false, radiusKm: DEFAULT_ALERT_RADIUS_KM };
+/** Rounds a coordinate to 3 decimals before it leaves the phone. */
+export const roundCoordinate = (value: number) => Math.round(value * 1000) / 1000;
 export type TimeOff = { id: string; doctorId: string; start: number; end: number; note?: string };
 export type AddTimeOffResult =
   | { ok: true; id: string }
@@ -568,6 +577,10 @@ export interface DataSource {
   setSavedMedicine(medId: string, on: boolean): Promise<ActionResult>;
   /** The per-medicine "Më njofto kur ka në stok" switch. It only has an effect while the account setting is on. */
   setSavedNotify(medId: string, on: boolean): Promise<ActionResult>;
+  /** The account setting for saved-medicine notifications. A guest gets the defaults (off). */
+  getMedicineAlerts(): Promise<MedicineAlertSettings>;
+  /** Turns the account setting on or off and sets the radius. `not-allowed` for a guest, an unknown radius or bad coordinates. */
+  setMedicineAlerts(settings: MedicineAlertSettings): Promise<ActionResult>;
   listRecentSearches(): Promise<string[]>;
   addRecentSearch(query: string): Promise<ActionResult>;
   clearRecentSearches(): Promise<void>;
