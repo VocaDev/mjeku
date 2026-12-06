@@ -283,8 +283,8 @@ export function Button({
   const solid = variant === 'ink' || variant === 'green' || variant === 'blue' || variant === 'amber';
   const v = disabled
     ? solid
-      ? { bg: c.disabled, fg: c.onDisabled, border: c.disabled }
-      : { bg: 'transparent', fg: c.onDisabled, border: variant === 'link' ? 'transparent' : c.line }
+      ? { bg: c.disabled, fg: c.onDisabled, border: c.field }
+      : { bg: 'transparent', fg: c.onDisabled, border: variant === 'link' ? 'transparent' : c.field }
     : btnColors(c)[variant];
   const { pressStyle, ...pressEvents } = usePressScale();
   return (
