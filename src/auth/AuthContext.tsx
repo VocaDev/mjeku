@@ -1,9 +1,12 @@
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import {
+  DATA_SOURCE,
+  onSessionChange,
   register as apiRegister,
   registerDoctor as apiRegisterDoctor,
   registerPharmacy as apiRegisterPharmacy,
+  restoreSession,
   signIn as apiSignIn,
   signOut as apiSignOut,
   type Credentials,
@@ -32,49 +35,84 @@ type AuthState = {
 };
 
 const AuthContext = createContext<AuthState | null>(null);
+const usesSupabase = DATA_SOURCE === 'supabase';
 
-// Session lives in memory for now: a reload logs you out. Persist it once real auth lands.
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [lastUser, setLastUser] = useState<User | null>(null);
+  const [{ user, lastUser }, setSession] = useState<{
+    user: User | null;
+    lastUser: User | null;
+  }>({ user: null, lastUser: null });
+  const [restoring, setRestoring] = useState(usesSupabase);
+  const authIntent = useRef(0);
 
-  const start = useCallback((next: User) => {
-    setUser(next);
-    setLastUser(next);
+  const applySession = useCallback((next: User | null) => {
+    setSession((previous) => {
+      if (previous.user === next) return previous;
+      return {
+        user: next,
+        lastUser: next ?? previous.lastUser,
+      };
+    });
   }, []);
+
+  useEffect(() => {
+    if (!usesSupabase) return;
+    let mounted = true;
+    const initialIntent = authIntent.current;
+    // Open the app as a guest if restore is slow, while keeping the restore pending.
+    const restoreTimer = setTimeout(() => setRestoring(false), 4_000);
+    const unsubscribe = onSessionChange((next) => {
+      clearTimeout(restoreTimer);
+      authIntent.current++;
+      applySession(next);
+      setRestoring(false);
+    });
+    void restoreSession().then(
+      (next) => {
+        if (mounted && initialIntent === authIntent.current) applySession(next);
+      },
+      () => {},
+    ).finally(() => {
+      clearTimeout(restoreTimer);
+      if (mounted) setRestoring(false);
+    });
+    return () => {
+      mounted = false;
+      clearTimeout(restoreTimer);
+      unsubscribe();
+    };
+  }, [applySession]);
+
+  const runSignIn = useCallback(async <T extends SignInResult | RegisterResult | RegisterProviderResult>(
+    action: () => Promise<T>,
+  ): Promise<T> => {
+    if (usesSupabase) authIntent.current++;
+    const result = await action();
+    if (!usesSupabase && result.ok) applySession(result.user);
+    return result;
+  }, [applySession]);
 
   const value = useMemo<AuthState>(
     () => ({
       user,
       lastUser,
-      signIn: async (credentials) => {
-        const res = await apiSignIn(credentials);
-        if (res.ok) start(res.user);
-        return res;
-      },
-      register: async (input) => {
-        const res = await apiRegister(input);
-        if (res.ok) start(res.user);
-        return res;
-      },
-      registerPharmacy: async (input) => {
-        const res = await apiRegisterPharmacy(input);
-        if (res.ok) start(res.user);
-        return res;
-      },
-      registerDoctor: async (input) => {
-        const res = await apiRegisterDoctor(input);
-        if (res.ok) start(res.user);
-        return res;
-      },
+      signIn: (credentials) => runSignIn(() => apiSignIn(credentials)),
+      register: (input) => runSignIn(() => apiRegister(input)),
+      registerPharmacy: (input) => runSignIn(() => apiRegisterPharmacy(input)),
+      registerDoctor: (input) => runSignIn(() => apiRegisterDoctor(input)),
       signOut: async () => {
+        if (usesSupabase) authIntent.current++;
         await apiSignOut();
-        setUser(null);
+        if (!usesSupabase) applySession(null);
       },
     }),
-    [user, lastUser, start],
+    [user, lastUser, applySession, runSignIn],
   );
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {restoring ? null : children}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {
