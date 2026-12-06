@@ -148,7 +148,9 @@ function MedicineDetails({ id }: { id: string }) {
         ) : (
           <>
             <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} otc large
-              stripe={list.length ? c.green : c.amber} />
+              stripe={list.length ? c.green : c.amber}
+              note="Prekë për më shumë të dhëna për barin"
+              onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id, from: 'medicine' } })} />
             <LocationNote />
             {stopping && !list.length ? <Muted>Kërkesa u ndal.</Muted> : null}
 

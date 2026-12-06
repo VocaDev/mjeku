@@ -13,6 +13,7 @@ import type {
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
 import { forgetCoords, rememberCoords, type Coords } from './geo';
+import { MEDICINE_INFO } from './medicine-info';
 import { createPersonalLists } from './personal-lists';
 
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
@@ -40,7 +41,7 @@ const HOUR = 60 * MIN;
 
 const at = (dayOffset: number, h: number, m = 0) => startOfDay() + dayOffset * 24 * HOUR + h * HOUR + m * MIN;
 
-const medicines: Medicine[] = [
+const medicines: Medicine[] = ([
   { id: 'm1', name: 'Paracetamol', strength: '500 mg', form: '20 tableta', rx: false, aliases: ['panadol', 'ethe', 'temperaturë'] },
   { id: 'm2', name: 'Ibuprofen', strength: '400 mg', form: '30 tableta', rx: false, aliases: ['brufen', 'nurofen'] },
   { id: 'm3', name: 'Amoksicilinë', strength: '500 mg', form: '16 kapsula', rx: true, aliases: ['amoxicillin', 'antibiotik'] },
@@ -51,7 +52,7 @@ const medicines: Medicine[] = [
   { id: 'm8', name: 'Aspirin', strength: '100 mg', form: '30 tableta', rx: false, aliases: ['acetilsalicilik'] },
   { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: false, aliases: ['stomak', 'acid'] },
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
-];
+] satisfies Medicine[]).map((m) => ({ ...m, ...MEDICINE_INFO[m.id] }));
 
 type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
 const verified = <T extends object>(list: Verified<T>[]) =>
@@ -709,7 +710,7 @@ export function updateMedicine(id: string, input: MedicineInput): MedicineWrite 
   const old = byId(state.medicines, id);
   if (!old) return { ok: false, reason: 'not-found' };
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
-  const medicine: Medicine = { ...input, id };
+  const medicine: Medicine = { ...old, ...input, id };
   if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
     return { ok: false, reason: 'duplicate' };
   }

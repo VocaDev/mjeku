@@ -78,7 +78,7 @@ export default function PatientHome() {
   const openMedicine = (id: string) => {
     markHintSeen();
     Keyboard.dismiss();
-    router.push({ pathname: '/patient/medicine/[id]', params: { id } });
+    router.push({ pathname: '/patient/medicine-info', params: { id } });
   };
 
   return (

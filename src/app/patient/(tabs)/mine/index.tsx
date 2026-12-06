@@ -192,7 +192,8 @@ function RequestCard({ request: r, coords, onChanged }: {
   return (
     <Card style={{ backgroundColor: c.amberSoft, borderColor: c.line }}>
       <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={medicine.rx}
-        stripe={c.amber} />
+        stripe={c.amber}
+        onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id: medicine.id } })} />
       <View style={st.heading}>
         <Text style={st.itemTitle} maxFontSizeMultiplier={1.4}>Po kërkoj</Text>
         {replies > 0 ? <Pill label={`${replies} përgjigje`} color={c.amberText} bg={c.card} /> : null}

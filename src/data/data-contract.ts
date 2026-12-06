@@ -1,7 +1,31 @@
 import { looksLikeEmail, type Role, type TestUser } from '../config/test-users';
 import type { Coords } from './geo';
 
-export type Medicine = {
+/**
+ * What the info sheet shows besides the name. Every field is optional: a value is filled only when an official source
+ * (EMA, AKPPM, AKBPM or the manufacturer's leaflet) says it, and `sourceUrl` is that source. Nothing is invented, and
+ * there is no dosing advice here.
+ */
+export type MedicineInfo = {
+  /** Active substance(s) with strength, as the official document writes them. */
+  substances?: string[];
+  /** "Prodhuesi": the manufacturer or marketing authorisation holder. */
+  manufacturer?: string;
+  /** "Vendi": the country of that manufacturer. */
+  country?: string;
+  /** What it is for, in one or two plain Albanian sentences. */
+  purpose?: string;
+  /** How to store it, in Albanian. */
+  storage?: string;
+  /** The official patient leaflet. */
+  leafletUrl?: string;
+  /** The official page or document the facts above come from. */
+  sourceUrl?: string;
+  /** A real photo of the pack, uploaded later by a pharmacy or the admin. Without it the app draws the pack. */
+  imageUrl?: string;
+};
+
+export type Medicine = MedicineInfo & {
   id: string;
   name: string;
   strength: string;

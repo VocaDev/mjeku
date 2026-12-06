@@ -206,4 +206,56 @@ from fixtures as f
 where not exists (select 1 from public.appointments as current_row where current_row.id = f.id)
 on conflict do nothing;
 
+-- Facts for the info sheet, from official sources (same data as src/data/medicine-info.ts).
+update public.medicines set substances = array['paracetamol 500 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Paracetamoli lehtëson dhimbjen dhe ul temperaturën e lartë. Përdoret për dhimbje të lehta deri në mesatare, si dhimbja e kokës, e dhëmbëve dhe e menstruacioneve, dhe për ethe, ftohje e grip.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://assets.hpra.ie/products/Human/22017/7871bfd4-8dbb-41a3-aa04-117483654ca6.pdf'
+  where id = '00000000-0000-4000-8000-000000000101';
+update public.medicines set substances = array['ibuprofen 400 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Ibuprofeni lehtëson dhimbjen e lehtë deri mesatare, si dhimbja e kokës, migrena dhe dhimbjet e menstruacioneve, dhe ul ethen. Përdoret edhe për dhimbjen dhe inflamacionin në artrit dhe në lëndimet e indeve të buta.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/7020/pil'
+  where id = '00000000-0000-4000-8000-000000000102';
+update public.medicines set substances = array['amoksicilinë 500 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Amoksicilina është antibiotik nga grupi i penicilinave. Përdoret për infeksione të shkaktuara nga bakteret në pjesë të ndryshme të trupit.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/526/pil'
+  where id = '00000000-0000-4000-8000-000000000103';
+update public.medicines set substances = array['amoksicilinë', 'acid klavulanik']::text[], manufacturer = null, country = null,
+  purpose = 'Augmentin është antibiotik që vret bakteret që shkaktojnë infeksione, p.sh. të veshit të mesëm dhe të sinuseve, të rrugëve të frymëmarrjes, të rrugëve urinare, të lëkurës dhe të kockave. Nuk vepron kundër infeksioneve nga viruset.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://assets.hpra.ie/products/Human/24446/49501c5b-1143-4944-9662-d82bd5bb883c.pdf'
+  where id = '00000000-0000-4000-8000-000000000104';
+update public.medicines set substances = array['salbutamol 100 mikrogramë për dozë']::text[], manufacturer = 'Glaxo Wellcome UK Limited (GlaxoSmithKline)', country = 'Mbretëria e Bashkuar',
+  purpose = 'Ventolin përmban salbutamol, që i mban hapur rrugët e frymëmarrjes. Përdoret për të lehtësuar dhe parandaluar vështirësitë e frymëmarrjes te astma dhe gjendjet e ngjashme.',
+  storage = 'Ruaje nën 30 °C dhe mbroje nga ngrica dhe nga dielli i drejtpërdrejtë. Kanistra është nën presion: mos e ekspozo mbi 50 °C dhe mos e shpo e mos e djeg.',
+  leaflet_url = 'https://www.medicines.org.uk/emc/files/pil.850.pdf', source_url = 'https://www.medicines.org.uk/emc/files/pil.850.pdf'
+  where id = '00000000-0000-4000-8000-000000000105';
+update public.medicines set substances = array['levotiroksinë natrium 50 mikrogramë']::text[], manufacturer = 'Merck Healthcare KGaA', country = 'Gjermani',
+  purpose = 'Euthyrox zëvendëson hormonin e gjëndrës tiroide kur ajo nuk e prodhon mjaftueshëm. Përdoret edhe për gushën beninje dhe për ta parandaluar rikthimin e saj pas operacionit.',
+  storage = 'Ruaje jo mbi 25 °C. Mbaji blisterat në kutinë e jashtme, larg dritës.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Euthyrox-PIL_6.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Euthyrox-PIL_6.pdf'
+  where id = '00000000-0000-4000-8000-000000000106';
+update public.medicines set substances = array['bisoprolol fumarat 5 mg']::text[], manufacturer = 'Merck Healthcare KGaA', country = 'Gjermani',
+  purpose = 'Concor përmban bisoprolol, një beta-bllokues që e ndihmon zemrën të punojë më lehtë. Përdoret për trajtimin e tensionit të lartë të gjakut dhe të anginës pektoris.',
+  storage = 'Ruaje nën 30 °C.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Concor-filmom-oblozene-tablete-PIL.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Concor-filmom-oblozene-tablete-PIL.pdf'
+  where id = '00000000-0000-4000-8000-000000000107';
+update public.medicines set substances = array['acid acetilsalicilik 100 mg']::text[], manufacturer = 'Bayer Bitterfeld GmbH', country = 'Gjermani',
+  purpose = 'Aspirin 100 mg përmban acid acetilsalicilik në dozë të ulët. Përdoret për të parandaluar infarktin e zemrës dhe goditjen në tru te ata që i kanë pasur tashmë, dhe mpiksjen e gjakut pas disa operacioneve në enët e gjakut. Nuk është për dhimbje apo ethe.',
+  storage = 'Ruaje nën 25 °C.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Aspirin-protect-100-mg-PIL.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Aspirin-protect-100-mg-PIL.pdf'
+  where id = '00000000-0000-4000-8000-000000000108';
+update public.medicines set substances = array['omeprazol 20 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Omeprazoli ul prodhimin e acidit në stomak. Përdoret për refluksin gastroezofagal, për ulcerat e stomakut dhe të pjesës së sipërme të zorrëve, dhe për gjendje me tepricë acidi.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/15127/pil'
+  where id = '00000000-0000-4000-8000-000000000109';
+update public.medicines set substances = array['insulinë glargine 100 njësi/ml']::text[], manufacturer = 'Sanofi-Aventis Deutschland GmbH', country = 'Gjermani',
+  purpose = 'Lantus është insulinë me veprim të gjatë. Përdoret për trajtimin e diabetit mellitus te të rriturit, adoleshentët dhe fëmijët nga mosha 2 vjeç e lart.',
+  storage = 'Para hapjes: ruaje në frigorifer (2–8 °C), mos e ngri dhe mbaje në kutinë e jashtme, larg dritës. Pasi të fillosh ta përdorësh: mos e vër në frigorifer, ruaje jo mbi 30 °C dhe larg nxehtësisë e dritës, deri në 4 javë.',
+  leaflet_url = 'https://www.ema.europa.eu/en/documents/product-information/lantus-epar-product-information_en.pdf', source_url = 'https://www.ema.europa.eu/en/documents/product-information/lantus-epar-product-information_en.pdf'
+  where id = '00000000-0000-4000-8000-00000000010a';
+
 commit;
