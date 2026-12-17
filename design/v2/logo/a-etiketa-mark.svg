@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Mjeku, koncepti Etiketa">
+  <rect x="8" y="18" width="84" height="64" rx="14" fill="#FFFFFF" stroke="#16241E" stroke-width="5"/>
+  <path d="M10.5 32 a11.5 11.5 0 0 1 11.5 -11.5 h4 v59 h-4 a11.5 11.5 0 0 1 -11.5 -11.5 z" fill="#0B7A4B"/>
+  <path d="M42 66 V36 L57 53 L72 36 V66" fill="none" stroke="#16241E" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Mjeku, koncepti Pika">
+  <path d="M50 6 C29 6 15 21 15 40 C15 63 50 94 50 94 C50 94 85 63 85 40 C85 21 71 6 50 6 Z" fill="#0B7A4B"/>
+  <g transform="rotate(-45 50 40)">
+    <rect x="29" y="31" width="42" height="18" rx="9" fill="#FFFFFF"/>
+    <path d="M50 31 h12 a9 9 0 0 1 0 18 h-12 z" fill="#CFEBDB"/>
+  </g>
+</svg>

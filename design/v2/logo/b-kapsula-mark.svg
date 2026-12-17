@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Mjeku, koncepti Kapsula M">
+  <path d="M27 50 L50 70 L73 50" fill="none" stroke="#16241E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <g>
+    <rect x="15" y="16" width="22" height="68" rx="11" fill="#FFFFFF" stroke="#16241E" stroke-width="5"/>
+    <path d="M17.5 50 h17 v22 a8.5 8.5 0 0 1 -17 0 z" fill="#0B7A4B"/>
+    <rect x="63" y="16" width="22" height="68" rx="11" fill="#FFFFFF" stroke="#16241E" stroke-width="5"/>
+    <path d="M65.5 50 h17 v22 a8.5 8.5 0 0 1 -17 0 z" fill="#0B7A4B"/>
+  </g>
+</svg>

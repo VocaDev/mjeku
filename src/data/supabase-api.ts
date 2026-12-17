@@ -1,0 +1,637 @@
+import { looksLikeEmail, normalizeEmail } from '../config/test-users';
+import {
+  accountFieldProblem, DataError, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
+  validWorkingHours,
+} from './data-contract';
+import type {
+  ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult,
+  ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
+  MedicineWrite, PatientRequest, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
+  PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
+  SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
+} from './data-contract';
+import { clearLiveCoords, forgetCoords, rememberCoords, type Coords } from './geo';
+import { createPersonalLists } from './personal-lists';
+import type { SupabaseClientLike, SupabaseErrorLike, SupabaseSessionLike } from './supabase-client';
+import { createSupabaseObservers } from './supabase-observers';
+
+type Params = Record<string, unknown>;
+type Row = Record<string, unknown>;
+type AccountMetadata = { account_type: 'patient' | 'pharmacy' | 'doctor' } & Params;
+
+function isRow(value: unknown): value is Row {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function optionalRow<T>(value: unknown): T | null {
+  if (value == null) return null;
+  if (!isRow(value)) throw new DataError('unknown');
+  return value as T;
+}
+
+function requiredRow<T>(value: unknown): T {
+  const row = optionalRow<T>(value);
+  if (!row) throw new DataError('unknown');
+  return row;
+}
+
+function rows<T>(value: unknown): T[] {
+  return Array.isArray(value) ? value.filter(isRow) as T[] : [];
+}
+
+function optionalTimestamp<T extends { updatedAt?: number }>(row: T): T {
+  if (typeof row.updatedAt === 'number') return row;
+  const copy = { ...row };
+  delete copy.updatedAt;
+  return copy;
+}
+
+function withCoords<T extends { id: string; latitude?: number; longitude?: number }>(place: T): T {
+  const { id, latitude, longitude } = place;
+  if (typeof id !== 'string') throw new DataError('unknown');
+  if (latitude != null && longitude != null && validCoordinates(latitude, longitude)) {
+    rememberCoords(id, { latitude, longitude });
+    return place;
+  }
+  forgetCoords(id);
+  const copy = { ...place };
+  delete copy.latitude;
+  delete copy.longitude;
+  return copy;
+}
+
+function reservationDetail(row: ReservationDetail): ReservationDetail {
+  return { ...row, pharmacy: withCoords(requiredRow<Pharmacy>(row.pharmacy)) };
+}
+
+function medicineParams(input: MedicineInput) {
+  return { p_name: input.name, p_strength: input.strength, p_form: input.form, p_rx: input.rx, p_aliases: input.aliases };
+}
+
+function locationParams(lat: number | undefined, lng: number | undefined) {
+  if (lat == null || lng == null || !validCoordinates(lat, lng)) return { p_lat: null, p_lng: null };
+  return { p_lat: Math.round(lat * 1000) / 1000, p_lng: Math.round(lng * 1000) / 1000 };
+}
+
+function fileBytes(data: ArrayBuffer | Blob): Promise<ArrayBuffer> {
+  if ('byteLength' in data) return Promise.resolve(data);
+  if (typeof data.arrayBuffer === 'function') return data.arrayBuffer();
+  // React Native's Blob can be read with FileReader.
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (reader.result instanceof ArrayBuffer) resolve(reader.result);
+      else reject(new DataError('unknown'));
+    };
+    reader.onerror = reader.onabort = () => reject(new DataError('unknown'));
+    reader.readAsArrayBuffer(data);
+  });
+}
+
+function hasErrorCode(error: SupabaseErrorLike, ...codes: string[]): boolean {
+  return error.code !== undefined && codes.includes(error.code);
+}
+
+function isNetwork(error: unknown, status?: number): boolean {
+  if (status === 0) return true;
+  if (!isRow(error)) return false;
+  return error.name === 'AuthRetryableFetchError' ||
+    error.status === 0 || error.statusCode === '0' || error.statusCode === 0 ||
+    (typeof error.message === 'string' && /failed to fetch|fetch failed|network request failed|networkerror|econnreset|enotfound|etimedout|load failed/i.test(error.message));
+}
+
+function failure(error: SupabaseErrorLike, status?: number): DataError {
+  if (isNetwork(error, status)) return new DataError('network');
+  if (error.code === 'P0001' && error.message === 'limit-reached') return new DataError('limit-reached');
+  if (error.message === 'not-signed-in' || status === 401 || error.status === 401 ||
+      hasErrorCode(error, 'session_not_found', 'PGRST301', 'PGRST303') || error.name === 'AuthSessionMissingError') {
+    return new DataError('not-signed-in');
+  }
+  if (error.code === '42501' || error.status === 403 || Number(error.statusCode) === 403) return new DataError('not-allowed');
+  return new DataError('unknown');
+}
+
+async function call<T>(operation: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (error instanceof DataError) throw error;
+    throw new DataError(isNetwork(error) ? 'network' : 'unknown');
+  }
+}
+
+const ZERO_PATIENT: PatientSummary = { activeReservations: 0, readyReservations: 0, replies: 0 };
+const ZERO_PHARMACY: PharmacySummary = { newRequests: 0, toConfirm: 0, outOfStock: 0 };
+const ZERO_ADMIN: AdminSummary = {
+  pendingPharmacies: 0, pendingDoctors: 0, activePharmacies: 0, activeDoctors: 0, openRequests: 0, medicines: 0,
+};
+const ACTIONS = ['ok', 'not-allowed'] as const;
+const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
+const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
+
+export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
+  let location = locationParams(undefined, undefined);
+  let accountRevision = 0;
+  const observers = createSupabaseObservers(getClient, readProfile, () => {
+    accountRevision++;
+    clearLiveCoords();
+    guest = createPersonalLists(observers.changed);
+  });
+  let guest = createPersonalLists(observers.changed);
+
+  async function rpc(name: string, params: Params = {}): Promise<unknown> {
+    const { data, error, status } = await call(() => getClient().rpc(name, params));
+    if (error) throw failure(error, status);
+    return data;
+  }
+
+  async function session(): Promise<SupabaseSessionLike | null> {
+    const { data, error } = await call(() => getClient().auth.getSession());
+    if (error) {
+      const mapped = failure(error);
+      if (mapped.code === 'not-signed-in') return null;
+      throw mapped;
+    }
+    return data.session;
+  }
+
+  async function privateRead(name: string, params?: Params): Promise<unknown> {
+    const revision = accountRevision;
+    if (!await session()) return null;
+    try {
+      return revision === accountRevision ? await scopedRead(name, params) : null;
+    } catch (error) {
+      // The user can sign out while a query is in flight.
+      if (revision !== accountRevision) return null;
+      if (error instanceof DataError && (error.code === 'not-signed-in' || error.code === 'not-allowed') &&
+        !await session()) return null;
+      throw error;
+    }
+  }
+
+  async function scopedRead(name: string, params?: Params): Promise<unknown> {
+    const revision = accountRevision;
+    const value = await rpc(name, params);
+    return revision === accountRevision ? value : null;
+  }
+
+  async function write(name: string, params?: Params): Promise<unknown> {
+    if (!await session()) throw new DataError('not-signed-in');
+    return rpc(name, params);
+  }
+
+  async function writeChoice<T extends string>(name: string, params: Params | undefined, allowed: readonly T[]): Promise<T> {
+    const value = await write(name, params);
+    const choice = allowed.find((item) => item === value);
+    if (!choice) throw new DataError('unknown');
+    if (choice === 'ok') observers.changed();
+    return choice;
+  }
+
+  function action(name: string, params?: Params): Promise<ActionResult> {
+    return writeChoice(name, params, ACTIONS);
+  }
+
+  async function writeResult<T extends { ok: boolean }>(
+    name: string, params: Params, successField: string, refusals: readonly string[],
+  ): Promise<T> {
+    const row = requiredRow<Row>(await write(name, params));
+    if (row.ok === true && row[successField] != null) observers.changed();
+    else if (row.ok !== false || typeof row.reason !== 'string' || !refusals.includes(row.reason)) {
+      throw new DataError('unknown');
+    }
+    return row as unknown as T;
+  }
+
+  async function writeRow<T>(name: string, params: Params): Promise<T> {
+    const value = await write(name, params);
+    if (value == null) throw new DataError('not-allowed');
+    const row = requiredRow<T>(value);
+    observers.changed();
+    return row;
+  }
+
+  async function writeStock(name: string, params: Params): Promise<number> {
+    const qty = await write(name, params);
+    if (qty == null) throw new DataError('not-allowed');
+    if (typeof qty !== 'number' || !Number.isInteger(qty) || qty < 0) throw new DataError('unknown');
+    observers.changed();
+    return qty;
+  }
+
+  async function signOutLocally() {
+    try {
+      const { error } = await call(() => getClient().auth.signOut({ scope: 'local' }));
+      if (error && await session()) throw failure(error);
+    } finally {
+      observers.publishSession(null);
+    }
+  }
+
+  async function readProfile(activeSession: SupabaseSessionLike): Promise<User | null> {
+    const profile = optionalRow<User>(await rpc('get_my_profile'));
+    if (!profile) return null;
+    if (profile.id !== activeSession.user.id || !ROLES.includes(profile.role) ||
+      typeof profile.name !== 'string' || typeof profile.email !== 'string' ||
+      (profile.linkedId != null && typeof profile.linkedId !== 'string')) {
+      throw new DataError('unknown');
+    }
+    return profile;
+  }
+
+  async function signUp(email: string, password: string, data: AccountMetadata): Promise<RegisterResult> {
+    return observers.duringAuth(async () => {
+      const response = await call(() => getClient().auth.signUp({ email, password, options: { data } }));
+      if (response.error) {
+        if (hasErrorCode(response.error, 'email_exists', 'user_already_exists') ||
+          /user already registered|email (?:address )?already (?:in use|registered|exists)/i.test(response.error.message)) {
+          return { ok: false, reason: 'email-taken' };
+        }
+        if (hasErrorCode(response.error, 'weak_password')) return { ok: false, reason: 'weak-password' };
+        throw failure(response.error);
+      }
+      const { user: authUser, session: newSession } = response.data;
+      if (authUser?.identities?.length === 0) return { ok: false, reason: 'email-taken' };
+      observers.changed();
+      if (!newSession) throw new DataError('confirm-email');
+      observers.leavePreviousAccount(newSession.user.id);
+      const user = await readProfile(newSession);
+      if (!user) {
+        await signOutLocally();
+        throw new DataError('not-signed-in');
+      }
+      observers.publishSession(user);
+      return { ok: true, user };
+    });
+  }
+
+  return {
+    onDataChange: observers.onDataChange,
+    onSessionChange: observers.onSessionChange,
+    restoreSession() {
+      return observers.restore(async () => {
+        const activeSession = await session();
+        return activeSession ? await readProfile(activeSession) : null;
+      });
+    },
+    setDataLocation(coords: Coords | null) {
+      const next = locationParams(coords?.latitude, coords?.longitude);
+      if (location.p_lat === next.p_lat && location.p_lng === next.p_lng) return;
+      location = next;
+      observers.changed();
+    },
+    async expireReservations() {
+      observers.changed();
+      return 0;
+    },
+
+    async listMedicines() { return rows<Medicine>(await rpc('list_medicines')); },
+    async getMedicine(id) { return optionalRow<Medicine>(await rpc('get_medicine', { p_id: id })); },
+    async searchMedicines(query) { return rows<MedicineHit>(await rpc('search_medicines', { p_query: query })); },
+    async pharmaciesWithMedicine(medId) {
+      const value = await scopedRead('pharmacies_with_medicine', { p_med_id: medId, ...location });
+      return rows<PharmacyAvailability>(value).map((item) =>
+        optionalTimestamp({ ...item, pharmacy: withCoords(requiredRow<Pharmacy>(item.pharmacy)) }),
+      );
+    },
+    async listOnDutyPharmacies() {
+      return rows<Pharmacy>(await scopedRead('list_on_duty_pharmacies', location)).map(withCoords);
+    },
+    async getPharmacy(id) {
+      const pharmacy = optionalRow<Pharmacy>(await scopedRead('get_pharmacy', { p_id: id, ...location }));
+      return pharmacy ? withCoords(pharmacy) : null;
+    },
+    async listPharmacyAvailability(pharmacyId) {
+      return rows<PharmacyMedicineAvailability>(
+        await rpc('list_pharmacy_availability', { p_pharmacy_id: pharmacyId }),
+      ).map(optionalTimestamp);
+    },
+    async findMedicineByBarcode(barcode) {
+      return optionalRow<Medicine>(await rpc('find_medicine_by_barcode', { p_barcode: barcode }));
+    },
+    addMedicineBarcode(medicineId, barcode) {
+      return action('add_medicine_barcode', { p_medicine_id: medicineId, p_barcode: barcode });
+    },
+
+    reserve({ medId, pharmacyId, forWhom }) {
+      return writeRow<Reservation>('reserve', { p_med_id: medId, p_pharmacy_id: pharmacyId, p_for_whom: forWhom });
+    },
+    confirmReservation(id) {
+      return writeChoice<ConfirmResult>('confirm_reservation', { p_id: id }, ['ok', 'no-stock', 'not-pending']);
+    },
+    rejectReservation(id) { return action('reject_reservation', { p_id: id }); },
+    cancelReservation(id) { return action('cancel_reservation', { p_id: id }); },
+    async handOverReservation(id, code) {
+      // The server only hands a reservation over with its pickup code, so without one there is nothing to ask.
+      const pickupCode = code.trim();
+      if (!pickupCode) return 'not-allowed';
+      return action('hand_over_reservation', { p_id: id, p_code: pickupCode });
+    },
+    async getReservation(id) {
+      const row = optionalRow<ReservationDetail>(await privateRead('get_reservation', { p_id: id }));
+      return row ? reservationDetail(row) : null;
+    },
+    async listPatientReservations() {
+      return rows<ReservationDetail>(await privateRead('list_patient_reservations')).map(reservationDetail);
+    },
+    async listPharmacyReservations(pharmacyId) {
+      return rows<ReservationDetail>(
+        await privateRead('list_pharmacy_reservations', { p_pharmacy_id: pharmacyId }),
+      ).map(reservationDetail);
+    },
+    async findReservationByCode(pharmacyId, code) {
+      const row = optionalRow<ReservationDetail>(
+        await privateRead('find_reservation_by_code', { p_pharmacy_id: pharmacyId, p_code: code }),
+      );
+      return row ? reservationDetail(row) : null;
+    },
+
+    broadcastRequest({ medId, lat, lng }) {
+      const origin = lat === undefined && lng === undefined ? location : locationParams(lat, lng);
+      return writeRow<MedRequest>('broadcast_request', { p_med_id: medId, ...origin });
+    },
+    answerRequest(requestId, pharmacyId, answer) {
+      return action('answer_request', { p_request_id: requestId, p_pharmacy_id: pharmacyId, p_answer: answer });
+    },
+    closeRequest(requestId) { return action('close_request', { p_request_id: requestId }); },
+    async listPatientRequests() {
+      return rows<PatientRequest>(await privateRead('list_patient_requests')).map((row) =>
+        ({ ...row, haveIt: rows<Pharmacy>(row.haveIt).map(withCoords) }),
+      );
+    },
+    async listPharmacyRequests(pharmacyId) {
+      return rows<PharmacyRequest>(await privateRead('list_pharmacy_requests', { p_pharmacy_id: pharmacyId }));
+    },
+    async getPatientSummary() {
+      return optionalRow<PatientSummary>(await privateRead('get_patient_summary')) ?? { ...ZERO_PATIENT };
+    },
+    async getPharmacySummary(pharmacyId) {
+      return optionalRow<PharmacySummary>(
+        await privateRead('get_pharmacy_summary', { p_pharmacy_id: pharmacyId }),
+      ) ?? { ...ZERO_PHARMACY };
+    },
+
+    async getStock(pharmacyId, query = '') {
+      return rows<StockLine>(await privateRead('get_stock', { p_pharmacy_id: pharmacyId, p_query: query }))
+        .map(optionalTimestamp);
+    },
+    setStock(pharmacyId, medId, qty) {
+      return writeStock('set_stock', { p_pharmacy_id: pharmacyId, p_med_id: medId, p_qty: Math.floor(qty) });
+    },
+    adjustStock(pharmacyId, medId, delta) {
+      if (!Number.isInteger(delta) || delta < -2147483648 || delta > 2147483647) {
+        return Promise.reject(new DataError('unknown'));
+      }
+      return writeStock('adjust_stock', { p_pharmacy_id: pharmacyId, p_med_id: medId, p_delta: delta });
+    },
+    async listStockHistory(pharmacyId, medId) {
+      return rows<StockMovementDetail>(
+        await privateRead('list_stock_history', { p_pharmacy_id: pharmacyId, p_med_id: medId || null }),
+      );
+    },
+    setOnDuty(pharmacyId, onDuty) { return action('set_on_duty', { p_pharmacy_id: pharmacyId, p_on_duty: onDuty }); },
+    updatePharmacyContact(pharmacyId, { phone, hours }) {
+      return action('update_pharmacy_contact', { p_pharmacy_id: pharmacyId, p_phone: phone, p_hours: hours });
+    },
+
+    async listDoctors() { return rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords); },
+    async getDoctor(id) {
+      const doctor = optionalRow<Doctor>(await scopedRead('get_doctor', { p_id: id, ...location }));
+      return doctor ? withCoords(doctor) : null;
+    },
+    async listFreeSlots(doctorId, dayStart) {
+      const value = await rpc('list_free_slots', { p_doctor_id: doctorId, p_day_start: dayStart });
+      return Array.isArray(value) ? value.filter((slot): slot is number => typeof slot === 'number') : [];
+    },
+    bookAppointment({ doctorId, start, reason }) {
+      return writeResult<BookResult>('book_appointment', { p_doctor_id: doctorId, p_start: start, p_reason: reason },
+        'appointment', ['slot-taken']);
+    },
+    async getWorkingHours(doctorId) {
+      return optionalRow<WorkingHours>(await rpc('get_working_hours', { p_doctor_id: doctorId }));
+    },
+    async setWorkingHours(doctorId, hours) {
+      if (!validWorkingHours(hours)) return { ok: false, reason: 'invalid' };
+      return writeResult<SetHoursResult>('set_working_hours', { p_doctor_id: doctorId, p_hours: hours },
+        'outsideHours', ['invalid', 'not-found']);
+    },
+    cancelAppointment(id) { return action('cancel_appointment', { p_id: id }); },
+    setAppointmentStatus(id, status) { return action('set_appointment_status', { p_id: id, p_status: status }); },
+    async listDoctorAppointments(doctorId, from, to) {
+      return rows<Appointment>(
+        await privateRead('list_doctor_appointments', { p_doctor_id: doctorId, p_from: from, p_to: to }),
+      );
+    },
+    async listPatientAppointments() {
+      return rows<AppointmentDetail>(await privateRead('list_patient_appointments')).map((row) =>
+        ({ ...row, doctor: withCoords(requiredRow<Doctor>(row.doctor)) }),
+      );
+    },
+    addTimeOff(doctorId, start, end, note) {
+      return writeResult<AddTimeOffResult>('add_time_off',
+        { p_doctor_id: doctorId, p_start: start, p_end: end, p_note: note ?? null }, 'id',
+        ['invalid', 'not-allowed', 'has-appointments']);
+    },
+    removeTimeOff(id) { return action('remove_time_off', { p_id: id }); },
+    async listTimeOff(doctorId, from, to) {
+      return rows<TimeOff>(await privateRead('list_time_off', { p_doctor_id: doctorId, p_from: from, p_to: to }));
+    },
+
+    async signIn({ email, password, role }) {
+      return observers.duringAuth(async () => {
+        const { data, error } = await call(() => getClient().auth.signInWithPassword({ email: normalizeEmail(email), password }));
+        if (error) {
+          if (hasErrorCode(error, 'invalid_credentials') || /^invalid login credentials$/i.test(error.message)) {
+            return { ok: false, reason: 'invalid' };
+          }
+          if (hasErrorCode(error, 'email_not_confirmed')) throw new DataError('confirm-email');
+          throw failure(error);
+        }
+        if (!data.session) throw new DataError('not-signed-in');
+        observers.leavePreviousAccount(data.session.user.id);
+        const user = await readProfile(data.session);
+        if (!user || (role && user.role !== role)) {
+          await signOutLocally();
+          return { ok: false, reason: 'invalid' };
+        }
+        observers.publishSession(user);
+        return { ok: true, user };
+      });
+    },
+    async register({ name, email, password }) {
+      const mail = normalizeEmail(email);
+      const problem = accountFieldProblem(name, mail, password);
+      if (problem) return { ok: false, reason: problem };
+      return signUp(mail, password, { account_type: 'patient', name: name.trim() });
+    },
+    async registerPharmacy(input) {
+      const mail = normalizeEmail(input.email);
+      const problem = accountFieldProblem(input.responsible, mail, input.password);
+      if (problem) return { ok: false, reason: problem };
+      if (!input.pharmacyName.trim() || !input.address.trim()) return { ok: false, reason: 'missing-details' };
+      if (!input.licenseNumber.trim() || !input.licenseFile.trim()) return { ok: false, reason: 'missing-license' };
+      return signUp(mail, input.password, {
+        account_type: 'pharmacy',
+        responsible: input.responsible.trim(),
+        pharmacyName: input.pharmacyName.trim(),
+        address: input.address.trim(),
+        phone: input.phone.trim(),
+        licenseNumber: input.licenseNumber.trim(),
+        licenseFile: input.licenseFile.trim(),
+        ...registrationCoords(input.latitude, input.longitude),
+      });
+    },
+    async registerDoctor(input) {
+      const mail = normalizeEmail(input.email);
+      const problem = accountFieldProblem(input.name, mail, input.password);
+      if (problem) return { ok: false, reason: problem };
+      if (!input.specialty.trim() || !input.clinic.trim()) return { ok: false, reason: 'missing-details' };
+      if (!input.licenseNumber.trim() || !input.licenseFile.trim()) return { ok: false, reason: 'missing-license' };
+      return signUp(mail, input.password, {
+        account_type: 'doctor',
+        name: input.name.trim(),
+        specialty: input.specialty.trim(),
+        clinic: input.clinic.trim(),
+        address: input.address.trim(),
+        phone: input.phone.trim(),
+        price: input.price && input.price > 0 ? input.price : 20,
+        licenseNumber: input.licenseNumber.trim(),
+        licenseFile: input.licenseFile.trim(),
+        ...registrationCoords(input.latitude, input.longitude),
+      });
+    },
+    async requestPasswordReset(email) {
+      if (!looksLikeEmail(email)) return { ok: false, reason: 'invalid-email' };
+      const client = getClient();
+      const redirectTo = process.env.EXPO_PUBLIC_PASSWORD_RESET_URL?.trim();
+      try {
+        const { error } = await call(() => client.auth.resetPasswordForEmail(
+          normalizeEmail(email), redirectTo ? { redirectTo } : undefined,
+        ));
+        if (error && isNetwork(error)) throw new DataError('network');
+      } catch (error) {
+        if (error instanceof DataError && error.code === 'network') throw error;
+      }
+      return { ok: true };
+    },
+    async attachLicense() { return { fileName: 'licenca-pa-ngarkuar' }; },
+    signOut() { return observers.duringAuth(signOutLocally); },
+    async getDemoAccount() { return { name: '', email: '', password: '' }; },
+    async deleteAccount() {
+      return observers.duringAuth(async () => {
+        if (!await session()) return 'not-allowed';
+        const outcome = await action('delete_my_account');
+        if (outcome === 'ok') await signOutLocally();
+        return outcome;
+      });
+    },
+    async updatePassword(password) {
+      if (password.length < MIN_PASSWORD_LENGTH) return 'weak-password';
+      if (!await session()) return 'not-allowed';
+      const { error } = await call(() => getClient().auth.updateUser({ password }));
+      if (error) {
+        if (hasErrorCode(error, 'weak_password')) return 'weak-password';
+        if (hasErrorCode(error, 'same_password', 'reauthentication_needed', 'reauthentication_not_valid')) return 'not-allowed';
+        const mapped = failure(error);
+        if (mapped.code === 'not-signed-in' || mapped.code === 'not-allowed') return 'not-allowed';
+        throw mapped;
+      }
+      observers.changed();
+      return 'ok';
+    },
+    async uploadLicense(file) {
+      if (!validLicenseFile(file)) return 'invalid-file';
+      const activeSession = await session();
+      if (!activeSession) return 'not-allowed';
+      const safeName = file.name.trim().replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
+      const prefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+      const path = `${activeSession.user.id}/${prefix}-${safeName}`;
+      const buffer = await call(() => fileBytes(file.data));
+      const { data, error } = await call(() => getClient().storage.from('licenses').upload(
+        path, buffer, { contentType: file.mimeType, upsert: false },
+      ));
+      if (error) {
+        const mapped = failure(error);
+        if (mapped.code === 'not-allowed' || mapped.code === 'not-signed-in') return 'not-allowed';
+        throw mapped;
+      }
+      if (data?.path !== path) throw new DataError('unknown');
+      return action('set_license_file', { p_path: path });
+    },
+
+    async listVerifications(status = 'pending') {
+      return rows<VerificationItem>(await privateRead('list_verifications', { p_status: status }));
+    },
+    async getVerification(kind, id) {
+      return optionalRow<VerificationItem>(await privateRead('get_verification', { p_kind: kind, p_id: id }));
+    },
+    async approveVerification(kind, id, checks) {
+      if (!checks.registry || !checks.address) return 'not-allowed';
+      return writeChoice('approve_verification',
+        { p_kind: kind, p_id: id, p_registry: checks.registry, p_address: checks.address }, APPROVALS);
+    },
+    async rejectVerification(kind, id, reason) {
+      if (!reason.trim()) return 'not-allowed';
+      return action('reject_verification', { p_kind: kind, p_id: id, p_reason: reason.trim() });
+    },
+    async setProfileLocation(kind, id, lat, lng) {
+      if (!validCoordinates(lat, lng)) return 'not-allowed';
+      const revision = accountRevision;
+      const outcome = await action('set_profile_location', { p_kind: kind, p_id: id, p_lat: lat, p_lng: lng });
+      if (outcome === 'ok' && revision === accountRevision) rememberCoords(id, { latitude: lat, longitude: lng });
+      return outcome;
+    },
+    async getAdminSummary() {
+      return optionalRow<AdminSummary>(await privateRead('get_admin_summary')) ?? { ...ZERO_ADMIN };
+    },
+    addMedicine(input) {
+      return writeResult<MedicineWrite>('add_medicine', medicineParams(input), 'medicine', ['missing-name', 'duplicate', 'not-found']);
+    },
+    updateMedicine(id, input) {
+      return writeResult<MedicineWrite>('update_medicine', { p_id: id, ...medicineParams(input) },
+        'medicine', ['missing-name', 'duplicate', 'not-found']);
+    },
+    removeMedicine(id) {
+      return writeChoice<RemoveMedicineResult>('remove_medicine', { p_id: id }, ['ok', 'not-found', 'in-use']);
+    },
+
+    async listNotifications(recipientId) {
+      return rows<AppNotification>(await privateRead('list_notifications', { p_recipient_id: recipientId }));
+    },
+    async getUnreadCount(recipientId) {
+      const count = await privateRead('get_unread_count', { p_recipient_id: recipientId });
+      return typeof count === 'number' ? count : 0;
+    },
+    markNotificationRead(id) { return action('mark_notification_read', { p_id: id }); },
+    async markAllNotificationsRead(recipientId) {
+      await write('mark_all_notifications_read', { p_recipient_id: recipientId });
+      observers.changed();
+    },
+
+    async listFavorites() {
+      return await session() ? rows<Favorite>(await rpc('list_favorites')) : guest.listFavorites();
+    },
+    async setFavorite(kind, targetId, on) {
+      if (!await session()) return guest.setFavorite(kind, targetId, on);
+      return action('set_favorite', { p_kind: kind, p_target_id: targetId, p_on: on });
+    },
+    async listRecentSearches() {
+      if (!await session()) return guest.listRecentSearches();
+      const value = await rpc('list_recent_searches');
+      return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    },
+    async addRecentSearch(query) {
+      if (!await session()) return guest.addRecentSearch(query);
+      return action('add_recent_search', { p_query: query });
+    },
+    async clearRecentSearches() {
+      if (!await session()) return guest.clearRecentSearches();
+      await write('clear_recent_searches');
+      observers.changed();
+    },
+    registerPushToken(token, platform) {
+      return action('register_push_token', { p_token: token, p_platform: platform });
+    },
+    unregisterPushToken(token) { return action('unregister_push_token', { p_token: token }); },
+  } satisfies DataSource;
+}

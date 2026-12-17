@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mjeku: tre koncepte logoje</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --paper:#F6F4EE; --card:#FFFFFF; --ink:#16241E; --muted:#55615A; --line:#E2DED3; --green:#0B7A4B; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Atkinson Hyperlegible", system-ui, sans-serif; background:var(--paper); color:var(--ink); }
+  main { max-width:1180px; margin:0 auto; padding:40px 24px 80px; }
+  h1 { font-size:32px; margin:0 0 6px; }
+  p.lead { color:var(--muted); font-size:17px; margin:0 0 32px; max-width:70ch; line-height:1.55; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:28px; margin-bottom:24px; }
+  section.pick { outline:3px solid var(--green); outline-offset:-1px; }
+  h2 { margin:0 0 4px; font-size:24px; display:flex; gap:12px; align-items:center; }
+  .badge { font-size:14px; background:var(--green); color:#fff; border-radius:999px; padding:3px 12px; }
+  .why { color:var(--muted); margin:0 0 20px; line-height:1.5; max-width:80ch; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-end; }
+  .cell { display:flex; flex-direction:column; align-items:center; gap:8px; font-size:13px; color:var(--muted); }
+  .lockup { display:flex; align-items:center; gap:12px; font-weight:700; font-size:40px; letter-spacing:-0.5px; }
+  .lockup img { width:56px; height:56px; }
+  .dark { background:#0F1513; color:#EDF1EC; border-radius:14px; padding:14px 18px; }
+  .ios { overflow:hidden; border-radius:22.37%; box-shadow:0 1px 2px rgba(0,0,0,.18); }
+  .ios img { display:block; width:100%; height:100%; }
+  .adaptive { position:relative; overflow:hidden; }
+  .adaptive img { position:absolute; inset:0; width:100%; height:100%; }
+  .circle { border-radius:50%; }
+  .squircle { border-radius:30%; }
+  .mono { background:#DDE7E0; }
+  .mono img { filter:none; }
+  .fav { background:#fff; outline:1px solid var(--line); outline-offset:4px; border-radius:2px; }
+  .homescreen { display:grid; grid-template-columns:repeat(4, 60px); gap:18px 22px; padding:20px; border-radius:24px;
+    background:linear-gradient(160deg,#5b7b9a,#a8b9a5); }
+  .homescreen .ios { width:60px; height:60px; }
+  .homescreen .ghost { width:60px; height:60px; border-radius:22.37%; background:rgba(255,255,255,.35); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Mjeku: tre koncepte logoje</h1>
+  <p class="lead">Asnjë kryq i kuq, asnjë simbol i mbrojtur. Çdo koncept ka shenjën, ikonën për iOS (1024, pa transparencë) dhe ikonën adaptive për Android (108 dp, përmbajtja brenda rrethit 66 dp), plus provën në madhësi të vogla. Fjala "Mjeku" këtu është e shkruar me Atkinson Hyperlegible Bold (OFL); para përdorimit final shndërrohet në vija (outline).</p>
+
+  <section class="pick">
+    <h2>A. Etiketa <span class="badge">Zgjedhja ime</span></h2>
+    <p class="why">Etiketa e kutisë së barit me shiritin e gjelbër, e njëjta formë që del në çdo rresht bari në aplikacion, me një "M" të rrumbullakët brenda. Logoja dhe UI-ja flasin të njëjtën gjuhë: kush e sheh ikonën, e njeh menjëherë ekranin. E pjerrët −6°, si një etiketë e ngjitur me dorë, që i jep pak ngrohtësi pa u bërë lojë.</p>
+    <div class="row">
+      <div class="cell"><div class="lockup"><img src="a-etiketa-mark.svg" alt="">Mjeku</div>Logo horizontale</div>
+      <div class="cell"><div class="lockup dark"><img src="a-etiketa-mark.svg" alt="">Mjeku</div>Në sfond të errët</div>
+      <div class="cell"><div class="ios" style="width:180px;height:180px"><img src="a-etiketa-ios.svg" alt="Ikona iOS"></div>iOS 180</div>
+      <div class="cell"><div class="ios" style="width:60px;height:60px"><img src="a-etiketa-ios.svg" alt=""></div>60</div>
+      <div class="cell"><div class="ios" style="width:29px;height:29px"><img src="a-etiketa-ios.svg" alt=""></div>29</div>
+      <div class="cell"><div class="adaptive circle" style="width:108px;height:108px;background:#0B7A4B"><img src="a-etiketa-android-foreground.svg" alt="Ikona Android"></div>Android rreth</div>
+      <div class="cell"><div class="adaptive squircle" style="width:108px;height:108px;background:#0B7A4B"><img src="a-etiketa-android-foreground.svg" alt=""></div>Android squircle</div>
+      <div class="cell"><div class="adaptive circle mono" style="width:108px;height:108px"><img src="a-etiketa-android-monochrome.svg" alt=""></div>Themed (mono)</div>
+      <div class="cell"><img class="fav" src="a-etiketa-favicon.svg" width="16" height="16" alt="">16 px (favicon)</div>
+      <div class="cell"><img class="fav" src="a-etiketa-mark.svg" width="32" height="32" alt="">32 px</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>B. Kapsula M</h2>
+    <p class="why">Dy kapsula në këmbë janë këmbët e shkronjës M, ndërsa V-ja në mes i bashkon. Gjysma e poshtme e çdo kapsule është e gjelbër. Lexohet si "M" edhe në 16 px dhe flet për barnat pa kryq. Rreziku: kapsulat janë motiv i shpeshtë te aplikacionet e barnatoreve.</p>
+    <div class="row">
+      <div class="cell"><div class="lockup"><img src="b-kapsula-mark.svg" alt="">Mjeku</div>Logo horizontale</div>
+      <div class="cell"><div class="lockup dark"><img src="b-kapsula-mark.svg" alt="">Mjeku</div>Në sfond të errët</div>
+      <div class="cell"><div class="ios" style="width:180px;height:180px"><img src="b-kapsula-ios.svg" alt="Ikona iOS"></div>iOS 180</div>
+      <div class="cell"><div class="ios" style="width:60px;height:60px"><img src="b-kapsula-ios.svg" alt=""></div>60</div>
+      <div class="cell"><div class="ios" style="width:29px;height:29px"><img src="b-kapsula-ios.svg" alt=""></div>29</div>
+      <div class="cell"><div class="adaptive circle" style="width:108px;height:108px;background:#F6F4EE;border:1px solid #E2DED3"><img src="b-kapsula-android-foreground.svg" alt="Ikona Android"></div>Android rreth</div>
+      <div class="cell"><div class="adaptive squircle" style="width:108px;height:108px;background:#F6F4EE;border:1px solid #E2DED3"><img src="b-kapsula-android-foreground.svg" alt=""></div>Android squircle</div>
+      <div class="cell"><div class="adaptive circle mono" style="width:108px;height:108px"><img src="b-kapsula-android-monochrome.svg" alt=""></div>Themed (mono)</div>
+      <div class="cell"><img class="fav" src="b-kapsula-mark.svg" width="16" height="16" alt="">16 px</div>
+      <div class="cell"><img class="fav" src="b-kapsula-mark.svg" width="32" height="32" alt="">32 px</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>C. Pika</h2>
+    <p class="why">Një shenjë vendndodhjeje me një kapsulë brenda: "bari, afër teje". Më e qarta për idenë e produktit dhe më e forta në ekranin kryesor (jeshile e ndezur mbi të errët). Rreziku: pin + pilulë është zgjidhja e parë që i vjen në mend kujtdo për një "gjej barnatoren", ndaj dallohet më pak.</p>
+    <div class="row">
+      <div class="cell"><div class="lockup"><img src="c-pika-mark.svg" alt="">Mjeku</div>Logo horizontale</div>
+      <div class="cell"><div class="lockup dark"><img src="c-pika-mark.svg" alt="">Mjeku</div>Në sfond të errët</div>
+      <div class="cell"><div class="ios" style="width:180px;height:180px"><img src="c-pika-ios.svg" alt="Ikona iOS"></div>iOS 180</div>
+      <div class="cell"><div class="ios" style="width:60px;height:60px"><img src="c-pika-ios.svg" alt=""></div>60</div>
+      <div class="cell"><div class="ios" style="width:29px;height:29px"><img src="c-pika-ios.svg" alt=""></div>29</div>
+      <div class="cell"><div class="adaptive circle" style="width:108px;height:108px;background:#16241E"><img src="c-pika-android-foreground.svg" alt="Ikona Android"></div>Android rreth</div>
+      <div class="cell"><div class="adaptive squircle" style="width:108px;height:108px;background:#16241E"><img src="c-pika-android-foreground.svg" alt=""></div>Android squircle</div>
+      <div class="cell"><div class="adaptive circle mono" style="width:108px;height:108px"><img src="c-pika-android-monochrome.svg" alt=""></div>Themed (mono)</div>
+      <div class="cell"><img class="fav" src="c-pika-mark.svg" width="16" height="16" alt="">16 px</div>
+      <div class="cell"><img class="fav" src="c-pika-mark.svg" width="32" height="32" alt="">32 px</div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Prova në ekranin kryesor</h2>
+    <p class="why">Të treja në 60 px mes ikonave të tjera.</p>
+    <div class="homescreen">
+      <div class="ghost"></div><div class="ios"><img src="a-etiketa-ios.svg" alt="A"></div><div class="ghost"></div><div class="ios"><img src="b-kapsula-ios.svg" alt="B"></div>
+      <div class="ghost"></div><div class="ghost"></div><div class="ios"><img src="c-pika-ios.svg" alt="C"></div><div class="ghost"></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
