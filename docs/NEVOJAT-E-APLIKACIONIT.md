@@ -48,7 +48,7 @@ Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `
 
 **`reserve(input)`** · MVP 3
 Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga sesioni). Kthen: rezervimin e ri (`id`, `code`, `status: 'pending'`, `createdAt`).
-Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`.
+Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
 
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
@@ -64,7 +64,7 @@ Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). B�
 
 **`handOverReservation(id, code)`** · MVP 11
 Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Në Supabase kodi kërkohet dhe e kontrollon serveri:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Demo ende pranon thirrjen pa kod, sepse ekranet e dorëzimit e dërgojnë vetëm `id`; kur ta dërgojnë kodin, demo duhet ta kërkojë edhe ajo.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Kodi kërkohet gjithmonë, edhe në demo:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Ekrani i dorëzimit e kërkon kodin nga farmacisti kur nuk ka ardhur nga fusha "Dorëzo me kod".
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
@@ -207,8 +207,8 @@ Rregulla: vetëm admini.
 Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
 
 **`approveVerification(kind, id, checks)`** · MVP 14
-Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet.
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'` ose `'needs-location'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
 
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.
@@ -301,7 +301,7 @@ Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexoj
 
 2. Kodi i marrjes: e kontrollon serveri te `handOverReservation`, apo mjafton që barnatorja ta gjejë rezervimin me kodin nga lista e saj?
 
-   **Përgjigje (propozim, për rishikim nga Hata):** `find_reservation_by_code` kërkon kodin te rezervimet e konfirmuara dhe të paskaduara të barnatores së kyçur. `hand_over_reservation(p_id, p_code)` e kërkon kodin dhe e kontrollon gjithmonë: pa kod, me kod bosh ose të gabuar kthen `'not-allowed'`. Serveri kontrollon edhe barnatoren, statusin, afatin dhe stokun. Kujdes: për sa kohë lista e rezervimeve të barnatores kthen kodet, kontrolli mbron nga dorëzimi i rezervimit të gabuar ose të pakonfirmuar, por nuk provon që pacienti e tregoi kodin. Që të provojë, ekrani duhet të përdorë `find_reservation_by_code` dhe lista të mos i kthejë më kodet.
+   **Përgjigje (propozim, për rishikim nga Hata):** `find_reservation_by_code` kërkon kodin te rezervimet e konfirmuara dhe të paskaduara të barnatores së kyçur. `hand_over_reservation(p_id, p_code)` e kërkon kodin dhe e kontrollon gjithmonë: pa kod, me kod bosh ose të gabuar kthen `'not-allowed'`. Serveri kontrollon edhe barnatoren, statusin, afatin dhe stokun. **Vendosur (17 dhjetor 2026):** lista e barnatores nuk i kthen më kodet, dhe ekrani përdor `find_reservation_by_code`. Kështu dorëzimi provon që pacienti e tregoi kodin.
 
 3. "E kemi" që vendos stok 1: e mbajmë edhe në backend, apo barnatorja e përditëson stokun vetë?
 
@@ -403,7 +403,7 @@ Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën n
 
 **`setProfileLocation(kind, id, lat, lng)`**
 Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: Vetëm admini i kyçur. Konfirmon koordinatat dhe shënon veprimin në audit.
+Rregulla: Vetëm admini i kyçur. Konfirmon koordinatat dhe shënon veprimin në audit. Duhet thirrur para `approveVerification`.
 
 **`restoreSession()`**
 Merr: asgjë. Kthen: profilin e sesionit të ruajtur ose `null`.

@@ -6,7 +6,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/Field';
 import { Button, Card, Chip, Eyebrow, Icon, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { approveVerification, getVerification, rejectVerification, type VerificationKind } from '@/data/api';
+import {
+  approveVerification,
+  getVerification,
+  rejectVerification,
+  setProfileLocation,
+  validCoordinates,
+  type VerificationKind,
+} from '@/data/api';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
@@ -15,6 +22,18 @@ import { f, makeStyles, useColors } from '@/theme';
 const REASONS = ['Licenca nuk lexohet', 'Nuk përputhet me regjistrin zyrtar', 'Licencë e skaduar', 'Dokument i gabuar'];
 
 const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 'doctor';
+
+/** "42.8914, 20.866" as copied from a map app (latitude first). */
+function parseCoords(text: string): { latitude: number; longitude: number } | null {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!m) return null;
+  const latitude = Number(m[1]);
+  const longitude = Number(m[2]);
+  return validCoordinates(latitude, longitude) ? { latitude, longitude } : null;
+}
+
+const showCoords = (lat?: number, lng?: number) =>
+  lat === undefined || lng === undefined ? '' : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
 export default function VerifyLicense() {
   const c = useColors();
@@ -28,6 +47,10 @@ export default function VerifyLicense() {
   const [address, setAddress] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  // null: show the confirmed or suggested point as it is.
+  const [coordsText, setCoordsText] = useState<string | null>(null);
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   if (!item) {
     return (
@@ -41,6 +64,28 @@ export default function VerifyLicense() {
   const registryLabel = isPharmacy ? 'Përputhet me regjistrin e AKPPM-së' : 'Përputhet me regjistrin e Odës së Mjekëve';
   const pending = item.status === 'pending';
 
+  const located = item.locationConfirmed && !editingLocation;
+  const coordsValue = coordsText ?? showCoords(item.latitude, item.longitude);
+
+  const confirmLocation = async () => {
+    const point = parseCoords(coordsValue);
+    if (!point) {
+      haptic.error();
+      setLocationError('Shkruaj gjerësinë dhe gjatësinë, p.sh. 42.89140, 20.86600.');
+      return;
+    }
+    const res = await setProfileLocation(item.kind, item.id, point.latitude, point.longitude);
+    if (res === 'ok') {
+      haptic.success();
+      setCoordsText(null);
+      setEditingLocation(false);
+      setLocationError(null);
+    } else {
+      haptic.error();
+      setLocationError('Vendndodhja nuk u ruajt. Provo përsëri.');
+    }
+  };
+
   const approve = async () => {
     const res = await approveVerification(item.kind, item.id, { registry, address });
     if (res === 'ok') {
@@ -48,6 +93,7 @@ export default function VerifyLicense() {
       router.back();
     } else {
       haptic.error();
+      if (res === 'needs-location') setLocationError('Konfirmo vendndodhjen në hartë para miratimit.');
     }
   };
 
@@ -113,6 +159,46 @@ export default function VerifyLicense() {
           {check(registryLabel, registry, setRegistry)}
           {check('Adresa u kontrollua në hartë', address, setAddress)}
 
+          <Card style={{ gap: 10 }}>
+            <View style={st.line}>
+              <Eyebrow>Vendndodhja në hartë</Eyebrow>
+              {item.locationConfirmed ? (
+                <Pill label="KONFIRMUAR" color={c.green} bg={c.greenSoft} />
+              ) : (
+                <Pill label="PA KONFIRMUAR" color={c.red} bg={c.redSoft} />
+              )}
+            </View>
+            {located ? (
+              <>
+                <Text style={[st.value, { textAlign: 'left' }]}>{showCoords(item.latitude, item.longitude)}</Text>
+                <Button label="Ndrysho" variant="ghost" small onPress={() => setEditingLocation(true)} />
+              </>
+            ) : (
+              <>
+                <Muted style={{ fontSize: 13 }}>
+                  {item.latitude !== undefined
+                    ? 'Pika e dërguar gjatë regjistrimit. Kontrolloje me adresën para se ta konfirmosh.'
+                    : 'Ngjite pikën nga harta (gjerësia, gjatësia). Pacientët e shohin profilin dhe distancën sipas saj.'}
+                </Muted>
+                <Field
+                  label="Koordinatat"
+                  value={coordsValue}
+                  onChangeText={(text) => {
+                    setCoordsText(text);
+                    setLocationError(null);
+                  }}
+                  placeholder="42.89140, 20.86600"
+                  keyboardType="numbers-and-punctuation"
+                  autoCorrect={false}
+                  invalid={!!locationError}
+                  returnKeyType="done"
+                />
+                <Button label="Konfirmo vendndodhjen" variant="ink" disabled={!coordsValue.trim()} onPress={() => void confirmLocation()} />
+              </>
+            )}
+            {locationError ? <Text style={st.err}>{locationError}</Text> : null}
+          </Card>
+
           {rejecting ? (
             <Card style={{ gap: 12 }}>
               <Eyebrow color={c.red}>Pse e refuzon?</Eyebrow>
@@ -128,9 +214,18 @@ export default function VerifyLicense() {
             </Card>
           ) : (
             <>
-              <Button label="Mirato" variant="green" disabled={!registry || !address} onPress={() => void approve()} />
+              <Button
+                label="Mirato"
+                variant="green"
+                disabled={!registry || !address || !item.locationConfirmed}
+                onPress={() => void approve()}
+              />
               <Button label="Refuzo" variant="danger" onPress={() => setRejecting(true)} />
-              {!registry || !address ? <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted> : null}
+              {!registry || !address ? (
+                <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted>
+              ) : !item.locationConfirmed ? (
+                <Muted style={{ textAlign: 'center' }}>Konfirmo vendndodhjen para se ta miratosh.</Muted>
+              ) : null}
             </>
           )}
         </>
@@ -181,5 +276,6 @@ const useStyles = makeStyles((c) =>
     },
     checkText: { fontFamily: f.bodyBold, fontSize: 16, color: c.ink, flex: 1 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    err: { fontFamily: f.body, fontSize: 15, color: c.red },
   }),
 );

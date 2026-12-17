@@ -25,6 +25,15 @@ export const DOCTOR_COORDS: Record<string, Coords> = {
   d5: { latitude: 42.919, longitude: 20.87 }, // Rr. Shemsi Ahmeti
 };
 
+/** Points the pending demo registrations sent at signup. The admin confirms them before approving. */
+export const SUGGESTED_COORDS: Record<string, Coords> = {
+  ph6: { latitude: 42.8911, longitude: 20.8412 },
+  ph7: { latitude: 42.8922, longitude: 20.8653 },
+  ph8: { latitude: 42.8241, longitude: 20.9676 },
+  d6: { latitude: 42.8851, longitude: 20.8598 },
+  d7: { latitude: 42.8792, longitude: 20.8744 },
+};
+
 const liveCoords = new Map<string, Coords | undefined>();
 
 export function clearLiveCoords() {

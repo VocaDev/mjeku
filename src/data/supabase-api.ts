@@ -126,6 +126,7 @@ const ZERO_ADMIN: AdminSummary = {
   pendingPharmacies: 0, pendingDoctors: 0, activePharmacies: 0, activeDoctors: 0, openRequests: 0, medicines: 0,
 };
 const ACTIONS = ['ok', 'not-allowed'] as const;
+const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
 const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
 export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
@@ -322,7 +323,7 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     cancelReservation(id) { return action('cancel_reservation', { p_id: id }); },
     async handOverReservation(id, code) {
       // The server only hands a reservation over with its pickup code, so without one there is nothing to ask.
-      const pickupCode = code?.trim();
+      const pickupCode = code.trim();
       if (!pickupCode) return 'not-allowed';
       return action('hand_over_reservation', { p_id: id, p_code: pickupCode });
     },
@@ -566,7 +567,8 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     },
     async approveVerification(kind, id, checks) {
       if (!checks.registry || !checks.address) return 'not-allowed';
-      return action('approve_verification', { p_kind: kind, p_id: id, p_registry: checks.registry, p_address: checks.address });
+      return writeChoice('approve_verification',
+        { p_kind: kind, p_id: id, p_registry: checks.registry, p_address: checks.address }, APPROVALS);
     },
     async rejectVerification(kind, id, reason) {
       if (!reason.trim()) return 'not-allowed';

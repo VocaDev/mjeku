@@ -116,6 +116,7 @@ export type {
   Reservation,
   ReservationStatus,
   ActionResult,
+  ApproveResult,
   MedicineHit,
   PharmacyAvailability,
   ReserveInput,
@@ -155,7 +156,7 @@ export type {
   DataErrorCode,
   DataSource,
 } from './data-contract';
-export { DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, startOfDay } from './data-contract';
+export { DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, startOfDay, validCoordinates } from './data-contract';
 export { ROLE_LABEL, looksLikeEmail, type Role } from '../config/test-users';
 export { NEWS_SOURCES, SCOPE_LABEL, type NewsItem, type NewsScope } from './news';
 export { useNews } from './useNews';
