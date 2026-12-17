@@ -4,7 +4,7 @@
 
 `src/data/api.ts` zgjedh mes `demo-api.ts` dhe `supabase-api.ts`. Demo është parazgjedhja. `src/auth/AuthContext.tsx` rikthen dhe ndjek sesionin në modalitetin Supabase. Në `supabase/` ka pesë migrime, të dhëna demo dhe një provë për rregullat dhe RLS.
 
-SQL-i ende s’është analizuar nga PostgreSQL apo ekzekutuar në ndonjë bazë. Provoje së pari në një projekt provizor ose staging dhe pastaj ekzekuto `supabase/tests/rules_and_rls.sql`. Mund të dalin gabime që duhen zgjidhur para prodhimit. Edhe modaliteti Supabase ende s’është provuar kundër një projekti real.
+Migrimet, seed-i dhe `supabase/tests/rules_and_rls.sql` ekzekutohen në CI për çdo PR, në një databazë të re Supabase (shih `supabase/README.md`). Modaliteti Supabase i aplikacionit ende s’është provuar kundër një projekti real, prandaj provoje së pari në staging.
 
 ## 2. Paketat dhe klienti
 
@@ -124,7 +124,7 @@ Krijo fillimisht projektin e provës me rajonin **Central EU (Frankfurt), `eu-ce
 
 Zgjidh njërën nga dy mënyrat për një projekt të ri:
 
-- **CLI**. Nga rrënja e projektit, nëse mungon `supabase/config.toml`, bëj `supabase init`. Hyr me `supabase login` nëse duhet. Më pas:
+- **CLI**. `supabase/config.toml` është në repo. Nga rrënja e projektit hyr me `supabase login` nëse duhet. Më pas:
   ```sh
   supabase link --project-ref <PROJECT_REF>
   supabase db push
