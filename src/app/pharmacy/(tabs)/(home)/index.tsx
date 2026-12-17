@@ -136,7 +136,7 @@ export default function PharmacyDashboard() {
               <View style={{ flex: 1 }}>
                 <Text style={st.medNameSmall}>{r.medicine.name}</Text>
                 <Muted>
-                  {r.patientName} · kodi {r.code}
+                  {r.patientName} · {r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër'}
                 </Muted>
               </View>
               <ReservationPill status={r.status} />

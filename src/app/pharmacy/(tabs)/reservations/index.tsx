@@ -9,6 +9,7 @@ import { Button, Card, Empty, Muted, Screen, SectionTitle, Skeleton } from '@/co
 import {
   cancelReservation,
   confirmReservation,
+  findReservationByCode,
   isOpenReservation,
   listPharmacyReservations,
   rejectReservation,
@@ -51,7 +52,9 @@ export default function PharmacyReservations() {
     .filter((r) => !isOpenReservation(r))
     .sort((a, b) => (b.closedAt ?? b.createdAt) - (a.closedAt ?? a.createdAt));
 
-  const handover = (id: string) => router.push({ pathname: '/pharmacy/handover', params: { id } });
+  // Without a code the sheet asks for it: the pharmacy only learns the code from the patient.
+  const handover = (id: string, pickupCode?: string) =>
+    router.push({ pathname: '/pharmacy/handover', params: pickupCode ? { id, code: pickupCode } : { id } });
 
   const confirm = async (r: ReservationDetail) => {
     const result = await confirmReservation(r.id);
@@ -70,20 +73,21 @@ export default function PharmacyReservations() {
     void rejectReservation(r.id);
   };
 
-  const onCode = (text: string) => {
+  const onCode = async (text: string) => {
     const digits = text.replace(/\D/g, '').slice(0, 4);
     setCode(digits);
     setError(null);
     if (digits.length < 4) return;
-    const match = mine.find((r) => r.code === digits && isOpenReservation(r));
-    if (match?.status === 'confirmed') {
+    // The list carries no codes: the server looks the code up among this pharmacy's confirmed reservations.
+    const match = await findReservationByCode(phId, digits);
+    if (match) {
       haptic.tick();
       setCode('');
-      handover(match.id);
+      handover(match.id, digits);
       return;
     }
     haptic.error();
-    setError(match ? 'Ky rezervim ende nuk është konfirmuar.' : 'Asnjë rezervim i konfirmuar me këtë kod.');
+    setError('Asnjë rezervim i konfirmuar me këtë kod.');
   };
 
   const pendingCard = (r: ReservationDetail) => {
@@ -130,7 +134,7 @@ export default function PharmacyReservations() {
           style={{ gap: 4 }}
           onPress={() => handover(r.id)}
           onLongPress={() =>
-            showActions(`${med?.name} · ${r.code}`, [
+            showActions(`${med?.name} · ${r.patientName}`, [
               { label: 'Dorëzo', onPress: () => handover(r.id) },
               {
                 label: 'Anulo rezervimin',
@@ -152,7 +156,7 @@ export default function PharmacyReservations() {
           }>
           <View style={st.rowBetween}>
             <Text style={st.medName}>{med?.name}</Text>
-            <Text style={st.code}>{r.code}</Text>
+            {r.confirmedAt ? <Text style={st.meta}>{hhmm(r.confirmedAt)}</Text> : null}
           </View>
           <Muted>
             {med?.strength} · {r.patientName}
@@ -168,7 +172,7 @@ export default function PharmacyReservations() {
         <Text style={st.counterTitle}>Dorëzo me kod</Text>
         <TextInput
           value={code}
-          onChangeText={onCode}
+          onChangeText={(text) => void onCode(text)}
           placeholder="0000"
           placeholderTextColor={c.grey}
           keyboardType="number-pad"
@@ -211,7 +215,6 @@ const useStyles = makeStyles((c) =>
     medName: { fontFamily: f.display, fontSize: 20, color: c.ink, textTransform: 'uppercase', flex: 1 },
     medNameSmall: { fontFamily: f.display, fontSize: 18, color: c.ink, textTransform: 'uppercase' },
     meta: { fontFamily: f.body, fontSize: 14, color: c.muted },
-    code: { fontFamily: f.display, fontSize: 22, letterSpacing: 3, color: c.ink },
     pending: { borderLeftWidth: 6, borderLeftColor: c.amber, gap: 4 },
     hint: { fontFamily: f.body, fontSize: 14, color: c.muted, flexShrink: 1 },
     actions: { flexDirection: 'row', gap: 10, marginTop: 8 },

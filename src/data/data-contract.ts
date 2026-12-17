@@ -101,6 +101,10 @@ export type Doctor = {
 export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired';
 export type Reservation = {
   id: string;
+  /**
+   * The 4-digit pickup code. Only the patient sees it, and only once the pharmacy has confirmed; everyone else gets ''.
+   * The pharmacy learns it from the patient at the counter and looks the reservation up with findReservationByCode.
+   */
   code: string;
   medId: string;
   pharmacyId: string;
@@ -357,9 +361,17 @@ export type VerificationItem = {
   decidedAt?: number;
   /** Why it was refused. */
   note?: string;
+  /** Whether the admin has confirmed the map location. Approval waits for it. */
+  locationConfirmed: boolean;
+  /** The confirmed point, or the one suggested at signup. Missing when there is neither. */
+  latitude?: number;
+  longitude?: number;
 };
 
 export type VerificationChecks = { registry: boolean; address: boolean };
+
+/** `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. */
+export type ApproveResult = ActionResult | 'needs-location';
 
 export type AdminSummary = {
   pendingPharmacies: number;
@@ -466,12 +478,8 @@ export interface DataSource {
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;
   cancelReservation(id: string, by?: 'patient' | 'pharmacy'): Promise<ActionResult>;
-  /**
-   * Supabase hands a reservation over only with its pickup code (a missing or wrong code gives 'not-allowed').
-   * Demo still accepts a missing code, because the handover screens call this with the id only. Once they pass the
-   * code the pharmacist entered, the demo should require it too.
-   */
-  handOverReservation(id: string, code?: string): Promise<ActionResult>;
+  /** Hands a reservation over only with the pickup code the patient told the pharmacist; a wrong code gives 'not-allowed'. */
+  handOverReservation(id: string, code: string): Promise<ActionResult>;
   expireReservations(now?: number): Promise<number>;
   getReservation(id: string): Promise<ReservationDetail | null>;
   listPatientReservations(patientId: string): Promise<ReservationDetail[]>;
@@ -513,7 +521,7 @@ export interface DataSource {
     kind: VerificationKind,
     id: string,
     checks: VerificationChecks,
-  ): Promise<ActionResult>;
+  ): Promise<ApproveResult>;
   rejectVerification(kind: VerificationKind, id: string, reason: string): Promise<ActionResult>;
   getAdminSummary(): Promise<AdminSummary>;
   addMedicine(input: MedicineInput): Promise<MedicineWrite>;

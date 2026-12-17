@@ -110,13 +110,19 @@ begin
   if public.approve_verification('pharmacy', v_ph_a, true, false) is distinct from 'not-allowed' then
     raise exception 'approval missing a check succeeded';
   end if;
-  if public.approve_verification('pharmacy', v_ph_a, true, true) is distinct from 'ok' then
-    raise exception 'pharmacy A approval failed';
+  -- Approval waits for a confirmed map location: no provider is ever public at the city-centre fallback.
+  if public.approve_verification('pharmacy', v_ph_a, true, true) is distinct from 'needs-location'
+    or public.approve_verification('pharmacy', v_ph_b, true, true) is distinct from 'needs-location'
+    or public.approve_verification('doctor', v_doc_b, true, true) is distinct from 'needs-location'
+    or public.get_pharmacy(v_ph_a)->>'verification' is distinct from 'pending' then
+    raise exception 'a provider without a confirmed location was approved';
   end if;
-  if public.approve_verification('pharmacy', v_ph_b, true, true) is distinct from 'ok'
-    or public.approve_verification('doctor', v_doc_a, true, true) is distinct from 'ok'
-    or public.approve_verification('doctor', v_doc_b, true, true) is distinct from 'ok' then
-    raise exception 'provider approval failed';
+  -- Signup coordinates are offered to the admin, the fallback is not, and neither is used for distances yet.
+  if public.get_verification('pharmacy', v_ph_a)->>'locationConfirmed' is distinct from 'false'
+    or public.get_verification('pharmacy', v_ph_a)->'latitude' is distinct from '41'::jsonb
+    or public.get_verification('pharmacy', v_ph_a)->'longitude' is distinct from '21'::jsonb
+    or public.get_verification('pharmacy', v_ph_b) ?| array['latitude', 'longitude'] then
+    raise exception 'admin queue location suggestion is wrong';
   end if;
   v_ph := public.get_pharmacy(v_ph_a, 42.8914, 20.866);
   v_doc := public.get_doctor(v_doc_a, 42.8914, 20.866);
@@ -125,8 +131,25 @@ begin
     raise exception 'unconfirmed provider coordinates were used';
   end if;
   if public.set_profile_location('pharmacy', v_ph_a, 42.891, 20.866) is distinct from 'ok'
-    or public.set_profile_location('doctor', v_doc_a, 42.892, 20.867) is distinct from 'ok' then
+    or public.set_profile_location('pharmacy', v_ph_b, 42.9, 20.87) is distinct from 'ok'
+    or public.set_profile_location('doctor', v_doc_a, 42.892, 20.867) is distinct from 'ok'
+    or public.set_profile_location('doctor', v_doc_b, 42.893, 20.868) is distinct from 'ok' then
     raise exception 'provider location confirmation failed';
+  end if;
+  if public.get_verification('pharmacy', v_ph_a)->>'locationConfirmed' is distinct from 'true' then
+    raise exception 'admin queue did not show the confirmed location';
+  end if;
+  if public.approve_verification('pharmacy', v_ph_a, true, true) is distinct from 'ok' then
+    raise exception 'pharmacy A approval failed';
+  end if;
+  if public.approve_verification('pharmacy', v_ph_b, true, true) is distinct from 'ok'
+    or public.approve_verification('doctor', v_doc_a, true, true) is distinct from 'ok'
+    or public.approve_verification('doctor', v_doc_b, true, true) is distinct from 'ok' then
+    raise exception 'provider approval failed';
+  end if;
+  -- Refusing needs no location.
+  if public.reject_verification('pharmacy', current_setting('mjeku_test.ph_pending')::uuid, '  ') is distinct from 'not-allowed' then
+    raise exception 'a refusal without a reason succeeded';
   end if;
   if public.list_audit_logs() = '[]'::jsonb then raise exception 'admin cannot read audit events'; end if;
   if public.get_verification('pharmacy', v_ph_a)->>'licenseNumber' is distinct from 'test-pa' then
@@ -185,12 +208,12 @@ begin
     or public.get_doctor(current_setting('mjeku_test.doc_a')::uuid)->'longitude' is distinct from '20.867'::jsonb then
     raise exception 'guest map fields or null availability are wrong';
   end if;
-  if not exists (select 1 from jsonb_array_elements(public.nearby_pharmacies()) as nearby
-    where nearby->'pharmacy'->>'id' = current_setting('mjeku_test.ph_b')
-      and not (nearby->'pharmacy' ?| array['latitude', 'longitude'])
-      and nearby->>'latitude' is null and nearby->>'longitude' is null)
-    or public.get_doctor(current_setting('mjeku_test.doc_b')::uuid) ?| array['latitude', 'longitude'] then
-    raise exception 'an unconfirmed provider exposed coordinates';
+  if exists (select 1 from jsonb_array_elements(public.nearby_pharmacies()) as nearby
+    where nearby->'pharmacy'->>'id' = current_setting('mjeku_test.ph_pending'))
+    or exists (select 1 from jsonb_array_elements(public.nearby_pharmacies()) as nearby
+      where nearby->'pharmacy'->>'id' = current_setting('mjeku_test.ph_b')
+        and nearby->'pharmacy'->'latitude' is distinct from '42.9'::jsonb) then
+    raise exception 'a pending pharmacy was listed or a confirmed one lost its coordinates';
   end if;
   begin
     perform public.reserve(v_med::uuid, current_setting('mjeku_test.ph_a')::uuid, 'self');
@@ -242,6 +265,11 @@ begin
   if v_res->>'status' is distinct from 'pending' or v_res->>'patientName' is distinct from 'Arbër D.'
     or public.reserve(v_med, v_ph, 'other')->>'id' is distinct from v_res->>'id' then
     raise exception 'reservation creation, name snapshot or idempotency failed';
+  end if;
+  -- Before the pharmacy confirms, the patient has no code to show.
+  if v_res->>'code' is distinct from '' or public.get_reservation((v_res->>'id')::uuid)->>'code' is distinct from ''
+    or exists (select 1 from jsonb_array_elements(public.list_patient_reservations()) as mine where mine->>'code' <> '') then
+    raise exception 'patient saw the pickup code of a pending reservation';
   end if;
   perform set_config('mjeku_test.res_a', v_res->>'id', true);
 
@@ -351,8 +379,11 @@ begin
     raise exception 'oversized stock query was not truncated';
   end if;
   if public.confirm_reservation(v_res_a) is distinct from 'ok' then raise exception 'first last-box confirm failed'; end if;
-  if public.find_reservation_by_code(v_ph, (public.get_reservation(v_res_a)->>'code') || '0') is not null then
-    raise exception 'oversized pickup code was accepted';
+  -- The pharmacy learns the code only from the patient at the counter.
+  if public.get_reservation(v_res_a)->>'code' is distinct from ''
+    or exists (select 1 from jsonb_array_elements(public.list_pharmacy_reservations(v_ph)) as listed
+      where listed->>'code' <> '') then
+    raise exception 'pharmacy could read a pickup code';
   end if;
   if public.confirm_reservation(v_res_b) is distinct from 'no-stock' then raise exception 'second last-box confirm succeeded'; end if;
   if public.set_stock(v_ph, v_med, -10) is distinct from 1 or public.adjust_stock(v_ph, v_med, -1) is distinct from 1
@@ -373,6 +404,10 @@ begin
   update public.reservations as r set created_at = now() - interval '3 hours',
     confirmed_at = now() - interval '2 hours 1 minute', expires_at = now() - interval '1 minute'
     where r.id = v_id;
+  -- The test plays the patient who reads out the code; API roles cannot read it from the pharmacy side.
+  perform set_config('mjeku_test.code_a', r.code, true) from public.reservations as r where r.id = v_id;
+  perform set_config('mjeku_test.code_b', r.code, true) from public.reservations as r
+    where r.id = current_setting('mjeku_test.res_b')::uuid;
   begin
     update public.inventory_movements as h set by_label = 'Tampered'
       where h.medicine_id = current_setting('mjeku_test.med')::uuid;
@@ -392,12 +427,18 @@ declare
   v_free text;
 begin
   -- Even with the right code, a hold that has run out cannot be handed over.
-  if public.hand_over_reservation(v_res_a, public.get_reservation(v_res_a)->>'code') is distinct from 'not-allowed'
+  if public.hand_over_reservation(v_res_a, current_setting('mjeku_test.code_a')) is distinct from 'not-allowed'
     or public.get_reservation(v_res_a)->>'freeUnits' is distinct from '1' then
     raise exception 'late cron blocked stock or allowed expired handover';
   end if;
   if public.confirm_reservation(v_res_b) is distinct from 'ok' then
     raise exception 'expired hold prevented another confirmation';
+  end if;
+  -- The pharmacy finds the reservation with the code the patient tells it, and only with that code.
+  if public.find_reservation_by_code(v_ph, current_setting('mjeku_test.code_b'))->>'id' is distinct from v_res_b::text
+    or public.find_reservation_by_code(v_ph, current_setting('mjeku_test.code_b'))->>'code' is distinct from ''
+    or public.find_reservation_by_code(v_ph, current_setting('mjeku_test.code_b') || '0') is not null then
+    raise exception 'finding a reservation by its pickup code failed';
   end if;
   -- Pickup codes run from 1000 to 9999, so '0000' is never the real one.
   v_free := public.get_reservation(v_res_b)->>'freeUnits';
@@ -415,7 +456,7 @@ begin
       where movement->>'reason' = 'handover') then
     raise exception 'a refused handover changed the reservation, the stock or the history';
   end if;
-  if public.hand_over_reservation(v_res_b, public.get_reservation(v_res_b)->>'code') is distinct from 'ok' then
+  if public.hand_over_reservation(v_res_b, current_setting('mjeku_test.code_b')) is distinct from 'ok' then
     raise exception 'handover with the right code failed';
   end if;
   if public.answer_request(current_setting('mjeku_test.req_a')::uuid, v_ph, 'has') is distinct from 'ok'
@@ -423,6 +464,17 @@ begin
   if not exists (select 1 from jsonb_array_elements(public.list_stock_history(v_ph)) as movement
     where movement->>'reason' = 'request' and movement->>'before' = '0' and movement->>'after' = '1')
     then raise exception 'request answer did not put one box in stock and record history'; end if;
+end;
+$$;
+
+-- Once the pharmacy has confirmed, the patient sees the code it has to show.
+set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}';
+do $$
+begin
+  if public.get_reservation(current_setting('mjeku_test.res_b')::uuid)->>'code'
+      is distinct from current_setting('mjeku_test.code_b') then
+    raise exception 'patient did not see the pickup code of a confirmed reservation';
+  end if;
 end;
 $$;
 
