@@ -11,6 +11,7 @@ import {routes} from './routes.js'
 import {account} from './account.js'
 import {check,text} from './support.js'
 import {existsSync} from 'node:fs'
+import {reviewDatabase} from './review.js'
 import {seed} from './sample.js'
 const random=()=>randomBytes(32).toString('hex')
 const digest=v=>createHash('sha256').update(v).digest('hex')
@@ -24,7 +25,7 @@ const native=['capacitor://localhost','https://localhost']
 const agent=req=>(req.get('user-agent')||'').slice(0,200)
 // Email goes through SMTP when it is configured. Tests pass their own function.
 const smtp=process.env.SMTP_URL&&process.env.MAIL_FROM?m=>nodemailer.createTransport(process.env.SMTP_URL).sendMail({...m,from:process.env.MAIL_FROM}):null
-export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_DIR||'./data',port=Number(process.env.PORT||3000),host=process.env.HOST||'127.0.0.1',mail=smtp,preview=false}={}){
+export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_DIR||'./data',port=Number(process.env.PORT||3000),host=process.env.HOST||'127.0.0.1',mail=smtp,preview=false,review=process.env.RENDER_EXTERNAL_HOSTNAME==='mjeku-demo.onrender.com'||process.env.RENDER_EXTERNAL_URL==='https://mjeku-demo.onrender.com'}={}){
  // The preview is local only: its own PGlite folder, loopback, no external database.
  if(preview&&(url||host!=='127.0.0.1'||!String(dir).startsWith('./.local/')))throw Error('Prova punon vetëm lokalisht, me PGlite te ./.local/.')
  // Email verification can be required only where email can actually be sent.
@@ -36,10 +37,19 @@ export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_D
  // A page on another name that resolves to 127.0.0.1 (DNS rebinding) is refused.
  if(preview)app.use((req,res,next)=>req.hostname==='127.0.0.1'?next():res.sendStatus(403))
  app.use(helmet({contentSecurityPolicy:{directives:{'upgrade-insecure-requests':null,'img-src':["'self'",'data:','blob:','https:'],'script-src':["'self'","'wasm-unsafe-eval'"]}},strictTransportSecurity:secure}))
+ async function mountApi(app,{query:q,transaction:tx},demoRole='',root=''){
+ if(demoRole){
+  app.get('/',(req,res)=>res.sendFile(fileURLToPath(new URL('../web/index.html',import.meta.url))))
+  app.use('/api',(req,res,next)=>{
+   check(Date.now()<Date.parse('2027-01-06T00:00:00+01:00'),'Prova ka përfunduar.',410)
+   if(req.method!=='GET'&&/^\/account/i.test(req.path))return res.sendStatus(403)
+   next()
+  })
+ }
  app.use('/api',(req,res,next)=>{
   const origin=req.get('origin')
   res.set('Cache-Control','no-store')
-  req.native=!preview&&native.includes(origin)
+  req.native=!demoRole&&!preview&&native.includes(origin)
   if(req.native){
    res.set({'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Account','Access-Control-Allow-Methods':'GET, POST, OPTIONS'})
    if(req.method==='OPTIONS')return res.sendStatus(204)
@@ -51,7 +61,7 @@ export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_D
   next()
  },(req,res,next)=>express.json({limit:['/settings16','/report16'].includes(req.path)?'3mb':'48kb'})(req,res,next))
  app.use(['/api/collect','/api/order16'],rateLimit({windowMs:60000,limit:10,message:{error:'Provo më vonë.'}}))
- const cookie={httpOnly:true,sameSite:'strict',secure,path:'/api'}
+ const cookie={httpOnly:true,sameSite:'strict',secure,path:root+'/api'}
  // The health check does not touch the database, so a hosted database can sleep; /api/health/db checks it.
  app.get('/api/health',(req,res)=>res.json({ok:true}))
  app.get('/api/health/db',async(req,res)=>{await q('select 1');res.json({ok:true})})
@@ -70,6 +80,7 @@ export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_D
  app.use('/api/auth',rateLimit({windowMs:900000,limit:30,message:{error:'Provo përsëri më vonë.'}}))
  app.post('/api/auth/:action',async(req,res)=>{
   const a=req.params.action,b=req.body
+  if(demoRole&&a!=='logout')check(a==='login'&&b.role===demoRole&&b.email===demoRole+'@sample.invalid','Përdor llogarinë e provës.',403)
   if(a==='logout'){await q('delete from sessions where token=$1',req.token);return res.clearCookie('mj',cookie).json({})}
   const role=b.role,email=text(b.email,200).toLowerCase()
   check(['patient','doctor','pharmacy'].includes(role)&&/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email),'Kontrollo emailin dhe rolin.')
@@ -136,6 +147,7 @@ export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_D
  })
  app.use('/api',async(req,res,next)=>{
   const [user]=await q('select a.id,a.name,a.role,a.city,a.lat,a.lng,a.specialty,a.verification,a.email_verified is not null as email_verified,s.id as session from accounts a join sessions s on a.id=s.owner where s.token=$1 and s.expires>now()',req.token)
+  if(demoRole&&user)check(user.role===demoRole,'Hap modulin e duhur.',403)
   check(user,'Kyçu për të vazhduar.',401);check(!req.get('X-Account')||req.get('X-Account')===user.id,'Llogaria ndryshoi. Rifresko.',409);req.user=user
   // At most one write in five minutes per session, so reading the app does not keep writing.
   await q("update sessions set last_seen=now() where token=$1 and last_seen<now()-interval '5 minutes'",req.token)
@@ -143,6 +155,16 @@ export async function start({url=process.env.DATABASE_URL,dir=process.env.DATA_D
  })
  account(app,q,tx,{hash,derive,mail,digest,random})
  routes(app,q,tx)
+ }
+ await mountApi(app,db)
+ if(review&&!preview){
+  const isolated=await reviewDatabase(db)
+  for(const role of ['patient','doctor','pharmacy']){
+   const root='/prova/'+role,router=express.Router()
+   await mountApi(router,isolated,role,root)
+   app.use(root,router)
+  }
+ }
  app.use(express.static(fileURLToPath(new URL('../web',import.meta.url))))
  app.use((err,req,res,next)=>{
   if(err.code==='23505')return res.status(409).json({error:'Ky regjistrim ekziston ose orari është i zënë.'})

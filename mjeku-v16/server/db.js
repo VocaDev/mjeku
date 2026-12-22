@@ -32,9 +32,9 @@ export async function connect(url,dir,{migrate:apply=true}={}){
  const wrap=c=>async(sql,...args)=>(await c.query(sql,args)).rows
  const query=wrap(db)
  const transaction=async fn=>{
-  if(!url)return db.transaction(t=>fn(wrap(t)))
+  if(!url)return db.transaction(t=>fn(wrap(t),()=>migrate((sql,args)=>args?t.query(sql,args):t.exec(sql).then(r=>r.at(-1)??{rows:[]}))))
   const c=await db.connect()
-  try{await c.query('BEGIN');const out=await fn(wrap(c));await c.query('COMMIT');return out}
+  try{await c.query('BEGIN');const out=await fn(wrap(c),()=>migrate((sql,args)=>c.query(sql,args)));await c.query('COMMIT');return out}
   catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}
  }
  if(!apply){

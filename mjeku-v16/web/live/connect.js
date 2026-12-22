@@ -1,4 +1,6 @@
 'use strict'
+const demoRole16=location.pathname.match(/^\/prova\/(patient|doctor|pharmacy)\/?$/)?.[1]
+const demoRoot16=demoRole16?'/prova/'+demoRole16:''
 let live,reportVisit,authToken='',rev16=0,pending16=0,saving16=Promise.resolve(),busy16=false,changed16=0,saveError16
 const preview16=window.MJEKU_PREVIEW===true,native16=window.Capacitor?.isNativePlatform?.()
 const fmt16=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Belgrade',dateStyle:'short',timeStyle:'short'})
@@ -8,10 +10,10 @@ function kosovoTime(day,time){
  return new Date(local*2-Date.parse(fmt16.format(local).replace(' ','T')+':00Z')).toISOString()
 }
 async function api16(path,body){
- const res=await fetch((native16?window.MJEKU_API:'')+'/api/'+path,{cache:'no-store',method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(authToken?{Authorization:'Bearer '+authToken}:{}),...(live&&body?{'X-Account':live.user.id}:{})},body:JSON.stringify(body)})
+ const res=await fetch((native16?window.MJEKU_API:demoRoot16)+'/api/'+path,{cache:'no-store',method:body?'POST':'GET',headers:{...(body?{'Content-Type':'application/json'}:{}),...(authToken?{Authorization:'Bearer '+authToken}:{}),...(live&&body?{'X-Account':live.user.id}:{})},body:JSON.stringify(body)})
  const out=await res.json().catch(()=>({}))
  if(!res.ok){
-  if(live&&res.status===401)location.replace('/')
+  if(live&&res.status===401)location.replace(demoRoot16+'/')
   throw Object.assign(Error(out.error||'Kërkesa dështoi ('+res.status+').'),{status:res.status})
  }
  return out
@@ -128,7 +130,7 @@ function fill16(s){
 async function load16(first=false,poll=false){
  const epoch=changed16
  const s=await api16('state?v=16')
- if(live&&live.user.id!==s.user.id)return location.replace('/')
+ if(live&&live.user.id!==s.user.id)return location.replace(demoRoot16+'/')
  if(poll&&(epoch!==changed16||busy16||pending16||saveError16||$('#modal').open||document.activeElement.matches('input,select,textarea')||JSON.stringify(live)===JSON.stringify(s)))return
  const u=s.user
  if(u.role!=='patient'&&u.verification!=='verified'){
@@ -165,7 +167,7 @@ function liveChat(){
  return heading('Mesazhet','Bisedat e mia')+(!contact?list([],String,'Kontaktet shfaqen pas rezervimit të vizitës ose miratimit të recetës.'):'<div class="message-layout"><div class="card stack"><h3>Kontaktet</h3>'+[...peers].map(([id,name])=>btn(name,'contact',id,contact===id?'secondary':'quiet')).join('')+'</div><div class="card conversation"><b>'+E(peers.get(contact))+'</b><div class="messages">'+data.messages.filter(m=>[m.sender,m.recipient].includes(contact)).map(m=>'<div class="bubble '+(m.sender===me?'own':'')+'">'+E(m.body)+'</div>').join('')+'</div><form class="composer" data-form="message"><input required name="text" placeholder="Shkruaj një mesazh"><button class="primary">'+ic('Send')+'</button></form></div></div>')
 }
 function liveAction(a,key){
- if(a==='logout'){saving16.then(()=>api16('auth/logout',{})).then(()=>location.replace('/')).catch(show16);return true}
+ if(a==='logout'){saving16.then(()=>api16('auth/logout',{})).then(()=>location.replace(demoRoot16+'/')).catch(show16);return true}
  if(a==='security'){security16().catch(show16);return true}
  if(!live)return false
  const [id,next]=key.split('|')
@@ -221,6 +223,7 @@ function liveForm(kind,v){
 async function security16(){
  const a=await api16('account')
  modal('Siguria','<div class="stack"><b>'+E(a.email)+'</b><h3>Pajisjet e kyçura</h3>'+list(a.sessions,s=>row('Smartphone',s.agent||'Pajisja',new Date(s.last_seen).toLocaleString('sq'),s.current?badge('Këtu'):'<button class="quiet" data-end="'+E(s.id)+'">Mbyll</button>'))+'<h3>Kyçjet e fundit</h3>'+list(a.logins,l=>row('Clock',new Date(l.created).toLocaleString('sq'),l.success?'Me sukses':'Pa sukses'))+form('pass16',field('Fjalëkalimi aktual','current','password')+field('Fjalëkalimi i ri','password','password'),'Ndrysho fjalëkalimin')+'</div>')
+ if(demoRole16)$('form[data-form=pass16]')?.remove()
  for(const el of document.querySelectorAll('[data-end]'))el.onclick=()=>api16('account/revoke',{id:el.dataset.end}).then(security16).catch(show16)
 }
 async function start16(){
@@ -229,7 +232,7 @@ async function start16(){
   const r=new URLSearchParams(location.search).get('role')
   if(preview16&&Object.hasOwn(roles,r))authToken=(await api16('sample',{role:r})).token
   await load16(true)
- }catch(e){if(e.status!==401)show16(e)}
+ }catch(e){if(e.status!==401)show16(e);else if(demoRole16)loginFor(demoRole16,null)}
 }
 start16()
 setInterval(()=>{if(live&&!busy16&&!pending16&&!saveError16&&!document.hidden&&!$('#modal').open&&!['map','meds'].includes(page))load16(false,true).catch(show16)},15000)
