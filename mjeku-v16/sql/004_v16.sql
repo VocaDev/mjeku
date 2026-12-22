@@ -1,0 +1,10 @@
+create table if not exists ui16(owner uuid primary key references accounts,rev integer not null,settings jsonb not null);
+create table if not exists reports16(id uuid primary key default gen_random_uuid(),visit uuid not null references visits,body jsonb not null,created timestamptz default now());
+create table if not exists pickup16(rx uuid primary key references rx,code text not null,guide text);
+create table if not exists orders16(id uuid primary key default gen_random_uuid(),patient uuid references accounts,shop uuid references accounts,product text,qty int,total int,payment text,status text,code text,created timestamptz default now());
+create table if not exists requests16(id uuid primary key default gen_random_uuid(),patient uuid references accounts,shop uuid references accounts,product text,qty int,notes text,status text,reply text,created timestamptz default now());
+create table if not exists tasks16(id uuid primary key default gen_random_uuid(),sender uuid not null references accounts,recipient uuid not null references accounts,kind text,body text,reply text,created timestamptz default now());
+create index tasks16_recipient on tasks16(recipient);
+create table if not exists waiting16(id uuid primary key default gen_random_uuid(),patient uuid references accounts,doctor uuid references accounts,slot text,unique(patient,doctor));
+create table if not exists sharing16(patient uuid primary key references accounts,doctor uuid references accounts);
+create table if not exists transfers16(id uuid primary key default gen_random_uuid(),sender uuid not null references accounts,recipient uuid not null references accounts,product text not null,qty int not null check(qty>0),status text not null default 'pending',created timestamptz default now());
