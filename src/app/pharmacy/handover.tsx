@@ -5,6 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { closePharmacyScreen, PharmacyKeypad, PharmacyLabel, PharmacyMedicine, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { BigNumber, Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
+import { findReservationByCode, type ReservationDetail } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';
@@ -13,23 +14,39 @@ import { radius, type, useColors } from '@/theme';
 export default function Handover() {
   const c = useColors();
   const { id } = useLocalSearchParams<{ id?: string }>();
-  const { reservations, changeReservation } = usePharmacyWork();
+  const { phId, reservations, changeReservation } = usePharmacyWork();
   const pending = usePendingKeys();
   const [code, setCode] = useState('');
   const submitted = useRef(false);
   const now = useNow(1000);
   const close = () => closePharmacyScreen('/pharmacy/reservations');
   const active = (reservations.data ?? []).filter((r) => (!id || r.id === id) && !pending.has(reservationKey(r.id)));
+  // Opened from a card: the reservation is known, only the code is missing.
+  const target = id ? active.find((r) => r.id === id) : undefined;
   const entered = code.length === 4;
-  const coded = entered ? active.filter((r) => r.code === code) : [];
-  const match = coded.find((r) => r.status === 'confirmed' && (r.expiresAt === undefined || r.expiresAt > now));
-  const candidate = coded[0];
-  const error = entered && reservations.data && !match
-    ? candidate?.status === 'pending' ? "Ky rezervim ende s'është konfirmuar."
-      : candidate?.status === 'expired' || (candidate?.status === 'confirmed' && candidate.expiresAt !== undefined && candidate.expiresAt <= now)
-        ? 'Ky rezervim ka skaduar. Kontrollo rezervimet te lista.'
-        : "Ky kod s'përputhet. Kontrollo 4 shifrat."
-    : undefined;
+
+  // The pharmacy never receives a pickup code: the server looks the typed code up among this pharmacy's confirmed reservations.
+  const [lookup, setLookup] = useState<{ code: string; found: ReservationDetail | null; failed: boolean }>();
+  useEffect(() => {
+    if (code.length !== 4) return;
+    let live = true;
+    findReservationByCode(phId, code).then(
+      (found) => { if (live) setLookup({ code, found, failed: false }); },
+      () => { if (live) setLookup({ code, found: null, failed: true }); },
+    );
+    return () => { live = false; };
+  }, [code, phId]);
+  // An answer counts only for the code it was asked about.
+  const answer = entered && lookup?.code === code ? lookup : undefined;
+  const settled = answer !== undefined;
+  const found = answer?.found ?? null;
+  const usable = found && found.status === 'confirmed' && (found.expiresAt === undefined || found.expiresAt > now)
+    && !pending.has(reservationKey(found.id));
+  const match = usable && (!id || found.id === id) ? found : undefined;
+  const error = !settled ? undefined
+    : answer?.failed ? 'Kodi s’u kontrollua. Kontrollo internetin dhe provo përsëri.'
+      : usable && id && found.id !== id ? 'Ky kod nuk i përket këtij rezervimi.'
+        : 'Asnjë rezervim i konfirmuar me këtë kod.';
 
   useEffect(() => {
     if (error) haptic.error();
@@ -63,6 +80,12 @@ export default function Handover() {
       <Button label="Mbyll" variant="link" small onPress={close} style={{ alignSelf: 'flex-start', paddingHorizontal: 4 }}
         icon={<Icon ios="xmark" md="close" size={20} color={c.greenText} />} />
       <Title style={{ textAlign: 'center' }}>Kodi i pacientit</Title>
+      {target && !match ? (
+        <PharmacyLabel stripe={c.green}>
+          <PharmacyMedicine>{target.medicine.name} {target.medicine.strength}</PharmacyMedicine>
+          <Muted>{target.patientName}</Muted>
+        </PharmacyLabel>
+      ) : null}
       <View accessible accessibilityLabel={code ? 'Shifrat: ' + code.split('').join(' ') : 'Kodi ka katër shifra'}
         style={styles.code}>
         {[0, 1, 2, 3].map((i) => (

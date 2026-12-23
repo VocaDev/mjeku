@@ -1,10 +1,12 @@
 # Çfarë i duhet aplikacionit nga backend-i
 
-**Përditësuar:** 11 nëntor 2026 · **Nga:** Genti · **Për:** Hata · **Burimi:** `src/data/api.ts`
+**Përditësuar:** 30 nëntor 2026 · **Nga:** Genti · **Për:** Hata · **Burimi:** `src/data/api.ts`
 
 Aplikacioni lexon dhe shkruan të dhëna vetëm përmes funksioneve në `src/data/api.ts`. Sot ato përdorin të dhëna demo; kur skema jote të bëhet merge, ndryshon vetëm ai skedar dhe asnjë ekran. Ky dokument tregon, për çdo funksion, çfarë merr, çfarë kthen, çfarë rregullash duhet t'i mbajë dhe cilës pikë të MVP-së (1–15 te `PROPOZIMI-001.md`) i shërben.
 
 **Emrat, tabelat, politikat RLS dhe funksionet SQL i vendos Hata.** Ky dokument nuk e projekton skemën: tregon vetëm çfarë i duhet aplikacionit. Nëse një emër ose formë te `api.ts` e bën skemën më të thjeshtë, e ndryshojmë bashkë.
+
+Përditësimi i 30 nëntorit: teksti fillestar i kërkesave ruhet më poshtë. Tani `api.ts` zgjedh mes demo dhe Supabase. Për sjelljen e zbatuar, shih përgjigjet, funksionet e shtuara dhe [udhëzuesin e lidhjes](BACKEND.md).
 
 ## Rregullat e përgjithshme
 
@@ -46,7 +48,7 @@ Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `
 
 **`reserve(input)`** · MVP 3
 Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga sesioni). Kthen: rezervimin e ri (`id`, `code`, `status: 'pending'`, `createdAt`).
-Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`.
+Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
 
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
@@ -60,9 +62,9 @@ Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Bëhet `rejected`,
 Merr: id dhe `by` (`'patient'` ose `'pharmacy'`, parazgjedhje `'patient'`; aplikacioni e dërgon vetëm që të dijë kë ta njoftojë, me Supabase vjen nga sesioni). Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). Bëhet `cancelled`. Nëse ishte `confirmed`, copa mbajtur lirohet. Nuk anulohet pasi është `picked`, `rejected` ose `expired`.
 
-**`handOverReservation(id)`** · MVP 11
-Merr: id e rezervimit. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed`. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. Aplikacioni e gjen rezervimin me kodin nga lista e barnatores; nëse e do, kodi mund të kontrollohet edhe në server.
+**`handOverReservation(id, code)`** · MVP 11
+Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Kodi kërkohet gjithmonë, edhe në demo:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Ekrani i dorëzimit e kërkon kodin nga farmacisti kur nuk ka ardhur nga fusha "Dorëzo me kod".
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
@@ -205,8 +207,8 @@ Rregulla: vetëm admini.
 Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
 
 **`approveVerification(kind, id, checks)`** · MVP 14
-Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet.
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'` ose `'needs-location'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
 
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.
@@ -294,5 +296,131 @@ Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexoj
 ## Pyetje për Hatën
 
 1. Distanca: sot e llogarit aplikacioni (shih "Vendndodhja"). Propozimi ynë është që backend-i ta kthejë nga pozita e pacientit (`nearby_pharmacies()`). A e pranon Hata?
+
+   **Përgjigje (propozim, për rishikim nga Hata):** PostGIS e llogarit distancën në server. `nearby_pharmacies` dhe listat përdorin koordinatat e kërkimit ose qendrën e Mitrovicës kur mungojnë. Ofruesi pa koordinata të konfirmuara matet nga qendra dhe s’ka shënjues në hartë.
+
 2. Kodi i marrjes: e kontrollon serveri te `handOverReservation`, apo mjafton që barnatorja ta gjejë rezervimin me kodin nga lista e saj?
+
+   **Përgjigje (propozim, për rishikim nga Hata):** `find_reservation_by_code` kërkon kodin te rezervimet e konfirmuara dhe të paskaduara të barnatores së kyçur. `hand_over_reservation(p_id, p_code)` e kërkon kodin dhe e kontrollon gjithmonë: pa kod, me kod bosh ose të gabuar kthen `'not-allowed'`. Serveri kontrollon edhe barnatoren, statusin, afatin dhe stokun. **Vendosur (17 dhjetor 2026):** lista e barnatores nuk i kthen më kodet, dhe ekrani përdor `find_reservation_by_code`. Kështu dorëzimi provon që pacienti e tregoi kodin.
+
 3. "E kemi" që vendos stok 1: e mbajmë edhe në backend, apo barnatorja e përditëson stokun vetë?
+
+   **Përgjigje (propozim, për rishikim nga Hata):** Po. `answer_request` e ngre stokun fizik nga 0 në 1 për përgjigjen `has` dhe shton një hyrje `request` në historik, në të njëjtin transaksion. Stoku pozitiv mbetet siç është.
+
+## Funksionet e shtuara
+
+**`setDataLocation(coords)`**
+Merr: koordinatat ose `null`. Kthen: asgjë.
+Rregulla: Rifreskon listat me origjinën e re. Pa koordinata përdoret qendra e Mitrovicës.
+
+**`listPharmacyAvailability(pharmacyId)`**
+Merr: id e barnatores. Kthen: barnat me `qty` të lirë dhe `updatedAt` kur ka.
+Rregulla: Vetëm barnatore aktive dhe të verifikuara. Copat e mbajtura zbriten.
+
+**`adjustStock(pharmacyId, medId, delta, by?)`**
+Merr: barnatoren, barin dhe një ndryshim të plotë me shenjë. Kthen: sasinë e ruajtur.
+Rregulla: Ndryshimi zbatohet mbi stokun aktual. Sasia s’bie nën copat e mbajtura. Në Supabase emri vjen nga sesioni.
+
+**`setOnDuty(pharmacyId, onDuty)`**
+Merr: barnatoren dhe gjendjen e kujdestarisë. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vetëm farmacisti pronar i barnatores aktive.
+
+**`updatePharmacyContact(pharmacyId, contact)`**
+Merr: barnatoren, telefonin dhe orarin. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vetëm farmacisti pronar. Telefoni deri 40 shenja dhe orari deri 120.
+
+**`findReservationByCode(pharmacyId, code)`**
+Merr: barnatoren dhe kodin 4-shifror. Kthen: rezervimin ose `null`.
+Rregulla: Vetëm barnatorja pronare dhe e verifikuar, për rezervim të konfirmuar që ende s’ka skaduar.
+
+**`pickupQrPayload(reservation)`**
+Merr: `id` dhe `code`. Kthen: tekstin `mjeku:pickup:<id>:<code>`.
+Rregulla: Ekrani duhet ta shfaqë vetëm për rezervim të konfirmuar.
+
+**`parsePickupQr(text)`**
+Merr: tekstin e skanuar. Kthen: `{ id, code }` ose `null`.
+Rregulla: Kontrollon formatin dhe 4 shifrat. Dorëzimin e autorizon serveri.
+
+**`findMedicineByBarcode(barcode)`**
+Merr: barkodin si tekst. Kthen: barin përkatës ose `null`.
+Rregulla: Kërkim i saktë me 8–14 shifra.
+
+**`addMedicineBarcode(medicineId, barcode)`**
+Merr: barin dhe barkodin. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vetëm admini. Barkodi ka 8–14 shifra dhe i përket vetëm një bari.
+
+**`listFavorites()`**
+Merr: asgjë. Kthen: të preferuarat, më të rejat të parat.
+Rregulla: Llogaria sheh listën e vet. Mysafiri i mban përkohësisht në kujtesë.
+
+**`setFavorite(kind, targetId, on)`**
+Merr: llojin (`medicine`, `pharmacy`, `doctor`), id dhe gjendjen. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Për shtim, bari duhet të ekzistojë dhe ofruesi të jetë aktiv e i verifikuar.
+
+**`listRecentSearches()`**
+Merr: asgjë. Kthen: deri 10 kërkime, më të rejat të parat.
+Rregulla: Llogaria sheh listën e vet. Mysafiri i mban në kujtesë.
+
+**`addRecentSearch(query)`**
+Merr: tekstin e kërkimit. Kthen: `'ok'` ose `'not-allowed'` për tekst bosh.
+Rregulla: Deri 160 shenja. Një kërkim i përsëritur kalon në krye dhe mban vetëm një vend.
+
+**`clearRecentSearches()`**
+Merr: asgjë. Kthen: asgjë.
+Rregulla: Zbraz listën e llogarisë ose të mysafirit.
+
+**`addTimeOff(doctorId, start, end, note?)`**
+Merr: mjekun, intervalin në milisekonda dhe shënimin opsional. Kthen: `{ ok: true, id }` ose `{ ok: false, reason }`.
+Rregulla: Vetëm mjeku i vet. Një bllokim që prek termine aktive kthen `has-appointments`. Bllokimi heq orët përkatëse nga orët e lira.
+
+**`removeTimeOff(id)`**
+Merr: id e bllokimit. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vetëm mjeku i vet. Orët rishfaqen kur i lejon orari dhe s’ka termin tjetër.
+
+**`listTimeOff(doctorId, from, to)`**
+Merr: mjekun dhe intervalin. Kthen: bllokimet që prekin intervalin.
+Rregulla: Vetëm mjeku i vet.
+
+**`registerPushToken(token, platform)`**
+Merr: token-in dhe `ios`, `android` ose `web`. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Kërkon sesion dhe mban deri 10 token-ët më të rinj për llogari. Regjistrimi nuk dërgon push.
+
+**`unregisterPushToken(token)`**
+Merr: token-in e pajisjes. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vepron për llogarinë e kyçur.
+
+**`deleteAccount()`**
+Merr: asgjë. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Llogaria fshin veten dhe sesioni mbyllet. Skedarët e licencës hiqen manualisht. Historiku i stokut ruan emrin e farmacistit.
+
+**`updatePassword(newPassword)`**
+Merr: fjalëkalimin e ri. Kthen: `'ok'`, `'weak-password'` ose `'not-allowed'`.
+Rregulla: Kërkon sesion, përfshi sesionin e rikuperimit. Minimumi i aplikacionit është 6 shenja.
+
+**`uploadLicense(file)`**
+Merr: emrin, tipin MIME dhe përmbajtjen. Kthen: `'ok'`, `'invalid-file'` ose `'not-allowed'`.
+Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën në pritje. Ofruesi i refuzuar s’mund të ridorëzojë.
+
+**`setProfileLocation(kind, id, lat, lng)`**
+Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: Vetëm admini i kyçur. Konfirmon koordinatat dhe shënon veprimin në audit. Duhet thirrur para `approveVerification`.
+
+**`restoreSession()`**
+Merr: asgjë. Kthen: profilin e sesionit të ruajtur ose `null`.
+Rregulla: Në demo kthen `null`. Në Supabase lexon profilin e sesionit dhe mund të hedhë `DataError`.
+
+**`onSessionChange(listener)`**
+Merr: funksion që pranon `User | null`. Kthen: funksion për heqjen e abonimit.
+Rregulla: Në Supabase njofton për profilin aktiv ose daljen. Në demo nuk dërgon njoftime.
+
+**`recipientOf(user)`**
+Merr: përdoruesin. Kthen: `linkedId` kur ka, përndryshe `id`.
+Rregulla: Kështu njoftimet e ofruesve lidhen me barnatoren ose mjekun.
+
+**`DATA_SOURCE`** është `'demo'` ose `'supabase'`. Demo mbetet parazgjedhja.
+
+**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `not-signed-in`, `not-allowed`, `network`, `unknown` ose `confirm-email`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
+
+### Tipat e kontratës
+
+Tipat e tjerë që eksporton `api.ts` për hyrjet, rezultatet dhe listat janë `Appointment`, `AppointmentStatus`, `BookResult`, `ConfirmResult`, `License`, `MedRequest`, `Medicine`, `DayHours`, `MedicineInput`, `MedicineWrite`, `RemoveMedicineResult`, `SetHoursResult`, `StockMovement`, `StockReason`, `AppNotification`, `NotificationKind`, `VerificationKind`, `WorkingHours`, `Reservation`, `ReservationStatus`, `ActionResult`, `MedicineHit`, `PharmacyAvailability`, `ReserveInput`, `ReservationDetail`, `BroadcastInput`, `PatientRequest`, `PharmacyRequest`, `PatientSummary`, `PharmacySummary`, `StockLine`, `StockMovementDetail`, `DoctorListing`, `AppointmentDetail`, `BookInput`, `Credentials`, `SignInResult`, `RegisterInput`, `RegisterResult`, `RegisterProviderResult`, `RegisterPharmacyInput`, `RegisterDoctorInput`, `PasswordResetResult`, `VerificationItem`, `VerificationChecks`, `AdminSummary`, `PharmacyMedicineAvailability`, `PharmacyContact`, `FavoriteKind`, `Favorite`, `TimeOff`, `AddTimeOffResult`, `PushPlatform`, `UpdatePasswordResult`, `LicenseUpload`, `UploadLicenseResult`, `DataSource`, `Role`, `NewsItem`, `NewsScope`.

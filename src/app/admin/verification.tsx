@@ -9,7 +9,10 @@ import { verificationKey } from '@/components/admin/keys';
 import { Field } from '@/components/Field';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import { Body, Button, Card, Chip, Empty, ErrorState, Icon, Muted, Notice, Pill, Screen, Skeleton, Title } from '@/components/ui';
-import { approveVerification, getVerification, listVerifications, rejectVerification, type VerificationKind } from '@/data/api';
+import {
+  approveVerification, getVerification, listVerifications, rejectVerification, setProfileLocation, validCoordinates,
+  type VerificationKind,
+} from '@/data/api';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
@@ -18,6 +21,18 @@ import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 const REASONS = ['Licenca ka skaduar', 'Emri nuk përputhet', 'Dokumenti nuk lexohet'];
 
 const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 'doctor';
+
+/** "42.8914, 20.866" as copied from a map app (latitude first). */
+function parseCoords(text: string): { latitude: number; longitude: number } | null {
+  const m = /^\s*(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
+  if (!m) return null;
+  const latitude = Number(m[1]);
+  const longitude = Number(m[2]);
+  return validCoordinates(latitude, longitude) ? { latitude, longitude } : null;
+}
+
+const showCoords = (lat?: number, lng?: number) =>
+  lat === undefined || lng === undefined ? '' : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/verify'));
 
@@ -39,6 +54,10 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
   const [address, setAddress] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
+  // null: show the confirmed point, or the one suggested at signup, as it is.
+  const [coordsText, setCoordsText] = useState<string | null>(null);
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const waiting = queue?.filter((q) => !pendingKeys.has(verificationKey(q.kind, q.id))).length;
   const back = (
@@ -73,7 +92,33 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
   const key = verificationKey(item.kind, item.id);
   const deciding = pendingKeys.has(key);
   const pending = item.status === 'pending';
-  const ready = registry && address;
+  const located = item.locationConfirmed;
+  const ready = registry && address && located;
+  const showingPoint = located && !editingLocation;
+  const coordsValue = coordsText ?? showCoords(item.latitude, item.longitude);
+
+  const confirmLocation = async () => {
+    const point = parseCoords(coordsValue);
+    if (!point) {
+      haptic.error();
+      setLocationError('Shkruaj gjerësinë dhe gjatësinë, p.sh. 42.89140, 20.86600.');
+      return;
+    }
+    try {
+      if ((await setProfileLocation(item.kind, item.id, point.latitude, point.longitude)) === 'ok') {
+        haptic.success();
+        setCoordsText(null);
+        setEditingLocation(false);
+        setLocationError(null);
+        await refresh();
+        return;
+      }
+    } catch {
+      // Falls through to the message.
+    }
+    haptic.error();
+    setLocationError('Vendndodhja s’u ruajt. Provo përsëri.');
+  };
 
   const approve = () => {
     if (!ready) return;
@@ -83,7 +128,9 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
       pendingKeys: [key],
       commit: async () => {
         try {
-          if ((await approveVerification(item.kind, item.id, { registry, address })) === 'ok') return;
+          const res = await approveVerification(item.kind, item.id, { registry, address });
+          if (res === 'ok') return;
+          if (res === 'needs-location') return `${item.name} nuk u miratua: konfirmo vendndodhjen në hartë dhe provo përsëri.`;
         } catch {
           // The request comes back to the queue below.
         }
@@ -158,6 +205,46 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
           {check(registryLabel, registry, setRegistry)}
           {check(addressLabel, address, setAddress)}
 
+          <Card style={st.location}>
+            <View style={st.locationHead}>
+              <Body style={{ ...sys.bold, flexShrink: 1 }}>Vendndodhja në hartë</Body>
+              {located ? (
+                <Pill label="Konfirmuar" color={c.greenText} bg={c.greenSoft} />
+              ) : (
+                <Pill label="Pa konfirmuar" color={c.red} bg={c.redSoft} />
+              )}
+            </View>
+            {showingPoint ? (
+              <>
+                <Text style={st.coords} selectable>{showCoords(item.latitude, item.longitude)}</Text>
+                <Button label="Ndrysho" variant="ghost" small onPress={() => setEditingLocation(true)} style={st.locationButton} />
+              </>
+            ) : (
+              <>
+                <Muted>
+                  {item.latitude !== undefined
+                    ? 'Pika e dërguar gjatë regjistrimit. Krahasoje me adresën para se ta konfirmosh.'
+                    : 'Ngjite pikën nga harta (gjerësia, gjatësia). Pacientët e shohin profilin dhe distancën sipas saj.'}
+                </Muted>
+                <Field
+                  label="Koordinatat"
+                  value={coordsValue}
+                  onChangeText={(text) => {
+                    setCoordsText(text);
+                    setLocationError(null);
+                  }}
+                  placeholder="42.89140, 20.86600"
+                  keyboardType="numbers-and-punctuation"
+                  autoCorrect={false}
+                  invalid={!!locationError}
+                  returnKeyType="done"
+                />
+                <Button label="Konfirmo vendndodhjen" variant="ink" disabled={!coordsValue.trim()} onPress={() => void confirmLocation()} />
+              </>
+            )}
+            {locationError ? <Notice tone="error" text={locationError} /> : null}
+          </Card>
+
           {rejecting ? (
             <Card style={st.reject}>
               <Body style={{ ...sys.bold }}>Pse e refuzon?</Body>
@@ -174,7 +261,11 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
           ) : (
             <>
               <Button label="Mirato dhe publiko" variant="green" disabled={!ready} onPress={approve} />
-              {!ready ? <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted> : null}
+              {!registry || !address ? (
+                <Muted style={{ textAlign: 'center' }}>Shëno të dy kontrollet para se ta miratosh.</Muted>
+              ) : !located ? (
+                <Muted style={{ textAlign: 'center' }}>Konfirmo vendndodhjen në hartë para se ta miratosh.</Muted>
+              ) : null}
               {/* 24 px of air between the two decisions, so one is never tapped for the other. */}
               <Button label="Refuzo" variant="danger" onPress={() => setRejecting(true)} style={st.refuse} />
             </>
@@ -227,6 +318,10 @@ const useStyles = makeStyles((c) =>
     checkText: { ...type.body, color: c.ink, flex: 1 },
     refuse: { marginTop: 14 },
     reject: { gap: 12 },
+    location: { gap: 10 },
+    locationHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+    locationButton: { alignSelf: 'flex-start' },
+    coords: { ...type.body, ...sys.bold, color: c.ink, fontVariant: ['tabular-nums'] },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   }),
 );
