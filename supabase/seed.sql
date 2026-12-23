@@ -37,6 +37,11 @@ values
   ('00000000-0000-4000-8000-000000000208', 'Barnatorja Dardania', 'Rr. Dardania 3, Vushtrri', '028 000 108', '08:00–19:00', false, 'pending', app_private.point(42.8241, 20.9676), false)
 on conflict (id) do nothing;
 
+-- The pending registrations came with a map point at signup. It is only a suggestion until the admin confirms it.
+update public.pharmacies set location_suggested = true
+where id in ('00000000-0000-4000-8000-000000000206', '00000000-0000-4000-8000-000000000207', '00000000-0000-4000-8000-000000000208')
+  and not location_confirmed;
+
 with inserted_doctors as (
   insert into public.doctors (id, name, specialty, clinic, address, phone, price, rating, verification, location, location_confirmed)
   values
@@ -54,6 +59,9 @@ insert into public.doctor_hours (id, doctor_id, weekday, from_minute, to_minute)
 select ('00000000-0000-4000-8000-' || lpad(to_hex(3072 + right(d.id::text, 1)::integer * 16 + days.day), 12, '0'))::uuid,
   d.id, days.day, 540, 960
 from inserted_doctors as d cross join generate_series(1, 6) as days(day);
+
+update public.doctors set location_suggested = true
+where id in ('00000000-0000-4000-8000-000000000306', '00000000-0000-4000-8000-000000000307') and not location_confirmed;
 
 -- Structured hours follow the original fixture labels even when a demo user edits a label.
 insert into public.pharmacy_hours (id, pharmacy_id, weekday, from_minute, to_minute)

@@ -117,10 +117,19 @@ const NAMED: Record<string, string> = {
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', euml: 'ë', Euml: 'Ë', ccedil: 'ç', Ccedil: 'Ç',
 };
 
+/** A numeric entity as a character; an invalid code point (e.g. &#x110000;) stays as written instead of throwing. */
+function codePoint(n: number, fallback: string): string {
+  try {
+    return String.fromCodePoint(n);
+  } catch {
+    return fallback;
+  }
+}
+
 export function decodeEntities(s: string): string {
   return s
-    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (m, h: string) => codePoint(parseInt(h, 16), m))
+    .replace(/&#(\d+);/g, (m, d: string) => codePoint(Number(d), m))
     .replace(/&([a-z]+);/gi, (m, name: string) => NAMED[name] ?? m);
 }
 
@@ -279,7 +288,7 @@ export function parseFeed(xml: string, source: NewsSource, now = Date.now()): Ne
   for (const it of raw) {
     const title = tidyTitle(plainText(text(it.title)));
     const url = text(it.link) || atomLink(it.link) || text(it.guid);
-    if (!title || !url.startsWith('http')) continue;
+    if (!title || !url.startsWith('https:')) continue;
     if (source.skip?.test(title)) continue;
 
     const group = (it['media:group'] ?? {}) as Node;

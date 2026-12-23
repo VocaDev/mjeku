@@ -13,7 +13,7 @@ import type {
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
-import { CITY_CENTER, forgetCoords, rememberCoords, type Coords } from './geo';
+import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { MEDICINE_INFO } from './medicine-info';
 import { createPersonalLists } from './personal-lists';
 
@@ -342,10 +342,10 @@ export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'pati
 }
 
 /** Handover with the code: the held box leaves the stock for good. */
-export function handOver(id: string, now = Date.now(), code?: string): boolean {
+export function handOver(id: string, now: number, code: string): boolean {
   const r = byId(state.reservations, id);
   if (!r || r.status !== 'confirmed') return false;
-  if (code !== undefined && (r.code !== code.trim() || (r.expiresAt ?? 0) <= now ||
+  if ((r.code !== code.trim() || (r.expiresAt ?? 0) <= now ||
     (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1 ||
     byId(state.pharmacies, r.pharmacyId)?.verification !== 'verified')) return false;
   setState((s) => {
@@ -965,6 +965,19 @@ export function listTimeOff(doctorId: string, from: number, to: number): TimeOff
   if (!validEpoch(from) || !validEpoch(to) || from >= to) return [];
   return timeOff.filter((period) => period.doctorId === doctorId && period.start < to && from < period.end)
     .sort((a, b) => a.start - b.start);
+}
+
+/**
+ * Where a pharmacy or doctor is on the map. `confirmed` once the admin has set it (fixtures come confirmed);
+ * otherwise `coords` is the point suggested at signup, if any.
+ */
+export function providerLocation(id: string): { confirmed: boolean; coords?: Coords } {
+  const confirmed = coordsOf(id);
+  if (confirmed) return { confirmed: true, coords: confirmed };
+  return {
+    confirmed: false,
+    coords: accounts.find((a) => a.linkedId === id)?.proposedLocation ?? SUGGESTED_COORDS[id],
+  };
 }
 
 export function setProfileLocation(kind: VerificationKind, id: string, latitude: number, longitude: number): ActionResult {

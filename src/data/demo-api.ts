@@ -4,6 +4,7 @@ import { accountFieldProblem, isOpenReservation, startOfDay } from './data-contr
 import type {
   AccountProblem,
   ActionResult,
+  ApproveResult,
   AdminSummary,
   AppNotification,
   Appointment,
@@ -102,18 +103,27 @@ async function getPharmacy(id: string): Promise<Pharmacy | null> {
 
 // ---------- reservations ----------
 
+/**
+ * The pickup code as the signed-in person may see it, like the server: the patient once the pharmacy has confirmed,
+ * nobody else. The pharmacy learns it at the counter and finds the reservation with findReservationByCode.
+ */
+function forViewer(r: Reservation): Reservation {
+  const own = activeAccount?.role === 'patient' && activeAccount.id === r.patientId;
+  return own && r.confirmedAt !== undefined ? r : { ...r, code: '' };
+}
+
 function detail(s: demo.State, r: Reservation): ReservationDetail | null {
   const medicine = demo.byId(s.medicines, r.medId);
   const pharmacy = demo.byId(s.pharmacies, r.pharmacyId);
   if (!medicine || !pharmacy) return null;
-  return { ...r, medicine, pharmacy, freeUnits: demo.availableCount(s, r.pharmacyId, r.medId) };
+  return { ...forViewer(r), medicine, pharmacy, freeUnits: demo.availableCount(s, r.pharmacyId, r.medId) };
 }
 
 const present = <T>(x: T | null): x is T => x !== null;
 
 /** The patient sends a reservation. It starts as `pending` and holds nothing until the pharmacy confirms. */
 async function reserve(input: ReserveInput): Promise<Reservation> {
-  return demo.reserve(input);
+  return forViewer(demo.reserve(input));
 }
 
 /** The pharmacy confirms a pending reservation: one box is held for 2 hours from now. `no-stock` when no free box is left. */
@@ -135,7 +145,7 @@ async function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patie
 }
 
 /** Handover at the counter, with the code: only a confirmed reservation, and the box leaves the stock for good. */
-async function handOverReservation(id: string, code?: string): Promise<ActionResult> {
+async function handOverReservation(id: string, code: string): Promise<ActionResult> {
   return result(demo.handOver(id, Date.now(), code));
 }
 
@@ -485,7 +495,11 @@ async function getDemoAccount(role: Role): Promise<{ name: string; email: string
 
 function verificationItem(kind: VerificationKind, p: Pharmacy | Doctor): VerificationItem | null {
   if (!p.license) return null;
+  const location = demo.providerLocation(p.id);
   return {
+    locationConfirmed: location.confirmed,
+    latitude: location.coords?.latitude,
+    longitude: location.coords?.longitude,
     kind,
     id: p.id,
     name: p.name,
@@ -523,13 +537,18 @@ async function getVerification(kind: VerificationKind, id: string): Promise<Veri
   return allVerificationItems().find((i) => i.kind === kind && i.id === id) ?? null;
 }
 
-/** The admin approves a pending registration. Both checks must be done. The profile becomes public. */
+/**
+ * The admin approves a pending registration. Both checks must be done, and the map location confirmed first
+ * (`needs-location`), so that no profile goes public at a made-up place. The profile becomes public.
+ */
 async function approveVerification(
   kind: VerificationKind,
   id: string,
   checks: VerificationChecks,
-): Promise<ActionResult> {
+): Promise<ApproveResult> {
   if (!checks.registry || !checks.address) return 'not-allowed';
+  const item = allVerificationItems().find((i) => i.kind === kind && i.id === id);
+  if (item?.status === 'pending' && !item.locationConfirmed) return 'needs-location';
   return result(demo.decideVerification(kind, id, 'verified'));
 }
 
