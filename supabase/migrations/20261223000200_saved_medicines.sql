@@ -1,6 +1,6 @@
 -- "Të ruajturat": the medicines a patient saves (the ones they buy every month).
 -- `notify` is the per-medicine switch "Më njofto kur ka në stok"; the account-level setting and the trigger that
--- acts on it are in 20261201000300_stock_alerts.sql.
+-- acts on it are in 20261223000300_stock_alerts.sql.
 create table public.saved_medicines (
   profile_id uuid not null references public.profiles(id) on delete cascade,
   medicine_id uuid not null references public.medicines(id) on delete cascade,
