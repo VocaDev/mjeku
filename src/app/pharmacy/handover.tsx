@@ -43,7 +43,7 @@ export default function Handover() {
   const usable = found && found.status === 'confirmed' && (found.expiresAt === undefined || found.expiresAt > now)
     && !pending.has(reservationKey(found.id));
   const match = usable && (!id || found.id === id) ? found : undefined;
-  const error = !settled ? undefined
+  const error = !settled || match ? undefined
     : answer?.failed ? 'Kodi s’u kontrollua. Kontrollo internetin dhe provo përsëri.'
       : usable && id && found.id !== id ? 'Ky kod nuk i përket këtij rezervimi.'
         : 'Asnjë rezervim i konfirmuar me këtë kod.';
