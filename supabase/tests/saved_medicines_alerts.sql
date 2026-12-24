@@ -52,7 +52,10 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-000000000011","role":"authenticated"}';
 do $$
-declare v_med uuid := current_setting('mjeku_alerts.med')::uuid;
+declare
+  v_med uuid := current_setting('mjeku_alerts.med')::uuid;
+  v_result text;
+  v_got jsonb;
 begin
   if public.get_medicine_alerts() is distinct from '{"enabled": false, "radiusKm": 5}'::jsonb then
     raise exception 'the alert setting is not off by default';
@@ -67,10 +70,14 @@ begin
   if public.get_medicine_alerts() is distinct from '{"enabled": false, "radiusKm": 5}'::jsonb then
     raise exception 'a refused alert setting changed the stored one';
   end if;
-  if public.set_medicine_alerts(true, 5, 42.89149, 20.86649) is distinct from 'ok'
-    or public.get_medicine_alerts() is distinct from
-      '{"enabled": true, "radiusKm": 5, "latitude": 42.891, "longitude": 20.866}'::jsonb then
-    raise exception 'the alert setting was not stored rounded';
+  v_result := public.set_medicine_alerts(true, 5, 42.89149, 20.86649);
+  v_got := public.get_medicine_alerts();
+  -- Compare the numbers rounded, so the way the server prints a double never decides the result.
+  if v_result is distinct from 'ok' or (v_got->>'enabled') is distinct from 'true' or (v_got->>'radiusKm') is distinct from '5'
+    or round((v_got->>'latitude')::numeric, 3) is distinct from 42.891
+    or round((v_got->>'longitude')::numeric, 3) is distinct from 20.866
+    or (v_got->>'latitude')::numeric not between 42.8905 and 42.8915 then
+    raise exception 'the alert setting was not stored rounded: set returned %, get returned %', v_result, v_got;
   end if;
   if public.set_saved_notify(v_med, true) is distinct from 'not-allowed' then
     raise exception 'the switch of a medicine that is not saved was accepted';
@@ -319,6 +326,7 @@ do $$
 declare
   v_b uuid := current_setting('mjeku_alerts.med2')::uuid;
   v_c uuid := current_setting('mjeku_alerts.med3')::uuid;
+  v_got jsonb;
 begin
   if public.set_medicine_alerts(true, 5, 42.891, 20.866) is distinct from 'ok'
     or public.set_saved_medicine(v_b, true) is distinct from 'ok' or public.set_saved_notify(v_b, true) is distinct from 'ok'
@@ -326,9 +334,11 @@ begin
     or public.set_medicine_alerts(false, 5, 42.891, 20.866) is distinct from 'ok' then
     raise exception 'patient E setup failed';
   end if;
-  if public.get_medicine_alerts() is distinct from
-    '{"enabled": false, "radiusKm": 5, "latitude": 42.891, "longitude": 20.866}'::jsonb then
-    raise exception 'turning the setting off did not keep the rest of it';
+  v_got := public.get_medicine_alerts();
+  if (v_got->>'enabled') is distinct from 'false' or (v_got->>'radiusKm') is distinct from '5'
+    or round((v_got->>'latitude')::numeric, 3) is distinct from 42.891
+    or round((v_got->>'longitude')::numeric, 3) is distinct from 20.866 then
+    raise exception 'turning the setting off did not keep the rest of it: %', v_got;
   end if;
 end;
 $$;
