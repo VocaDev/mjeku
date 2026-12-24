@@ -1,79 +1,99 @@
+import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
-import { AppointmentPill } from '@/components/status';
-import { Card, Empty, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { listDoctorAppointments, listFreeSlots, startOfDay } from '@/data/api';
-import { dayLabel, freeSlotsLabel, hhmm, relativeDay } from '@/lib/format';
+import { usePendingKeys } from '@/components/Toast';
+import { Card, Empty, ErrorState, Muted, Screen, Skeleton } from '@/components/ui';
+import { listDoctorAppointments, listFreeSlots, startOfDay, type AppointmentStatus } from '@/data/api';
+import { dayLabel, freeSlotsLabel, hhmm } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
+import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles } from '@/theme';
+import { makeStyles, sys, type } from '@/theme';
 
-const DAY = 86_400_000;
+const STATUS: Record<AppointmentStatus, string> = {
+  booked: 'I caktuar', arrived: 'Erdhi', done: 'Kryer', noshow: 'Nuk erdhi', cancelled: 'I anuluar',
+};
+const MARKS = ['arrived', 'done', 'noshow'] as const;
 
 export default function DoctorWeek() {
   const st = useStyles();
   const user = useUser();
   const docId = user.linkedId ?? 'd1';
-  const today = startOfDay();
-
-  const days = Array.from({ length: 7 }, (_, i) => today + i * DAY);
-  const { data, refresh } = useQuery(
-    () =>
-      Promise.all(
-        days.map(async (d) => ({
-          day: d,
-          list: await listDoctorAppointments(docId, d, d + DAY),
-          free: (await listFreeSlots(docId, d)).length,
-        })),
-      ),
-    [docId, today],
-  );
+  const now = useNow();
+  const today = startOfDay(now);
+  const pending = usePendingKeys();
+  const { data, error, refresh } = useQuery(async () => {
+    const bounds = Array.from({ length: 8 }, (_, i) => {
+      const day = new Date(today);
+      day.setDate(day.getDate() + i);
+      return day.getTime();
+    });
+    const [visits, slots] = await Promise.all([
+      listDoctorAppointments(docId, today, bounds[7]),
+      Promise.all(bounds.slice(0, 7).map((day) => listFreeSlots(docId, day))),
+    ]);
+    return {
+      docId, today,
+      days: slots.map((free, i) => ({
+        day: bounds[i],
+        free: free.length,
+        list: visits.filter((a) => a.start >= bounds[i] && a.start < bounds[i + 1]),
+      })),
+    };
+  }, [docId, today, now]);
   const { refreshing, onRefresh } = useRefresh(refresh);
+  const days = data?.docId === docId && data.today === today ? data.days : undefined;
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      <Muted>7 ditët në vijim. Ditët pa orar dhe pa termine fshihen; orarin e ndryshon te tab-i Orari.</Muted>
-      {!data ? (
+    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+      <TopTitle title="Java">
+        <Muted>7 ditët në vijim</Muted>
+      </TopTitle>
+      {!days ? (
+        error ? <ErrorState actionVariant="blue" text="Java nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
+          : <><Skeleton lines={2} /><Skeleton lines={2} /></>
+      ) : (
         <>
-          <Skeleton lines={2} />
-          <Skeleton lines={2} />
-        </>
-      ) : null}
-      {data && !data.some((x) => x.list.length || x.free) ? <Empty title="Asnjë ditë pune" text="Cakto ditët dhe orët e punës te tab-i Orari." /> : null}
-      {data?.filter((x) => x.list.length || x.free).map(({ day: d, list, free }) => {
-        return (
-          <View key={d} style={{ gap: 8 }}>
-            <SectionTitle right={<Muted>{freeSlotsLabel(free)}</Muted>}>
-              {relativeDay(d, today)} · {dayLabel(d).split(', ')[1]}
-            </SectionTitle>
-            {list.length ? (
-              list.map((a) => (
-                <Card key={a.id} style={st.row}>
-                  <Text style={st.time} maxFontSizeMultiplier={1.3}>
-                    {hhmm(a.start)}
-                  </Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={st.name}>{a.patientName}</Text>
-                    <Muted>{a.reason || 'Pa arsye të shënuar'}</Muted>
+          {!days.some(({ list, free }) => list.length || free) ? (
+            <Empty actionVariant="blue" title="Asnjë termin ose orar i lirë" text="Cakto ditët dhe orët e punës."
+              actionLabel="Ndrysho orarin" onAction={() => router.navigate('/doctor/hours')} />
+          ) : null}
+          {days.map(({ day, list, free }) => (
+            <Card key={day} style={st.card} onPress={() => router.navigate({ pathname: '/doctor', params: { day: String(day) } })}
+              accessibilityLabel={dayLabel(day) + ', ' + list.length + (list.length === 1 ? ' termin, ' : ' termine, ') + freeSlotsLabel(free)}>
+              <View style={st.heading}>
+                <Text style={st.day} maxFontSizeMultiplier={1.3}>{dayLabel(day)}</Text>
+                <Muted style={st.free}>{freeSlotsLabel(free)}</Muted>
+              </View>
+              {list.length ? list.map((a) => {
+                const status = MARKS.find((mark) => pending.has('doctor:' + mark + ':' + a.id)) ?? a.status;
+                return (
+                  <View key={a.id} style={st.visit}>
+                    <Text style={st.time}>{hhmm(a.start)}</Text>
+                    <View style={st.person}>
+                      <Text style={st.name}>{a.patientName}</Text>
+                      <Muted>{STATUS[status]}</Muted>
+                    </View>
                   </View>
-                  <AppointmentPill status={a.status} />
-                </Card>
-              ))
-            ) : (
-              <Muted>Asnjë termin i caktuar.</Muted>
-            )}
-          </View>
-        );
-      })}
+                );
+              }) : <Muted>Asnjë termin i caktuar.</Muted>}
+            </Card>
+          ))}
+        </>
+      )}
     </Screen>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-    time: { fontFamily: f.display, fontSize: 20, color: c.blue, width: 52 },
-    name: { fontFamily: f.bodyBold, fontSize: 16, color: c.ink },
-  }),
-);
+const useStyles = makeStyles((c) => StyleSheet.create({
+  card: { gap: 6 },
+  heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 6 },
+  day: { ...type.section, flexShrink: 1, color: c.ink },
+  free: { color: c.blueText },
+  visit: { flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingTop: 4 },
+  time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.muted },
+  person: { flex: 1, minWidth: 0 },
+  name: { ...type.body, color: c.ink },
+}));

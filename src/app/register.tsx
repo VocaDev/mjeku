@@ -1,278 +1,254 @@
-// Registration for the three public roles. A patient needs a name, an email and a password. A pharmacy or a doctor also
-// uploads a licence (demo: a file name is attached) and stays "Në verifikim" until the admin approves it (MVP 9).
 import { useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Keyboard } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { useFinishSignIn } from '@/auth/gate';
-import { Field } from '@/components/Field';
-import { Button, Card, Eyebrow, Icon, Muted, Pill, Screen, Segmented, Title } from '@/components/ui';
-import { MIN_PASSWORD_LENGTH, attachLicense, type User } from '@/data/api';
+import { AccountScreen, EMAIL_ERROR, Field, backToPatient } from '@/components/Field';
+import { VerificationBanner } from '@/components/VerificationBanner';
+import { Button, Card, Icon, Muted, Notice, SectionTitle, Segmented, Title } from '@/components/ui';
+import { MIN_PASSWORD_LENGTH, attachLicense, looksLikeEmail, type RegisterProviderResult } from '@/data/api';
 import { haptic } from '@/lib/haptics';
-import { f, makeStyles, useColors } from '@/theme';
+import { useColors } from '@/theme';
 
-type Kind = 'patient' | 'pharmacy' | 'doctor';
-const KINDS: { kind: Kind; label: string }[] = [
-  { kind: 'patient', label: 'Pacient' },
-  { kind: 'pharmacy', label: 'Barnatore' },
-  { kind: 'doctor', label: 'Mjek' },
-];
-
-const REASON: Record<string, string> = {
-  'missing-name': 'Shkruaj emrin.',
-  'invalid-email': 'Email-i nuk duket i saktë.',
-  'weak-password': `Fjalëkalimi duhet të ketë të paktën ${MIN_PASSWORD_LENGTH} shenja.`,
-  'email-taken': 'Ky email ka tashmë një llogari. Hyr, ose përdor një tjetër.',
-  'missing-license': 'Ngarko licencën dhe shkruaj numrin e saj.',
+const initialValues = {
+  name: '',
+  email: '',
+  password: '',
+  place: '',
+  address: '',
+  phone: '',
+  specialty: '',
+  price: '',
+  licenseNumber: '',
 };
+
+type ProviderKind = 'pharmacy' | 'doctor';
+type FieldKey = keyof typeof initialValues | 'licenseFile';
+type FieldErrors = Partial<Record<FieldKey, string>>;
 
 export default function Register() {
   const c = useColors();
-  const st = useStyles();
   const { register, registerPharmacy, registerDoctor } = useAuth();
   const finishSignIn = useFinishSignIn();
-  const params = useLocalSearchParams<{ role?: string }>();
-  const [index, setIndex] = useState(Math.max(0, KINDS.findIndex((k) => k.kind === params.role)));
-  const kind = KINDS[index].kind;
-
-  const [v, setV] = useState({
-    name: '',
-    email: '',
-    password: '',
-    place: '',
-    address: '',
-    phone: '',
-    specialty: '',
-    price: '',
-    licenseNumber: '',
-  });
-  const [licenseFile, setLicenseFile] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const { role } = useLocalSearchParams<{ role?: string }>();
+  const [kind, setKind] = useState<ProviderKind | 'patient'>(
+    role === 'pharmacy' || role === 'doctor' ? role : 'patient',
+  );
+  const [v, setV] = useState(initialValues);
+  const [licenses, setLicenses] = useState<Partial<Record<ProviderKind, string>>>({});
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof v) => (text: string) => {
-    setV((old) => ({ ...old, [key]: text }));
-    setError(null);
-  };
+  const [uploading, setUploading] = useState(false);
+  const submitting = useRef(false);
+  const attaching = useRef(false);
 
   const provider = kind !== 'patient';
+  const licenseFile = provider ? licenses[kind] ?? '' : '';
+  const passwordError = `Fjalëkalimi duhet të ketë të paktën ${MIN_PASSWORD_LENGTH} shenja.`;
+  const placeError = kind === 'pharmacy' ? 'Shkruaj emrin e barnatores.' : 'Shkruaj emrin e klinikës ose ordinancës.';
+  const clearError = (key: FieldKey) => {
+    setErrors((previous) => ({ ...previous, [key]: undefined }));
+    setError(undefined);
+  };
+  const field = (key: keyof typeof initialValues) => ({
+    value: v[key],
+    error: errors[key],
+    onChangeText: (text: string) => {
+      setV((previous) => ({ ...previous, [key]: text }));
+      clearError(key);
+    },
+  });
 
   const upload = async () => {
+    if (!provider || attaching.current || submitting.current) return;
+    attaching.current = true;
+    setUploading(true);
     haptic.tick();
-    const file = await attachLicense(kind === 'pharmacy' ? 'pharmacy' : 'doctor');
-    setLicenseFile(file.fileName);
-    setError(null);
+    clearError('licenseFile');
+    try {
+      const file = await attachLicense(kind);
+      setLicenses((previous) => ({ ...previous, [kind]: file.fileName }));
+    } catch {
+      haptic.error();
+      setErrors((previous) => ({ ...previous, licenseFile: 'Licenca nuk u bashkëngjit. Provo përsëri.' }));
+    } finally {
+      attaching.current = false;
+      setUploading(false);
+    }
   };
 
   const submit = async () => {
-    setBusy(true);
-    let reason: string | null = null;
-    let signedIn: User | null = null;
-    if (kind === 'patient') {
-      const res = await register({ name: v.name, email: v.email, password: v.password });
-      if (res.ok) signedIn = res.user;
-      else reason = res.reason;
-    } else if (kind === 'pharmacy') {
-      const res = await registerPharmacy({
-        responsible: v.name,
-        email: v.email,
-        password: v.password,
-        pharmacyName: v.place,
-        address: v.address,
-        phone: v.phone,
-        licenseNumber: v.licenseNumber,
-        licenseFile,
-      });
-      if (res.ok) signedIn = res.user;
-      else reason = res.reason;
-    } else {
-      const res = await registerDoctor({
-        name: v.name,
-        email: v.email,
-        password: v.password,
-        specialty: v.specialty,
-        clinic: v.place,
-        address: v.address,
-        phone: v.phone,
-        price: Number(v.price.replace(',', '.')) || undefined,
-        licenseNumber: v.licenseNumber,
-        licenseFile,
-      });
-      if (res.ok) signedIn = res.user;
-      else reason = res.reason;
+    if (submitting.current || attaching.current) return;
+    const problems: FieldErrors = {};
+    if (!v.name.trim()) problems.name = 'Shkruaj emrin.';
+    if (!looksLikeEmail(v.email)) problems.email = EMAIL_ERROR;
+    if (v.password.length < MIN_PASSWORD_LENGTH) problems.password = passwordError;
+    if (provider) {
+      if (!v.place.trim()) problems.place = placeError;
+      if (!v.address.trim()) problems.address = 'Shkruaj adresën.';
+      if (kind === 'doctor' && !v.specialty.trim()) problems.specialty = 'Shkruaj specializimin.';
+      if (!v.licenseNumber.trim()) problems.licenseNumber = 'Shkruaj numrin e licencës.';
+      if (!licenseFile) problems.licenseFile = 'Bashkëngjit licencën.';
     }
-    setBusy(false);
-    if (reason) {
+    setErrors(problems);
+    setError(undefined);
+    if (Object.keys(problems).length) {
       haptic.error();
-      setError(
-        reason === 'missing-details'
-          ? kind === 'pharmacy'
-            ? 'Shkruaj emrin dhe adresën e barnatores.'
-            : 'Shkruaj specializimin dhe klinikën.'
-          : (REASON[reason] ?? 'Regjistrimi nuk u krye.'),
-      );
       return;
     }
-    haptic.success();
-    if (signedIn) finishSignIn(signedIn);
+
+    submitting.current = true;
+    setBusy(true);
+    try {
+      const account = { email: v.email, password: v.password };
+      const details = { address: v.address, phone: v.phone, licenseNumber: v.licenseNumber, licenseFile };
+      let res: RegisterProviderResult;
+      if (kind === 'patient') {
+        res = await register({ ...account, name: v.name });
+      } else if (kind === 'pharmacy') {
+        res = await registerPharmacy({ ...account, ...details, responsible: v.name, pharmacyName: v.place });
+      } else {
+        res = await registerDoctor({
+          ...account,
+          ...details,
+          name: v.name,
+          specialty: v.specialty,
+          clinic: v.place,
+          price: Number(v.price.replace(',', '.')) || undefined,
+        });
+      }
+
+      if (res.ok) {
+        Keyboard.dismiss();
+        haptic.success();
+        finishSignIn(res.user);
+        return;
+      }
+
+      const serverErrors: Record<typeof res.reason, FieldErrors> = {
+        'missing-name': { name: 'Shkruaj emrin.' },
+        'invalid-email': { email: EMAIL_ERROR },
+        'weak-password': { password: passwordError },
+        'email-taken': { email: 'Ky email ka tashmë një llogari. Hyr ose përdor një email tjetër.' },
+        'missing-details': kind === 'doctor'
+          ? { specialty: 'Kontrollo specializimin.', place: placeError }
+          : { place: placeError, address: 'Kontrollo adresën e barnatores.' },
+        'missing-license': { licenseNumber: 'Kontrollo numrin e licencës.', licenseFile: 'Kontrollo licencën e bashkëngjitur.' },
+      };
+      haptic.error();
+      setErrors(serverErrors[res.reason]);
+    } catch {
+      haptic.error();
+      setError('Llogaria nuk u krijua. Provo përsëri.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
 
-  const ready =
-    v.name.trim() &&
-    v.email.trim() &&
-    v.password.length > 0 &&
-    (!provider ||
-      (v.place.trim() &&
-        v.address.trim() &&
-        v.licenseNumber.trim() &&
-        licenseFile &&
-        (kind !== 'doctor' || v.specialty.trim())));
-
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <Eyebrow>Llogari e re</Eyebrow>
-        <Title>Regjistrohu</Title>
-        <Segmented
-          values={KINDS.map((k) => k.label)}
-          index={index}
-          onChange={(i) => {
-            setIndex(i);
-            setError(null);
-          }}
-        />
+    <AccountScreen back={backToPatient}>
+      <Title>{provider ? 'Krijo llogari për stafin' : 'Krijo llogari'}</Title>
+      {provider ? (
+        <>
+          <Segmented
+            values={['Barnatore', 'Mjek']}
+            index={kind === 'pharmacy' ? 0 : 1}
+            onChange={(index) => {
+              if (submitting.current || attaching.current) return;
+              setKind(index === 0 ? 'pharmacy' : 'doctor');
+              setErrors({});
+              setError(undefined);
+            }}
+          />
+          <VerificationBanner status="pending" who={kind} beforeRegistration />
+        </>
+      ) : null}
 
-        {provider ? (
-          <View style={st.notice}>
-            <Icon ios="hourglass" md="hourglass_top" size={22} color={c.ink} />
-            <Text style={st.noticeText}>
-              Profili yt mbetet &quot;Në verifikim&quot; derisa admini ta miratojë licencën. Deri atëherë nuk shfaqet te pacientët.
-            </Text>
-          </View>
-        ) : null}
+      <Field
+        label={kind === 'pharmacy' ? 'Emri dhe mbiemri i farmacistit përgjegjës' : 'Emri dhe mbiemri'}
+        {...field('name')}
+        placeholder="Arbër Hoxha"
+        textContentType="name"
+        autoComplete="name"
+      />
+      <Field
+        label="Email"
+        {...field('email')}
+        placeholder="emri@shembull.com"
+        keyboardType="email-address"
+        textContentType="username"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      <Field
+        label={`Fjalëkalimi (të paktën ${MIN_PASSWORD_LENGTH} shenja)`}
+        {...field('password')}
+        secureTextEntry
+        textContentType="newPassword"
+        autoComplete="new-password"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType={provider ? undefined : 'go'}
+        onSubmitEditing={provider ? undefined : () => void submit()}
+      />
 
-        <Field
-          label={kind === 'pharmacy' ? 'Farmacisti përgjegjës (emri dhe mbiemri)' : kind === 'doctor' ? 'Emri dhe mbiemri' : 'Emri'}
-          value={v.name}
-          onChangeText={set('name')}
-          placeholder={kind === 'doctor' ? 'Dr. Blerta Krasniqi' : 'Arbër Hoxha'}
-          textContentType="name"
-          autoComplete="name"
-          returnKeyType="next"
-        />
-        <Field
-          label="Email"
-          value={v.email}
-          onChangeText={set('email')}
-          placeholder="emri@shembull.com"
-          keyboardType="email-address"
-          textContentType="username"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <Field
-          label={`Fjalëkalimi (të paktën ${MIN_PASSWORD_LENGTH} shenja)`}
-          value={v.password}
-          onChangeText={set('password')}
-          secureTextEntry
-          textContentType="newPassword"
-          autoComplete="new-password"
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
+      {provider ? (
+        <>
+          {kind === 'doctor' ? <Field label="Specializimi" {...field('specialty')} placeholder="Pediatër" /> : null}
+          <Field
+            label={kind === 'pharmacy' ? 'Emri i barnatores' : 'Klinika ose ordinanca'}
+            {...field('place')}
+            placeholder={kind === 'pharmacy' ? 'Barnatorja Ura' : 'Klinika Shëndeti'}
+          />
+          <Field label="Adresa" {...field('address')} placeholder="Rr. Mbretëresha Teutë 12, Mitrovicë" />
+          <Field
+            label="Telefoni (opsional)"
+            {...field('phone')}
+            placeholder="044 000 000"
+            keyboardType="phone-pad"
+            textContentType="telephoneNumber"
+          />
+          {kind === 'doctor' ? (
+            <Field label="Çmimi i vizitës (€, opsional)" {...field('price')} keyboardType="decimal-pad" />
+          ) : null}
 
-        {provider ? (
-          <>
-            {kind === 'doctor' ? (
-              <Field label="Specializimi" value={v.specialty} onChangeText={set('specialty')} placeholder="Pediatër" />
-            ) : null}
+          <Card>
+            <SectionTitle>Licenca</SectionTitle>
             <Field
-              label={kind === 'pharmacy' ? 'Emri i barnatores' : 'Klinika ose ordinanca'}
-              value={v.place}
-              onChangeText={set('place')}
-              placeholder={kind === 'pharmacy' ? 'Barnatorja Ura' : 'Klinika Shëndeti'}
+              label={kind === 'pharmacy' ? 'Numri i licencës' : 'Numri i licencës (Oda e Mjekëve)'}
+              {...field('licenseNumber')}
+              placeholder={kind === 'pharmacy' ? 'BL-0000-2026' : 'OMK-00000'}
+              autoCapitalize="characters"
+              autoCorrect={false}
             />
-            <Field label="Adresa" value={v.address} onChangeText={set('address')} placeholder="Rr. Mbretëresha Teutë 12, Mitrovicë" />
-            <Field
-              label="Telefoni"
-              value={v.phone}
-              onChangeText={set('phone')}
-              placeholder="044 000 000"
-              keyboardType="phone-pad"
-              textContentType="telephoneNumber"
-            />
-            {kind === 'doctor' ? (
-              <Field
-                label="Çmimi i vizitës (€, opsionale)"
-                value={v.price}
-                onChangeText={set('price')}
-                placeholder="20"
-                keyboardType="decimal-pad"
+            {licenseFile ? (
+              <Muted>Licenca u bashkëngjit · {licenseFile}</Muted>
+            ) : (
+              <Button
+                label={uploading ? 'Duke bashkëngjitur…' : 'Bashkëngjit licencën (foto ose PDF)'}
+                variant="ghost"
+                disabled={uploading || busy}
+                onPress={() => void upload()}
+                icon={<Icon ios="arrow.up.doc.fill" md="upload_file" size={20} color={c.ink} />}
               />
-            ) : null}
+            )}
+            {errors.licenseFile ? <Notice tone="error" text={errors.licenseFile} /> : null}
+            <Muted>Në këtë provë bashkëngjitet një skedar shembull.</Muted>
+          </Card>
+        </>
+      ) : null}
 
-            <Card style={{ gap: 12 }}>
-              <Eyebrow>Licenca</Eyebrow>
-              <Field
-                label={kind === 'pharmacy' ? 'Numri i licencës' : 'Numri i licencës (Oda e Mjekëve)'}
-                value={v.licenseNumber}
-                onChangeText={set('licenseNumber')}
-                placeholder={kind === 'pharmacy' ? 'BL-0000-2026' : 'OMK-00000'}
-                autoCapitalize="characters"
-                autoCorrect={false}
-              />
-              {licenseFile ? (
-                <View style={st.file}>
-                  <Icon ios="doc.fill" md="description" size={22} color={c.ink} />
-                  <Text style={st.fileName} numberOfLines={1}>
-                    {licenseFile}
-                  </Text>
-                  <Pill label="U NGARKUA" color={c.green} bg={c.greenSoft} />
-                </View>
-              ) : (
-                <Button
-                  label="Ngarko licencën (foto ose PDF)"
-                  variant="ghost"
-                  onPress={() => void upload()}
-                  icon={<Icon ios="arrow.up.doc.fill" md="upload_file" size={20} color={c.ink} />}
-                />
-              )}
-              <Muted style={{ fontSize: 13 }}>
-                Demo: ngarkimi është i simuluar, aplikacioni bashkëngjit një skedar shembull. Me backend-in skedari ruhet privat dhe e sheh
-                vetëm admini.
-              </Muted>
-            </Card>
-          </>
-        ) : null}
-
-        {error ? <Text style={st.error}>{error}</Text> : null}
-        <Button
-          label={provider ? 'Dërgo për verifikim' : 'Regjistrohu'}
-          variant="ink"
-          disabled={!ready || busy}
-          onPress={() => void submit()}
-        />
-      </Screen>
-    </KeyboardAvoidingView>
+      {error ? <Notice tone="error" text={error} /> : null}
+      <Button
+        label={busy ? 'Duke dërguar…' : provider ? 'Dërgo për verifikim' : 'Krijo llogari'}
+        variant="green"
+        disabled={busy || uploading}
+        onPress={() => void submit()}
+      />
+    </AccountScreen>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    notice: { flexDirection: 'row', gap: 12, backgroundColor: c.amberSoft, borderRadius: 14, padding: 14, alignItems: 'flex-start' },
-    noticeText: { flex: 1, fontFamily: f.body, fontSize: 15, lineHeight: 21, color: c.ink },
-    file: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      backgroundColor: c.paper,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: c.line,
-      padding: 12,
-    },
-    fileName: { flex: 1, fontFamily: f.bodyBold, fontSize: 16, color: c.ink },
-    error: { fontFamily: f.body, fontSize: 15, color: c.red },
-  }),
-);

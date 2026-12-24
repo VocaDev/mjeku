@@ -1,152 +1,177 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput } from 'react-native';
+import { Keyboard, TextInput, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { GATE_REASONS, useFinishSignIn, type GateReason } from '@/auth/gate';
-import { Button, Card, Eyebrow, Muted, Screen, Title } from '@/components/ui';
-import { ROLE_LABEL, getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
+import { AccountScreen, EMAIL_ERROR, Field, backToPatient } from '@/components/Field';
+import { GateCard, GateScreen } from '@/components/LoginRequired';
+import { Button, Card, ErrorState, Muted, Notice, Skeleton, Title } from '@/components/ui';
+import { getDemoAccount, looksLikeEmail, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, roleColor, useColors } from '@/theme';
+import { space } from '@/theme';
 
-const isRole = (r: unknown): r is Role => r === 'patient' || r === 'pharmacy' || r === 'doctor' || r === 'admin';
+const isRole = (role: unknown): role is Role =>
+  role === 'patient' || role === 'pharmacy' || role === 'doctor' || role === 'admin';
 
-// Every role signs in with email + password (docs/PROPOZIMI-001.md, section 2).
 export default function Login() {
-  const c = useColors();
-  const st = useStyles();
   const { signIn } = useAuth();
   const finishSignIn = useFinishSignIn();
   const params = useLocalSearchParams<{ role?: string; reason?: string }>();
-  // Without a role ("Hyr" on the guest profile, or after a gated action) any account can sign in.
-  const role: Role | undefined = isRole(params.role) ? params.role : undefined;
-  // Set when a guest tried something that needs an account (see gate.ts). Those are patient actions.
-  const reason =
+  const role = isRole(params.role) ? params.role : undefined;
+  const gate =
     params.reason && Object.prototype.hasOwnProperty.call(GATE_REASONS, params.reason)
-      ? GATE_REASONS[params.reason as GateReason]
+      ? (params.reason as GateReason)
       : null;
+  const reason = gate ? GATE_REASONS[gate] : null;
   const testRole = role ?? (reason ? 'patient' : undefined);
-  const { data: test } = useQuery(async () => (testRole ? getDemoAccount(testRole) : null), [testRole]);
+  const { data: test, error: testError, loading, refresh } = useQuery(
+    async () => (testRole ? getDemoAccount(testRole) : null),
+    [testRole],
+  );
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const submitting = useRef(false);
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string>();
+  const [passwordError, setPasswordError] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  // A guest who tapped something that needs an account sees why first; "Hyr me email" opens the form here.
+  const [formOpen, setFormOpen] = useState(!gate);
 
   const submit = async () => {
-    const res = await signIn({ email, password, role });
-    if (!res.ok) {
+    if (submitting.current) return;
+    const invalidEmail = looksLikeEmail(email) ? undefined : EMAIL_ERROR;
+    const missingPassword = password ? undefined : 'Shkruaj fjalëkalimin.';
+    setEmailError(invalidEmail);
+    setPasswordError(missingPassword);
+    setError(undefined);
+    if (invalidEmail || missingPassword) {
       haptic.error();
-      setError('Email-i ose fjalëkalimi nuk është i saktë.');
       return;
     }
-    setError(null);
-    haptic.success();
-    finishSignIn(res.user);
+
+    submitting.current = true;
+    setBusy(true);
+    try {
+      const res = await signIn({ email, password, role });
+      if (!res.ok) {
+        haptic.error();
+        setError("Email-i ose fjalëkalimi s'është i saktë. Kontrolloji dhe provo përsëri.");
+        return;
+      }
+      Keyboard.dismiss();
+      haptic.success();
+      finishSignIn(res.user);
+    } catch {
+      haptic.error();
+      setError('Hyrja dështoi. Provo përsëri.');
+    } finally {
+      submitting.current = false;
+      setBusy(false);
+    }
   };
 
-  const ready = looksLikeEmail(email) && password.length > 0;
+  if (gate && !formOpen) {
+    return (
+      <>
+        <Stack.Screen options={{ headerShown: false }} />
+        <GateScreen>
+          <GateCard
+            reason={gate}
+            onEmail={() => setFormOpen(true)}
+            // Straight to the form, not through `openRegister`, which would forget what the guest was doing.
+            onRegister={() => router.push({ pathname: '/register', params: role ? { role } : {} })}
+            onDismiss={backToPatient}
+          />
+        </GateScreen>
+      </>
+    );
+  }
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen>
-        <Eyebrow color={roleColor(c, role ?? 'patient')}>{role ? ROLE_LABEL[role] : 'Llogaria'}</Eyebrow>
-        <Title>{reason ?? 'Hyr me email'}</Title>
-        <Muted>Hyr me email-in dhe fjalëkalimin e llogarisë sate.</Muted>
+    <AccountScreen back={backToPatient} brand>
+      <Title>{reason ?? 'Hyr me email'}</Title>
+      <Field
+        label="Email"
+        value={email}
+        onChangeText={(text) => {
+          setEmail(text);
+          setEmailError(undefined);
+          setError(undefined);
+        }}
+        error={emailError}
+        placeholder="emri@shembull.com"
+        keyboardType="email-address"
+        textContentType="username"
+        autoComplete="email"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <Field
+        label="Fjalëkalimi"
+        ref={passwordRef}
+        value={password}
+        onChangeText={(text) => {
+          setPassword(text);
+          setPasswordError(undefined);
+          setError(undefined);
+        }}
+        error={passwordError}
+        secureTextEntry
+        textContentType="password"
+        autoComplete="current-password"
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="go"
+        onSubmitEditing={() => void submit()}
+      />
 
-        <TextInput
-          value={email}
-          onChangeText={(t) => {
-            setEmail(t);
-            setError(null);
-          }}
-          placeholder="emri@shembull.com"
-          placeholderTextColor={c.grey}
-          keyboardType="email-address"
-          textContentType="username"
-          autoComplete="email"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="next"
-          autoFocus
-          style={[st.input, error && { borderColor: c.red }]}
-          accessibilityLabel="Email-i"
-          onSubmitEditing={() => passwordRef.current?.focus()}
-        />
+      {error ? <Notice tone="error" text={error} /> : null}
+      <Button label={busy ? 'Duke hyrë…' : 'Hyr'} variant="green" onPress={() => void submit()} disabled={busy} />
 
-        <TextInput
-          ref={passwordRef}
-          value={password}
-          onChangeText={(t) => {
-            setPassword(t);
-            setError(null);
-          }}
-          placeholder="Fjalëkalimi"
-          placeholderTextColor={c.grey}
-          secureTextEntry
-          textContentType="password"
-          autoComplete="password"
-          autoCapitalize="none"
-          autoCorrect={false}
-          returnKeyType="go"
-          style={[st.input, error && { borderColor: c.red }]}
-          accessibilityLabel="Fjalëkalimi"
-          onSubmitEditing={() => void submit()}
-        />
-
-        {error ? <Text style={st.error}>{error}</Text> : null}
-
-        <Button label="Hyr" onPress={() => void submit()} disabled={!ready} />
-
-        <Button label="Kam harruar fjalëkalimin" variant="ghost" small onPress={() => router.push('/forgot')} />
+      <View style={{ gap: space[12] }}>
+        <Button label="Kam harruar fjalëkalimin" variant="link" small onPress={() => router.push('/forgot')} />
         {role !== 'admin' ? (
           <Button
-            label="Nuk ke llogari? Regjistrohu"
-            variant="ghost"
+            label="Krijo llogari"
+            variant="link"
             small
             onPress={() => router.push({ pathname: '/register', params: role ? { role } : {} })}
           />
         ) : null}
+        {reason ? <Button label="Jo tani" variant="link" small onPress={backToPatient} /> : null}
+      </View>
 
-        {test ? (
-          <Card style={st.testCard}>
-            <Eyebrow>Llogari test</Eyebrow>
-            <Text style={st.testLine}>
-              {test.name} · {test.email} · fjalëkalimi {test.password}
-            </Text>
-            <Button
-              label="Plotëso llogarinë test"
-              variant="ghost"
-              small
-              onPress={() => {
-                setEmail(test.email);
-                setPassword(test.password);
-                setError(null);
-              }}
-            />
-          </Card>
-        ) : null}
-      </Screen>
-    </KeyboardAvoidingView>
+      {testRole && !test && testError ? (
+        <ErrorState title="Llogaria test nuk u ngarkua" onRetry={() => void refresh()} />
+      ) : null}
+      {testRole && loading && !testError ? <Skeleton lines={2} /> : null}
+      {test ? (
+        <Card>
+          <Muted>Llogari test</Muted>
+          <Muted>{test.name}</Muted>
+          <Muted>{test.email} · Fjalëkalimi {test.password}</Muted>
+          <Button
+            label="Plotëso llogarinë test"
+            variant="link"
+            small
+            disabled={busy}
+            onPress={() => {
+              setEmail(test.email);
+              setPassword(test.password);
+              setEmailError(undefined);
+              setPasswordError(undefined);
+              setError(undefined);
+            }}
+          />
+        </Card>
+      ) : null}
+    </AccountScreen>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    input: {
-      backgroundColor: c.card,
-      borderWidth: 1.5,
-      borderColor: c.line,
-      borderRadius: 14,
-      paddingHorizontal: 16,
-      minHeight: 60,
-      fontFamily: f.bodyBold,
-      fontSize: 19,
-      color: c.ink,
-    },
-    error: { fontFamily: f.body, fontSize: 15, color: c.red },
-    testCard: { backgroundColor: c.amberSoft, borderColor: c.amberSoft, marginTop: 18 },
-    testLine: { fontFamily: f.body, fontSize: 16, color: c.ink },
-  }),
-);

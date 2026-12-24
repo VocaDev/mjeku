@@ -1,6 +1,7 @@
 // Live health news, read by the app from the sources' public RSS feeds.
 // Rules for Mjeku: show only a short excerpt, the source's name and a link to the original.
-// No full articles and no photos. Later a backend job (Supabase + AI summaries in Albanian) takes this over.
+// No full articles. A story may carry the picture its own feed publishes (a link, never a copy), and one official
+// video feed adds videos that open in the browser. Later a backend job (Supabase + AI summaries in Albanian) takes this over.
 import { XMLParser } from 'fast-xml-parser';
 
 export type NewsScope = 'kosove' | 'rajoni' | 'bote';
@@ -22,6 +23,10 @@ export type NewsSource = {
   healthOnly?: boolean;
   /** Drop items whose title matches, e.g. veterinary news from EMA. */
   skip?: RegExp;
+  /** A YouTube channel feed: every entry is a video. */
+  kind?: 'video';
+  /** How many items to keep from this source (default 12). */
+  max?: number;
 };
 
 // All feeds checked on 11 November 2026.
@@ -42,6 +47,17 @@ export const NEWS_SOURCES: NewsSource[] = [
     skip: /veterinar|CVMP|animal|closed on|meeting highlights|agenda|minutes|holiday/i,
   },
   { id: 'ecdc', name: 'ECDC', url: 'https://www.ecdc.europa.eu/en/taxonomy/term/1307/feed', scope: 'bote', lang: 'en', category: 'Shëndet publik' },
+  // The World Health Organization's own YouTube channel (channel id checked against its page and the feed's author).
+  {
+    id: 'who',
+    name: 'WHO',
+    url: 'https://www.youtube.com/feeds/videos.xml?channel_id=UC07-dOwgza1IguKA86jqxNA',
+    scope: 'bote',
+    lang: 'en',
+    category: 'Video',
+    kind: 'video',
+    max: 5,
+  },
 ];
 
 export type NewsItem = {
@@ -55,6 +71,10 @@ export type NewsItem = {
   summary: string;
   url: string;
   publishedAt: number;
+  /** The story's own picture: an absolute https link taken from its feed. */
+  image?: string;
+  /** A video story: it opens at `url` (the video page); `thumbnail` is its picture. */
+  video?: { url: string; thumbnail?: string };
 };
 
 const MAX_PER_SOURCE = 12;
@@ -97,10 +117,19 @@ const NAMED: Record<string, string> = {
   lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', euml: 'ë', Euml: 'Ë', ccedil: 'ç', Ccedil: 'Ç',
 };
 
+/** A numeric entity as a character; an invalid code point (e.g. &#x110000;) stays as written instead of throwing. */
+function codePoint(n: number, fallback: string): string {
+  try {
+    return String.fromCodePoint(n);
+  } catch {
+    return fallback;
+  }
+}
+
 export function decodeEntities(s: string): string {
   return s
-    .replace(/&#x([0-9a-f]+);/gi, (_, h: string) => String.fromCodePoint(parseInt(h, 16)))
-    .replace(/&#(\d+);/g, (_, d: string) => String.fromCodePoint(Number(d)))
+    .replace(/&#x([0-9a-f]+);/gi, (m, h: string) => codePoint(parseInt(h, 16), m))
+    .replace(/&#(\d+);/g, (m, d: string) => codePoint(Number(d), m))
     .replace(/&([a-z]+);/gi, (m, name: string) => NAMED[name] ?? m);
 }
 
@@ -150,7 +179,8 @@ const parser = new XMLParser({
   attributeNamePrefix: '@_',
   textNodeName: '#text',
   trimValues: true,
-  isArray: (name) => name === 'item' || name === 'entry',
+  isArray: (name) =>
+    name === 'item' || name === 'entry' || name === 'media:content' || name === 'media:thumbnail' || name === 'enclosure',
 });
 
 type Node = Record<string, unknown>;
@@ -173,6 +203,81 @@ const atomLink = (v: unknown): string => {
   return '';
 };
 
+// ---------- pictures and videos ----------
+
+const IMAGE_EXT = /\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i;
+// Not a story picture: WordPress emoji, avatars, tracking pixels, site logos.
+const JUNK_IMAGE = /\/wp-includes\/|emoji|gravatar|avatar|pixel|spacer|blank\.|1x1|logo/i;
+
+/** An absolute https link, or nothing. Feeds also carry http and relative links: those are dropped. */
+const httpsUrl = (u: unknown): string | undefined => {
+  if (typeof u !== 'string') return undefined;
+  const url = decodeEntities(u).trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(url) ? url : undefined;
+};
+
+const nodes = (v: unknown): Node[] => (v == null ? [] : ((Array.isArray(v) ? v : [v]) as Node[]));
+const attr = (n: Node, name: string): string => (typeof n['@_' + name] === 'string' ? (n['@_' + name] as string) : '');
+
+/** The largest picture of an <img> tag: its biggest srcset entry, else its src. Skips tiny and junk images. */
+function imageFromHtml(html: string): string | undefined {
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    const tag = m[0];
+    const width = Number(/\bwidth\s*=\s*["']?(\d+)/i.exec(tag)?.[1] ?? 0);
+    if (width && width < 120) continue;
+    let best: string | undefined;
+    let bestWidth = 0;
+    const srcset = /\bsrcset\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    for (const part of srcset?.split(/,\s+/) ?? []) {
+      const [u, size] = part.trim().split(/\s+/);
+      const w = parseInt(size ?? '', 10) || 0;
+      if (w > bestWidth && httpsUrl(u)) {
+        best = u;
+        bestWidth = w;
+      }
+    }
+    best ??= /\bsrc\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1];
+    const url = httpsUrl(best);
+    if (url && !JUNK_IMAGE.test(url)) return url;
+  }
+  return undefined;
+}
+
+/** media:content / media:thumbnail first, then an image enclosure, then the first <img> in the text. */
+function pickImage(it: Node): string | undefined {
+  const group = (it['media:group'] ?? {}) as Node;
+  for (const n of [...nodes(it['media:content']), ...nodes(group['media:content'])]) {
+    const url = httpsUrl(attr(n, 'url'));
+    const medium = attr(n, 'medium');
+    const mime = attr(n, 'type');
+    const isImage = medium === 'image' || mime.startsWith('image/') || (!medium && !mime && IMAGE_EXT.test(url ?? ''));
+    if (url && isImage && !JUNK_IMAGE.test(url)) return url;
+  }
+  for (const n of [...nodes(it['media:thumbnail']), ...nodes(group['media:thumbnail'])]) {
+    const url = httpsUrl(attr(n, 'url'));
+    if (url && !JUNK_IMAGE.test(url)) return url;
+  }
+  for (const n of nodes(it.enclosure)) {
+    const url = httpsUrl(attr(n, 'url'));
+    if (url && attr(n, 'type').startsWith('image/') && !JUNK_IMAGE.test(url)) return url;
+  }
+  for (const html of [text(it['content:encoded']), text(it.description), text(it.content), text(it.summary)]) {
+    const url = html ? imageFromHtml(html) : undefined;
+    if (url) return url;
+  }
+  return undefined;
+}
+
+/** A YouTube feed entry as a video story. */
+function pickVideo(it: Node, pageUrl: string): NewsItem['video'] {
+  const id = text(it['yt:videoId']);
+  const valid = /^[\w-]{11}$/.test(id);
+  return {
+    url: valid ? `https://www.youtube.com/watch?v=${id}` : pageUrl,
+    thumbnail: pickImage(it) ?? (valid ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : undefined),
+  };
+}
+
 /** Turns one RSS or Atom document into news items. Never throws on odd items; it skips them. */
 export function parseFeed(xml: string, source: NewsSource, now = Date.now()): NewsItem[] {
   const doc = parser.parse(xml) as Node;
@@ -183,10 +288,13 @@ export function parseFeed(xml: string, source: NewsSource, now = Date.now()): Ne
   for (const it of raw) {
     const title = tidyTitle(plainText(text(it.title)));
     const url = text(it.link) || atomLink(it.link) || text(it.guid);
-    if (!title || !url.startsWith('http')) continue;
+    if (!title || !url.startsWith('https:')) continue;
     if (source.skip?.test(title)) continue;
 
-    const body = plainText(text(it.description) || text(it['content:encoded']) || text(it.summary) || text(it.content));
+    const group = (it['media:group'] ?? {}) as Node;
+    const body = plainText(
+      text(it.description) || text(it['content:encoded']) || text(it.summary) || text(it.content) || text(group['media:description']),
+    );
     if (source.healthOnly && !isHealthStory(title)) continue;
 
     const publishedAt = parseDate(text(it.pubDate) || text(it.published) || text(it.updated) || text(it['dc:date']));
@@ -203,9 +311,10 @@ export function parseFeed(xml: string, source: NewsSource, now = Date.now()): Ne
       summary: clip(body && body !== title ? body : ''),
       url,
       publishedAt,
+      ...(source.kind === 'video' ? { video: pickVideo(it, url) } : { image: pickImage(it) }),
     });
   }
-  return items.slice(0, MAX_PER_SOURCE);
+  return items.slice(0, source.max ?? MAX_PER_SOURCE);
 }
 
 export async function fetchSource(source: NewsSource, timeoutMs = 12_000): Promise<NewsItem[]> {

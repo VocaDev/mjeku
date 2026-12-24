@@ -1,38 +1,25 @@
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
-import { f, fixed } from '@/theme';
+import { radius, sys, touch, type, useColors } from '@/theme';
 
-/** Swipe left to reveal one quick action. It is a shortcut: the same action is always a visible button too. */
-export function SwipeRow({
-  children,
-  label,
-  color,
-  onAction,
-}: {
-  children: ReactNode;
-  label: string;
-  color: string;
-  onAction: () => void;
+export function SwipeRow({ children, label, color, onAction }: {
+  children: ReactNode; label: string; color: string; onAction: () => void;
 }) {
+  const c = useColors();
+  const reduced = useReducedMotion();
+  if (reduced) return <>{children}</>;
+  const foreground = color === c.green ? c.onGreen : c.paper;
   return (
-    <ReanimatedSwipeable
-      friction={2}
-      rightThreshold={48}
-      overshootRight={false}
+    <ReanimatedSwipeable friction={2} rightThreshold={48} overshootRight={false}
       onSwipeableOpen={() => haptic.tick()}
-      renderRightActions={(_p, _t, methods) => (
-        <Pressable
-          onPress={() => {
-            methods.close();
-            onAction();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          style={[st.action, { backgroundColor: color }]}>
-          <Text style={st.label}>{label}</Text>
+      renderRightActions={(_progress, _translation, methods) => (
+        <Pressable accessibilityRole="button" onPress={() => { methods.close(); onAction(); }}
+          style={[styles.action, { backgroundColor: color }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[styles.label, { color: foreground }]}>{label}</Text>
         </Pressable>
       )}>
       {children}
@@ -40,7 +27,7 @@ export function SwipeRow({
   );
 }
 
-const st = StyleSheet.create({
-  action: { width: 104, marginLeft: 10, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  label: { fontFamily: f.bodyBold, fontSize: 16, color: fixed.white },
+const styles = StyleSheet.create({
+  action: { width: 112, minHeight: touch.min, marginLeft: 10, borderRadius: radius.label, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  label: { ...type.meta, ...sys.bold, textAlign: 'center' },
 });

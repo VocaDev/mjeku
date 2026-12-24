@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <defs>
+    <mask id="capsule-cutout" maskUnits="userSpaceOnUse" x="0" y="0" width="108" height="108" style="mask-type:luminance">
+      <rect width="108" height="108" fill="#fff"/>
+      <rect x="43.5" y="38.5" width="21" height="9" rx="4.5" fill="#000" transform="rotate(-45 54 43)"/>
+    </mask>
+  </defs>
+  <g transform="translate(54 54) scale(1.18) translate(-54 -54) translate(0 6)">
+    <path d="M54 26 C43.5 26 36.5 33.5 36.5 43 C36.5 54.5 54 70 54 70 C54 70 71.5 54.5 71.5 43 C71.5 33.5 64.5 26 54 26 Z" fill="#000" mask="url(#capsule-cutout)"/>
+  </g>
+</svg>

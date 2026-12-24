@@ -1,118 +1,140 @@
-// In-app notifications (MVP 8): a list per person, fed by reservations, requests, appointments and verification.
-// One screen for every role; each role has a thin route file that re-exports it.
-import { router, type Href } from 'expo-router';
-import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
+import { router, Stack, type Href } from 'expo-router';
+import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
-import { Button, Card, Empty, Icon, Muted, Screen, SectionTitle, Skeleton } from '@/components/ui';
+import { Button, Card, Empty, ErrorState, Icon, Muted, Notice, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
 import {
-  listNotifications,
-  markAllNotificationsRead,
-  markNotificationRead,
-  recipientOf,
-  startOfDay,
-  type AppNotification,
-  type NotificationKind,
+  listNotifications, markAllNotificationsRead, markNotificationRead, recipientOf, startOfDay,
+  type AppNotification, type User,
 } from '@/data/api';
 import { timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-import { f, makeStyles, useColors } from '@/theme';
+import { makeStyles, space, sys, type, useColors } from '@/theme';
 
-const ICON: Record<NotificationKind, { ios: SFSymbol; md: AndroidSymbol }> = {
-  reservation: { ios: 'qrcode', md: 'qr_code_2' },
-  request: { ios: 'megaphone.fill', md: 'campaign' },
-  appointment: { ios: 'calendar', md: 'calendar_month' },
-  verification: { ios: 'checkmark.seal.fill', md: 'verified' },
-  info: { ios: 'info.circle.fill', md: 'info' },
-};
+const destinations = {
+  patient: { home: '/patient', label: 'Kërko një bar', text: 'Njoftimet për barnat që kërkon, rezervimet dhe terminet shfaqen këtu.' },
+  pharmacy: { home: '/pharmacy', label: 'Shiko kërkesat', text: 'Kërkesat e reja dhe ndryshimet në rezervime shfaqen këtu.' },
+  doctor: { home: '/doctor', label: 'Shiko terminet', text: 'Kur caktohet ose anulohet një termin, e shikon këtu.' },
+  admin: { home: '/admin', label: 'Shiko verifikimet', text: 'Kur ka një kërkesë për verifikim, e shikon këtu.' },
+} as const;
+
+export function NotificationsHeader({ role }: { role: User['role'] }) {
+  const back = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(destinations[role].home);
+  };
+  return <Stack.Screen options={{
+    headerTitle: 'Njoftimet',
+    headerBackVisible: false,
+    headerLeft: () => <Button label="Kthehu" small variant="link" onPress={back}
+      icon={<Icon ios="arrow.left" md="arrow_back" size={20} />} />,
+  }} />;
+}
 
 export default function NotificationsScreen() {
+  const user = useUser();
+  return <NotificationsList key={recipientOf(user)} user={user} />;
+}
+
+function NotificationsList({ user }: { user: User }) {
   const c = useColors();
   const st = useStyles();
-  const user = useUser();
   const who = recipientOf(user);
-  const { data, refresh } = useQuery(() => listNotifications(who), [who]);
+  const { data, error, refresh } = useQuery(() => listNotifications(who), [who]);
   const { refreshing, onRefresh } = useRefresh(refresh);
+  const inFlight = useRef(false);
+  const [marking, setMarking] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const list = data ?? [];
-  const unread = list.filter((n) => !n.read).length;
+  const unread = list.some((n) => !n.read);
   const today = startOfDay();
   const todays = list.filter((n) => n.at >= today);
   const earlier = list.filter((n) => n.at < today);
+  const destination = destinations[user.role];
 
-  const open = (n: AppNotification) => {
+  const mark = async (notification?: AppNotification) => {
+    if (inFlight.current) return;
     haptic.tick();
-    void markNotificationRead(n.id);
-    if (n.route) router.push(n.route as Href);
+    if (notification?.read) {
+      if (notification.route) router.push(notification.route as Href);
+      return;
+    }
+    inFlight.current = true;
+    setMarking(true);
+    setFailed(false);
+    try {
+      if (notification) {
+        if (await markNotificationRead(notification.id) !== 'ok') {
+          setFailed(true);
+          return;
+        }
+        if (notification.route) router.push(notification.route as Href);
+      } else {
+        await markAllNotificationsRead(who);
+      }
+      await refresh();
+    } catch {
+      setFailed(true);
+    } finally {
+      inFlight.current = false;
+      setMarking(false);
+    }
   };
 
-  const row = (n: AppNotification) => {
-    const icon = ICON[n.kind];
-    return (
-      <Card key={n.id} onPress={() => open(n)} accessibilityLabel={`${n.title}. ${n.body}`} style={st.row}>
-        <View style={[st.icon, { backgroundColor: n.read ? c.line : c.greenSoft }]}>
-          <Icon ios={icon.ios} md={icon.md} size={20} color={n.read ? c.muted : c.green} />
-        </View>
-        <View style={{ flex: 1, gap: 2 }}>
-          <View style={st.titleRow}>
-            <Text style={[st.title, n.read && { fontFamily: f.body }]} numberOfLines={1}>
-              {n.title}
-            </Text>
-            {n.read ? null : <View style={[st.dot, { backgroundColor: c.red }]} />}
+  const row = (n: AppNotification) => (
+    <Card key={n.id} onPress={!n.read || n.route ? () => void mark(n) : undefined}
+      accessibilityLabel={`${n.read ? '' : 'E re. '}${n.title}. ${n.body}`}>
+      <View style={st.titleRow}>
+        <Text style={st.title} maxFontSizeMultiplier={1.4}>{n.title}</Text>
+        {!n.read ? (
+          <View style={st.unread}>
+            <View aria-hidden style={st.dot} />
+            <Pill label="E re" color={c.greenText} bg={c.greenSoft} />
           </View>
-          <Text style={st.body}>{n.body}</Text>
-          <Muted style={{ fontSize: 13 }}>{timeAgo(n.at)}</Muted>
-        </View>
-      </Card>
-    );
-  };
+        ) : null}
+      </View>
+      <Text style={st.body}>{n.body}</Text>
+      <Muted>{timeAgo(n.at)}</Muted>
+    </Card>
+  );
 
   return (
-    <Screen refreshing={refreshing} onRefresh={onRefresh}>
-      {!data ? (
-        <>
-          <Skeleton lines={2} />
-          <Skeleton lines={2} />
-        </>
-      ) : null}
+    <>
+      <NotificationsHeader role={user.role} />
+      <Screen refreshing={refreshing} onRefresh={onRefresh}>
+        {!data ? (
+          error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton lines={2} /><Skeleton lines={2} /></>
+        ) : null}
 
-      {unread ? (
-        <Button
-          label="Shëno të gjitha si të lexuara"
-          small
-          variant="ghost"
-          onPress={() => {
-            haptic.light();
-            void markAllNotificationsRead(who);
-          }}
-        />
-      ) : null}
+        {failed ? <Notice tone="error" text="Njoftimet nuk u shënuan si të lexuara. Provo përsëri." /> : null}
 
-      {data && !list.length ? (
-        <Empty
-          title="Asnjë njoftim"
-          text="Kur një rezervim, kërkesë ose termin ndryshon, e shikon këtu."
-        />
-      ) : null}
+        {unread ? (
+          <Button label="Shëno të gjitha si të lexuara" small variant="ghost"
+            disabled={marking} onPress={() => void mark()} />
+        ) : null}
 
-      {todays.length ? <SectionTitle>Sot</SectionTitle> : null}
-      {todays.map(row)}
-      {earlier.length ? <SectionTitle>Më herët</SectionTitle> : null}
-      {earlier.map(row)}
-    </Screen>
+        {data && !list.length ? (
+          <Empty title="Asnjë njoftim" text={destination.text} actionLabel={destination.label}
+            onAction={() => router.navigate(user.role === 'admin' ? '/admin/verify' : destination.home)} />
+        ) : null}
+
+        {todays.length ? <SectionTitle>Sot</SectionTitle> : null}
+        {todays.map(row)}
+        {earlier.length ? <SectionTitle>Më herët</SectionTitle> : null}
+        {earlier.map(row)}
+      </Screen>
+    </>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    row: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-    icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    title: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink, flexShrink: 1 },
-    dot: { width: 9, height: 9, borderRadius: 5 },
-    body: { fontFamily: f.body, fontSize: 15, lineHeight: 21, color: c.ink },
-  }),
-);
+const useStyles = makeStyles((c) => StyleSheet.create({
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[8] },
+  title: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
+  unread: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+  dot: { width: 8, height: 8, borderRadius: 4, borderCurve: 'continuous', backgroundColor: c.green },
+  body: { ...type.body, color: c.ink },
+}));

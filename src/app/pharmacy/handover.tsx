@@ -1,131 +1,136 @@
-// Sheet: hand a reservation over at the counter, with the code the patient shows.
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Button, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { getReservation, handOverReservation } from '@/data/api';
+import { closePharmacyScreen, PharmacyKeypad, PharmacyLabel, PharmacyMedicine, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
+import { usePendingKeys } from '@/components/Toast';
+import { BigNumber, Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
+import { findReservationByCode, type ReservationDetail } from '@/data/api';
+import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { useQuery } from '@/lib/useApi';
-import { f, makeStyles, useColors } from '@/theme';
+import { useNow } from '@/lib/useNow';
+import { radius, type, useColors } from '@/theme';
 
-const CODE_LENGTH = 4;
-
-export default function HandoverSheet() {
+export default function Handover() {
   const c = useColors();
-  const st = useStyles();
-  // `code` is there when the pharmacist found the reservation by typing the patient's code.
-  const params = useLocalSearchParams<{ id: string; code?: string }>();
-  const [code, setCode] = useState(params.code ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
+  const { id } = useLocalSearchParams<{ id?: string }>();
+  const { phId, reservations, changeReservation } = usePharmacyWork();
+  const pending = usePendingKeys();
+  const [code, setCode] = useState('');
+  const submitted = useRef(false);
+  const now = useNow(1000);
+  const close = () => closePharmacyScreen('/pharmacy/reservations');
+  const active = (reservations.data ?? []).filter((r) => (!id || r.id === id) && !pending.has(reservationKey(r.id)));
+  // Opened from a card: the reservation is known, only the code is missing.
+  const target = id ? active.find((r) => r.id === id) : undefined;
+  const entered = code.length === 4;
 
-  const { data: r } = useQuery(() => getReservation(params.id), [params.id]);
-  if (!r) return null;
-  const med = r.medicine;
-
-  // Only a confirmed reservation is handed over.
-  if (!done && r.status !== 'confirmed') {
-    return (
-      <SheetBody>
-        <Eyebrow>Dorëzim</Eyebrow>
-        <Muted>Ky rezervim nuk është i konfirmuar, prandaj nuk mund të dorëzohet.</Muted>
-        <Button label="Mbyll" variant="ghost" onPress={() => router.back()} />
-      </SheetBody>
+  // The pharmacy never receives a pickup code: the server looks the typed code up among this pharmacy's confirmed reservations.
+  const [lookup, setLookup] = useState<{ code: string; found: ReservationDetail | null; failed: boolean }>();
+  useEffect(() => {
+    if (code.length !== 4) return;
+    let live = true;
+    findReservationByCode(phId, code).then(
+      (found) => { if (live) setLookup({ code, found, failed: false }); },
+      () => { if (live) setLookup({ code, found: null, failed: true }); },
     );
-  }
+    return () => { live = false; };
+  }, [code, phId]);
+  // An answer counts only for the code it was asked about.
+  const answer = entered && lookup?.code === code ? lookup : undefined;
+  const settled = answer !== undefined;
+  const found = answer?.found ?? null;
+  const usable = found && found.status === 'confirmed' && (found.expiresAt === undefined || found.expiresAt > now)
+    && !pending.has(reservationKey(found.id));
+  const match = usable && (!id || found.id === id) ? found : undefined;
+  const error = !settled || match ? undefined
+    : answer?.failed ? 'Kodi s’u kontrollua. Kontrollo internetin dhe provo përsëri.'
+      : usable && id && found.id !== id ? 'Ky kod nuk i përket këtij rezervimi.'
+        : 'Asnjë rezervim i konfirmuar me këtë kod.';
 
-  if (done) {
-    return (
-      <SheetBody>
-        <View style={{ alignItems: 'center', gap: 8 }}>
-          <Icon ios="checkmark.circle.fill" md="check_circle" color={c.green} size={48} />
-          <Text style={st.big}>U dorëzua</Text>
-          <Muted style={{ textAlign: 'center' }}>Stoku u përditësua: {med.name} −1.</Muted>
-        </View>
-        <Button label="Mbyll" variant="green" onPress={() => router.back()} />
-      </SheetBody>
-    );
-  }
+  useEffect(() => {
+    if (error) haptic.error();
+  }, [code, error]);
 
-  const onCode = (text: string) => {
-    setCode(text.replace(/\D/g, '').slice(0, CODE_LENGTH));
-    setError(null);
-  };
+  const digit = useCallback((key: string) => {
+    setCode((previous) => previous.length < 4 ? previous + key : match ? previous : key);
+  }, [match]);
+  const erase = useCallback(() => setCode((previous) => previous.slice(0, -1)), []);
 
-  const handOver = async () => {
-    if (busy || code.length !== CODE_LENGTH) return;
-    setBusy(true);
-    try {
-      // The server checks the code; the pharmacy never sees it before the patient shows it.
-      const res = await handOverReservation(r.id, code);
-      if (res === 'ok') {
-        haptic.success();
-        setDone(true);
-        return;
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (/^[0-9]$/.test(event.key)) {
+        event.preventDefault();
+        digit(event.key);
+      } else if (event.key === 'Backspace') {
+        event.preventDefault();
+        erase();
       }
-      haptic.error();
-      setError('Kodi nuk përputhet me këtë rezervim, ose afati ka kaluar.');
-    } finally {
-      setBusy(false);
-    }
-  };
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [digit, erase]));
 
+  const border = match ? c.green : error ? c.red : c.field;
+  const text = match ? c.greenText : error ? c.red : c.ink;
   return (
-    <SheetBody>
-      <Eyebrow color={c.green}>Dorëzim</Eyebrow>
-      <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.green} />
-      <Muted>
-        {r.patientName} · {r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër'}
-      </Muted>
-      {med.rx ? (
-        <View style={st.rx}>
-          <Icon ios="doc.text.fill" md="description" color={c.ink} size={20} />
-          <Text style={st.rxText}>Me recetë: kontrolloni recetën para dorëzimit.</Text>
-        </View>
+    <Screen header={false}>
+      <Button label="Mbyll" variant="link" small onPress={close} style={{ alignSelf: 'flex-start', paddingHorizontal: 4 }}
+        icon={<Icon ios="xmark" md="close" size={20} color={c.greenText} />} />
+      <Title style={{ textAlign: 'center' }}>Kodi i pacientit</Title>
+      {target && !match ? (
+        <PharmacyLabel stripe={c.green}>
+          <PharmacyMedicine>{target.medicine.name} {target.medicine.strength}</PharmacyMedicine>
+          <Muted>{target.patientName}</Muted>
+        </PharmacyLabel>
       ) : null}
-      <Text style={st.label}>Kodi që tregon pacienti</Text>
-      <TextInput
-        value={code}
-        onChangeText={onCode}
-        placeholder="0000"
-        placeholderTextColor={c.grey}
-        keyboardType="number-pad"
-        maxLength={CODE_LENGTH}
-        autoFocus={!params.code}
-        style={[st.codeInput, error && { borderColor: c.red, borderWidth: 1.5 }]}
-        maxFontSizeMultiplier={1.2}
-        accessibilityLabel="Kodi i rezervimit me 4 shifra"
-      />
-      {error ? <Text style={st.err}>{error}</Text> : null}
-      <Button
-        label="Dorëzo"
-        variant="green"
-        disabled={busy || code.length !== CODE_LENGTH}
-        onPress={() => void handOver()}
-      />
-      <Button label="Jo tani" variant="ghost" onPress={() => router.back()} />
-    </SheetBody>
+      <View accessible accessibilityLabel={code ? 'Shifrat: ' + code.split('').join(' ') : 'Kodi ka katër shifra'}
+        style={styles.code}>
+        {[0, 1, 2, 3].map((i) => (
+          <View key={i} style={[styles.box, { borderColor: border, backgroundColor: c.card }]} aria-hidden>
+            <BigNumber style={{ ...type.code, color: text, fontSize: 38 }}>{code[i] ?? ''}</BigNumber>
+          </View>
+        ))}
+      </View>
+      {!reservations.data ? (reservations.error ? <ErrorState onRetry={() => void reservations.refresh()} /> : <Skeleton lines={2} />)
+        : id && !active.length ? <Empty title="Rezervimi nuk është i disponueshëm" text="Kontrollo listën e rezervimeve."
+          actionLabel="Kthehu te lista" onAction={close} />
+          : error ? <Notice tone="error" text={error} />
+            : match ? (
+              <>
+                <View style={styles.match}>
+                  <Icon ios="checkmark.circle.fill" md="check_circle" size={18} color={c.greenText} />
+                  <Text accessibilityLiveRegion="polite" aria-live="polite" style={[type.meta, { color: c.greenText }]}>
+                    Kodi përputhet
+                  </Text>
+                </View>
+                <PharmacyLabel stripe={c.green}>
+                  <PharmacyMedicine>{match.medicine.name} {match.medicine.strength}</PharmacyMedicine>
+                  <Muted>{match.patientName} · rezervuar {hhmm(match.createdAt)}</Muted>
+                </PharmacyLabel>
+                {match.medicine.rx && <Notice tone="warn" text="Me recetë: kontrolloni recetën para dorëzimit." />}
+                <Button label="Dorëzuar" variant="green"
+                  icon={<Icon ios="checkmark" md="done_all" color={c.onGreen} size={22} />}
+                  onPress={() => {
+                    if (submitted.current) return;
+                    submitted.current = true;
+                    close();
+                    changeReservation(match, 'handover', code);
+                  }} />
+              </>
+            ) : <Muted style={{ textAlign: 'center' }}>Shkruaj 4 shifrat që të tregon pacienti.</Muted>}
+      <View style={{ marginTop: 4 }}>
+        <PharmacyKeypad onDigit={digit} onDelete={erase} />
+      </View>
+    </Screen>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    big: { fontFamily: f.display, fontSize: 30, color: c.ink, textTransform: 'uppercase' },
-    rx: { flexDirection: 'row', gap: 10, backgroundColor: c.amberSoft, borderRadius: 12, padding: 12 },
-    rxText: { flex: 1, fontFamily: f.bodyBold, fontSize: 15, lineHeight: 21, color: c.ink },
-    label: { fontFamily: f.bodyBold, fontSize: 15, color: c.ink },
-    codeInput: {
-      backgroundColor: c.paper,
-      borderRadius: 12,
-      minHeight: 64,
-      textAlign: 'center',
-      fontFamily: f.display,
-      fontSize: 36,
-      letterSpacing: 12,
-      color: c.ink,
-    },
-    err: { fontFamily: f.body, fontSize: 15, color: c.red },
-  }),
-);
+const styles = StyleSheet.create({
+  code: { flexDirection: 'row', justifyContent: 'center', gap: 10 },
+  box: { minHeight: 70, flexBasis: 58, flexShrink: 1, borderWidth: 2, borderRadius: radius.button, borderCurve: 'continuous',
+    alignItems: 'center', justifyContent: 'center', paddingVertical: 4 },
+  match: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
+});

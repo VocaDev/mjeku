@@ -1,110 +1,131 @@
-// Sheet: send a reservation. The pharmacy confirms it, and only then the pickup code shows.
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { Button, Chip, Eyebrow, Icon, MedLabel, Muted, SheetBody } from '@/components/ui';
-import { getMedicine, getPharmacy, reserve, type Reservation, type User } from '@/data/api';
-import { km, shortName } from '@/lib/format';
+import { SlideIn } from '@/components/motion';
+import { Button, Chip, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
+import { getMedicine, getPharmacy, reserve, type User } from '@/data/api';
+import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { distanceKm } from '@/lib/location';
 import { useQuery } from '@/lib/useApi';
-import { useLocation } from '@/lib/useLocation';
-import { f, makeStyles, useColors } from '@/theme';
+import { makeStyles, palettes, radius, sys, type, useColors } from '@/theme';
 
-export default function ReserveSheet() {
-  const patient = usePatient();
-  return patient ? <ReserveForm user={patient} /> : <LoginRequired reason="reserve" sheet />;
+function dismiss() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/patient');
 }
 
-function ReserveForm({ user }: { user: User }) {
+export default function ReserveSheet() {
+  const st = useStyles();
+  const patient = usePatient();
+  const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
+  const content = patient ? (
+    <ReserveForm key={`${patient.id}:${medId}:${pharmacyId}`} user={patient} medId={medId} pharmacyId={pharmacyId} />
+  ) : (
+    <LoginRequired reason="reserve" sheet />
+  );
+  if (Platform.OS !== 'web') return content;
+  return (
+    <>
+      <Stack.Screen options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
+      <View style={st.backdrop}>
+        <SlideIn from="bottom" duration={340} style={st.webSheet}>
+          <View style={st.grabber} aria-hidden />
+          <ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView>
+        </SlideIn>
+      </View>
+    </>
+  );
+}
+
+function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; pharmacyId: string }) {
   const c = useColors();
   const st = useStyles();
-  const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
-  const { coords } = useLocation();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
-  const [sent, setSent] = useState<Reservation | null>(null);
   const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const sending = useRef(false);
+  const details = useQuery(async () => {
+    const [med, pharmacy] = await Promise.all([getMedicine(medId), getPharmacy(pharmacyId)]);
+    return { med, pharmacy };
+  }, [medId, pharmacyId]);
 
-  const { data: med } = useQuery(() => getMedicine(medId), [medId]);
-  const { data: ph } = useQuery(() => getPharmacy(pharmacyId), [pharmacyId]);
-  if (!med || !ph) return null;
-
-  if (sent) {
-    return (
-      <SheetBody>
-        <View style={{ alignItems: 'center', gap: 6 }}>
-          <Icon ios="clock.fill" md="schedule" color={c.amber} size={44} />
-          <Eyebrow>U dërgua</Eyebrow>
-          <Text style={st.big}>Pret konfirmimin</Text>
-          <Muted style={{ textAlign: 'center' }}>
-            {ph.name} e konfirmon rezervimin. Pastaj të shfaqet kodi i marrjes, dhe bari mbahet për ty 2 orë.
-          </Muted>
-        </View>
-        <Button
-          label="Shih rezervimin"
-          variant="green"
-          onPress={() => {
-            router.back();
-            router.push({ pathname: '/patient/reservation/[id]', params: { id: sent.id } });
-          }}
-        />
-      </SheetBody>
-    );
-  }
+  const med = details.data?.med;
+  const pharmacy = details.data?.pharmacy;
+  const send = async () => {
+    if (!med || !pharmacy || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setFailed(false);
+    try {
+      const reservation = await reserve({
+        medId: med.id,
+        pharmacyId: pharmacy.id,
+        patientId: user.id,
+        patientName: shortName(user.name),
+        forWhom,
+      });
+      haptic.success();
+      router.replace({ pathname: '/patient/reservation/[id]', params: { id: reservation.id } });
+    } catch {
+      sending.current = false;
+      setBusy(false);
+      setFailed(true);
+    }
+  };
 
   return (
     <SheetBody>
-      <Eyebrow>Rezervo te {ph.name}</Eyebrow>
-      <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} stripe={c.green} />
-      <Muted>
-        {ph.address} · {km(distanceKm(coords, ph))} · {ph.hours}
-      </Muted>
-
-      <Eyebrow>Për kë?</Eyebrow>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        <Chip label="Për mua" active={forWhom === 'self'} onPress={() => setForWhom('self')} />
-        <Chip label="Për dikë tjetër" active={forWhom === 'other'} onPress={() => setForWhom('other')} />
-      </View>
-
-      {med.rx ? (
-        <View style={st.rx}>
-          <Icon ios="doc.text.fill" md="description" color={c.ink} size={20} />
-          <Text style={st.rxText}>Ky bar jepet vetëm me recetë. Merre recetën me vete kur ta marrësh.</Text>
-        </View>
-      ) : null}
-
-      <Button
-        label="Dërgo rezervimin"
-        variant="green"
-        disabled={busy}
-        onPress={async () => {
-          setBusy(true);
-          const reservation = await reserve({
-            medId: med.id,
-            pharmacyId: ph.id,
-            patientId: user.id,
-            patientName: shortName(user.name),
-            forWhom,
-          });
-          setBusy(false);
-          haptic.success();
-          setSent(reservation);
-        }}
-      />
-      <Muted style={{ fontSize: 13, textAlign: 'center' }}>
-        Barnatorja e konfirmon rezervimin. Paguan në barnatore kur e merr.
-      </Muted>
+      {details.error && !details.data ? (
+        <ErrorState onRetry={details.refresh} />
+      ) : !details.data ? (
+        <Skeleton />
+      ) : !med || !pharmacy ? (
+        <Empty title="Rezervimi nuk mund të hapet" text="Kthehu te lista dhe zgjidh një barnatore." />
+      ) : (
+        <>
+          <View>
+            <Title style={st.title}>Rezervo {med.name} {med.strength}</Title>
+            <Muted>{pharmacy.name} · {pharmacy.address}</Muted>
+          </View>
+          <View>
+            <Text style={st.label}>Sasia</Text>
+            <Muted>1 kuti · {med.form}</Muted>
+          </View>
+          <View style={st.recipient}>
+            <Text style={st.label}>Për kë?</Text>
+            <View style={st.chips}>
+              <Chip label="Për mua" active={forWhom === 'self'} onPress={() => setForWhom('self')} />
+              <Chip label="Për dikë tjetër" active={forWhom === 'other'} onPress={() => setForWhom('other')} />
+            </View>
+          </View>
+          {med.rx ? <Notice tone="warn" text="Ky bar jepet vetëm me recetë. Merre recetën me vete kur ta marrësh." /> : null}
+          <View style={st.info}>
+            <Icon ios="clock" md="schedule" color={c.greenText} size={22} />
+            <Text style={st.infoText}>
+              Barnatorja e konfirmon zakonisht brenda 10 minutave. Pas konfirmimit, bari të pret <Text style={st.bold}>2 orë</Text>.
+            </Text>
+          </View>
+          {failed ? <Notice tone="error" text="Rezervimi nuk u dërgua. Provo përsëri." /> : null}
+          <Button label="Dërgo rezervimin" variant="green" disabled={busy} onPress={send} />
+        </>
+      )}
+      <Button label="Anulo" variant="link" small disabled={busy} onPress={dismiss} />
     </SheetBody>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    big: { fontFamily: f.display, fontSize: 30, color: c.ink, textTransform: 'uppercase' },
-    rx: { flexDirection: 'row', gap: 10, backgroundColor: c.amberSoft, borderRadius: 12, padding: 12 },
-    rxText: { flex: 1, fontFamily: f.body, fontSize: 15, lineHeight: 21, color: c.ink },
-  }),
-);
+const useStyles = makeStyles((c) => StyleSheet.create({
+  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: `${palettes.dark.paper}66` },
+  webSheet: { width: '100%', maxWidth: 540, maxHeight: '100%', alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
+  grabber: { width: 40, height: 5, borderRadius: 3, borderCurve: 'continuous', marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
+  title: { fontSize: 22, lineHeight: 29, marginBottom: 4 },
+  label: { ...type.body, ...sys.bold, color: c.ink },
+  recipient: { gap: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  info: { flexDirection: 'row', gap: 12, backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: radius.card, borderCurve: 'continuous', padding: 16 },
+  infoText: { ...type.meta, color: c.ink, flex: 1 },
+  bold: { ...sys.bold },
+}));

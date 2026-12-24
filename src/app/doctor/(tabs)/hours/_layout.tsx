@@ -1,5 +1,5 @@
-import { TabStack } from '@/components/nav';
+import { Stack } from 'expo-router';
 
 export default function Layout() {
-  return <TabStack title="Orari" />;
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

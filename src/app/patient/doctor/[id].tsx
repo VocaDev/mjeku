@@ -1,189 +1,216 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccountScreen } from '@/auth/gate';
-import { Button, Card, Chip, Empty, Eyebrow, Icon, Muted, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { bookingDate, bookingDays, bookingLabel, ReasonInput, SlotGrid } from '@/components/doctors/booking';
+import { Button, Empty, ErrorState, Icon, Muted, Screen, Skeleton, Title } from '@/components/ui';
 import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
-import { hhmm, km, relativeDay } from '@/lib/format';
+import { km } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { f, fixed, makeStyles, useColors } from '@/theme';
+import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
-const DAY = 86_400_000;
+const shortDays = ['Die', 'Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht'];
+const goToDoctors = () => router.replace('/patient/doctors');
 
-export default function DoctorBooking() {
+export default function DoctorPage() {
+  const { id, day, reason } = useLocalSearchParams<{ id: string; day?: string; reason?: string }>();
+  return <DoctorBooking key={`${id}:${day ?? ''}:${reason ?? ''}`} id={id} initialDay={Number(day)} initialReason={reason} />;
+}
+
+function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialDay: number; initialReason?: string }) {
   const c = useColors();
   const st = useStyles();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const reducedMotion = useReducedMotion();
   const { coords } = useLocation();
   const openAccountScreen = useAccountScreen();
   const today = startOfDay();
-
-  const [day, setDay] = useState(today);
+  const days = bookingDays(today);
+  const [selectedDay, setSelectedDay] = useState(initialDay);
   const [picked, setPicked] = useState<number | null>(null);
-  const [reason, setReason] = useState('');
+  const [reason, setReason] = useState(initialReason ?? '');
+  const [refreshing, setRefreshing] = useState(false);
+  const day = days.includes(selectedDay) ? selectedDay : today;
 
-  const { data: doctor } = useQuery(() => getDoctor(id), [id]);
-  const { data: slots = [] } = useQuery(() => listFreeSlots(id, day), [id, day]);
-  if (doctor === undefined) {
-    return (
-      <Screen>
-        <Skeleton />
-        <Skeleton lines={2} />
-      </Screen>
-    );
-  }
-  if (!doctor) {
-    return (
-      <Screen>
-        <Empty title="Mjeku nuk u gjet" />
-      </Screen>
-    );
-  }
+  const details = useQuery(() => getDoctor(id), [id]);
+  const doctor = details.data;
+  const availability = useQuery(async () => {
+    if (!doctor) return undefined;
+    const week = await Promise.all(bookingDays(today).map(async (date) => ({
+      date, slots: await listFreeSlots(id, date),
+    })));
+    return { today, week };
+  }, [id, today, !!doctor]);
+  const week = availability.data?.today === today ? availability.data.week : undefined;
+  const slots = week?.find(({ date }) => date === day)?.slots;
+  const slot = picked !== null && slots?.includes(picked) ? picked : null;
+  const morning = slots?.filter((time) => new Date(time).getHours() < 12) ?? [];
+  const afternoon = slots?.filter((time) => new Date(time).getHours() >= 12) ?? [];
+  const nextDay = week?.find(({ date, slots }) => date > day && slots.length)
+    ?? week?.find(({ date, slots }) => date !== day && slots.length);
 
-  // Next 6 working days (Sunday off).
-  const days: number[] = [];
-  for (let i = 0; days.length < 6 && i < 10; i++) {
-    const d = today + i * DAY;
-    if (new Date(d).getDay() !== 0) days.push(d);
-  }
-  // A slot that just got booked disappears from the list, so it can't be booked twice.
-  const slot = picked && slots.includes(picked) ? picked : null;
-  const setSlot = setPicked;
+  const chooseDay = (date: number) => {
+    haptic.tick();
+    setSelectedDay(date);
+    setPicked(null);
+  };
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([details.refresh(), availability.refresh()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   return (
     <>
-      <Stack.Screen options={{ title: doctor.name }} />
-      <Screen>
-        <Eyebrow color={c.blue}>{doctor.specialty}</Eyebrow>
-        <Title>{doctor.name}</Title>
-        <Muted>
-          {doctor.clinic} · {km(distanceKm(coords, doctor))} · ★ {doctor.rating.toFixed(1)} · vizita {doctor.price} €
-        </Muted>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Button
-            label="Telefono"
-            small
-            variant="ghost"
-            style={{ flex: 1 }}
-            onPress={() => call(doctor.phone)}
-            icon={<Icon ios="phone.fill" md="call" size={18} />}
-          />
-          <Button
-            label="Udhëzime"
-            small
-            variant="ghost"
-            style={{ flex: 1 }}
-            onPress={() => directions(doctor.clinic, doctor.address)}
-            icon={<Icon ios="map.fill" md="map" size={18} />}
-          />
-        </View>
+      <Stack.Screen options={{ title: doctor?.name ?? 'Mjeku', headerShown: false, animation: reducedMotion ? 'none' : 'default' }} />
+      <Screen header={false} refreshing={refreshing} onRefresh={refresh}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Kthehu te mjekët"
+          style={({ pressed }) => [st.back, pressed && st.pressed]}
+          onPress={() => router.canGoBack() ? router.back() : goToDoctors()}>
+          <Icon ios="arrow.backward" md="arrow_back" color={c.ink} size={20} />
+          <Text style={st.controlText} maxFontSizeMultiplier={1.4}>Mjekët</Text>
+        </Pressable>
 
-        <SectionTitle>Zgjidh ditën</SectionTitle>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -20 }}
-          contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}>
-          {days.map((d) => (
-            <Chip
-              key={d}
-              label={`${relativeDay(d, today)} ${new Date(d).getDate()}`}
-              active={day === d}
-              color={c.blue}
+        {details.error && doctor === undefined ? (
+          <ErrorState actionVariant="blue" title="Të dhënat e mjekut nuk u ngarkuan" onRetry={details.refresh} />
+        ) : doctor === undefined ? (
+          <Skeleton />
+        ) : !doctor ? (
+          <Empty actionVariant="blue" title="Mjeku nuk u gjet" text="Kthehu te lista dhe zgjidh një mjek." actionLabel="Shfaq mjekët" onAction={goToDoctors} />
+        ) : (
+          <>
+            <View style={st.details}>
+              <Title>{doctor.name}</Title>
+              <Muted>{doctor.specialty} · {doctor.clinic} · {km(distanceKm(coords, doctor))}</Muted>
+              <Muted>Vizita {doctor.price} €{doctor.rating > 0 ? ` · Vlerësimi ${doctor.rating.toFixed(1).replace('.', ',')}` : ''}</Muted>
+            </View>
+            <View style={st.actions}>
+              <Button
+                label="Telefono"
+                small
+                variant="ghost"
+                style={st.action}
+                onPress={() => call(doctor.phone)}
+                icon={<Icon ios="phone" md="call" color={c.ink} size={18} />}
+              />
+              <Button
+                label="Udhëzime"
+                small
+                variant="ghost"
+                style={st.action}
+                onPress={() => directions(doctor.clinic, doctor.address)}
+                icon={<Icon ios="map" md="map" color={c.ink} size={18} />}
+              />
+            </View>
+
+            <View style={st.schedule}>
+              <Text style={st.heading} accessibilityRole="header" maxFontSizeMultiplier={1.4}>Zgjidh ditën dhe orën</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.days}>
+                {days.map((date) => {
+                  const weekday = new Date(date);
+                  const active = date === day;
+                  const count = week?.find((entry) => entry.date === date)?.slots.length;
+                  return (
+                    <Pressable
+                      key={date}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                      accessibilityLabel={`${bookingDate(date)}${count === 0 ? ', pa orar të lirë' : ''}`}
+                      onPress={() => chooseDay(date)}
+                      style={({ pressed }) => [
+                        st.day, active && st.dayActive, pressed && st.pressed,
+                        pressed && !reducedMotion && st.scaled,
+                      ]}>
+                      <Text style={[st.weekday, active && st.activeText]} maxFontSizeMultiplier={1.4}>
+                        {date === today ? 'Sot' : shortDays[weekday.getDay()]}
+                      </Text>
+                      <Text style={[st.dayNumber, count === 0 && !active && st.unavailable, active && st.activeText]} maxFontSizeMultiplier={1.4}>
+                        {weekday.getDate()}
+                      </Text>
+                      <View aria-hidden style={[st.dot, !count && st.dotHidden, active && st.dotActive]} />
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+              <Text style={st.date} accessibilityRole="header" maxFontSizeMultiplier={1.4}>{bookingDate(day)}</Text>
+              {availability.error && !week ? (
+                <ErrorState actionVariant="blue" title="Oraret nuk u ngarkuan" onRetry={availability.refresh} />
+              ) : !slots ? (
+                <Skeleton lines={2} />
+              ) : slots.length === 0 ? (
+                <Empty actionVariant="blue"
+                  title="Nuk ka orar të lirë këtë ditë"
+                  text={nextDay ? 'Zgjidh një ditë tjetër.' : 'Telefono ordinancën për një termin.'}
+                  actionLabel={nextDay ? 'Shiko ditën tjetër me orar' : 'Telefono'}
+                  onAction={nextDay ? () => chooseDay(nextDay.date) : () => call(doctor.phone)}
+                />
+              ) : (
+                <>
+                  {morning.length > 0 && <View style={st.slotGroup}><Muted>Paradite</Muted><SlotGrid slots={morning} selected={slot} onSelect={setPicked} /></View>}
+                  {afternoon.length > 0 && <View style={st.slotGroup}><Muted>Pasdite</Muted><SlotGrid slots={afternoon} selected={slot} onSelect={setPicked} /></View>}
+                </>
+              )}
+            </View>
+
+            <ReasonInput value={reason} onChangeText={setReason} />
+            <Button
+              label={slot ? bookingLabel(slot) : 'Zgjidh një orë'}
+              variant="blue"
+              disabled={!slot}
               onPress={() => {
-                setDay(d);
-                setSlot(null);
+                if (!slot) return;
+                const note = reason.trim();
+                openAccountScreen('book', {
+                  pathname: '/patient/book',
+                  params: { doctorId: doctor.id, start: String(slot), ...(note ? { reason: note } : {}) },
+                });
               }}
             />
-          ))}
-        </ScrollView>
-
-        <SectionTitle>Orari i lirë</SectionTitle>
-        {slots.length ? (
-          <View style={st.grid}>
-            {slots.map((t) => (
-              <Pressable
-                key={t}
-                onPress={() => {
-                  haptic.tick();
-                  setSlot(t);
-                }}
-                accessibilityRole="button"
-                accessibilityState={{ selected: slot === t }}
-                accessibilityLabel={`Ora ${hhmm(t)}`}
-                style={({ pressed }) => [st.slot, slot === t && st.slotActive, pressed && { transform: [{ scale: 0.96 }] }]}>
-                <Text style={[st.slotText, slot === t && { color: fixed.white }]} maxFontSizeMultiplier={1.3}>
-                  {hhmm(t)}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : (
-          <Card>
-            <Empty title="Nuk ka orar të lirë këtë ditë" text="Provo një ditë tjetër." />
-          </Card>
+          </>
         )}
-
-        <SectionTitle>Arsyeja (opsionale)</SectionTitle>
-        <TextInput
-          value={reason}
-          onChangeText={setReason}
-          placeholder="p.sh. kollë që 5 ditë"
-          placeholderTextColor={c.grey}
-          style={st.input}
-          maxLength={120}
-          returnKeyType="done"
-          accessibilityLabel="Arsyeja e vizitës"
-        />
-
-        <Button
-          label={slot ? `Vazhdo · ${relativeDay(startOfDay(slot), today)} ${hhmm(slot)}` : 'Zgjidh një orë'}
-          variant="blue"
-          disabled={!slot}
-          onPress={() => {
-            if (!slot) return;
-            openAccountScreen('book', {
-              pathname: '/patient/book',
-              params: { doctorId: doctor.id, start: String(slot), reason: reason.trim() },
-            });
-          }}
-        />
       </Screen>
     </>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    slot: {
-      width: '23%',
-      flexGrow: 1,
-      minHeight: 48,
-      borderRadius: 12,
-      borderWidth: 1.5,
-      borderColor: c.line,
-      backgroundColor: c.card,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    slotActive: { backgroundColor: c.blue, borderColor: c.blue },
-    slotText: { fontFamily: f.bodyBold, fontSize: 17, color: c.ink },
-    input: {
-      backgroundColor: c.card,
-      borderWidth: 1.5,
-      borderColor: c.line,
-      borderRadius: 14,
-      paddingHorizontal: 14,
-      minHeight: 52,
-      fontFamily: f.body,
-      fontSize: 17,
-      color: c.ink,
-    },
-  }),
-);
+const useStyles = makeStyles((c) => StyleSheet.create({
+  back: {
+    flexDirection: 'row', gap: 6, alignItems: 'center', alignSelf: 'flex-start',
+    minHeight: touch.min, minWidth: touch.min,
+  },
+  controlText: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1 },
+  details: { gap: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  action: { flexGrow: 1, flexBasis: 140 },
+  schedule: { gap: 10 },
+  heading: { ...type.title, color: c.ink },
+  days: { gap: 6 },
+  day: {
+    minWidth: 50, minHeight: 78, paddingHorizontal: 6, paddingVertical: 8,
+    borderWidth: 1, borderColor: c.line, borderRadius: radius.button, borderCurve: 'continuous', backgroundColor: c.card,
+    alignItems: 'center', justifyContent: 'center', gap: 2,
+  },
+  dayActive: { borderColor: c.blue, backgroundColor: c.blue },
+  weekday: { ...type.meta, ...sys.bold, color: c.muted },
+  dayNumber: { ...type.bigNumber, fontSize: 22, color: c.ink },
+  unavailable: { color: c.muted },
+  activeText: { color: c.onBlue },
+  dot: { width: 6, height: 6, borderRadius: 3, borderCurve: 'continuous', backgroundColor: c.blue },
+  dotActive: { backgroundColor: c.onBlue },
+  dotHidden: { opacity: 0 },
+  pressed: { opacity: 0.8 },
+  scaled: { transform: [{ scale: 0.97 }] },
+  date: { ...type.section, color: c.ink, marginTop: 4 },
+  slotGroup: { gap: 6 },
+}));
