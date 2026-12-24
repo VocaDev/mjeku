@@ -27,6 +27,30 @@ export function alertPoint(place: Pick<LocationState, 'coords' | 'source'>): Pic
     : {};
 }
 
+/**
+ * Whether the phone's prompt can still be shown. Android 13 and later report a fresh install as `denied` with
+ * `canAskAgain: true` (there is no "undetermined" there), so the status alone says nothing: only `canAskAgain` does.
+ */
+export const canAskForAlerts = (permission: AlertPermissionState) =>
+  permission.status !== 'granted' && permission.status !== 'unsupported' && permission.canAskAgain;
+
+/**
+ * Asks the phone for permission when it still can, and registers this phone's push token when the permission is given.
+ * A token that can't be registered never undoes the setting: the in-app notification works without it.
+ */
+export async function allowPhoneAlerts(current: AlertPermissionState): Promise<AlertPermissionState> {
+  const permission = canAskForAlerts(current) ? await askAlertPermission() : current;
+  if (permission.status === 'granted') {
+    try {
+      const device = await remotePushToken();
+      if (device) await registerPushToken(device.token, device.platform);
+    } catch {
+      // Remote push is not built yet (docs/BACKEND.md); the token is registered again the next time the setting is turned on.
+    }
+  }
+  return permission;
+}
+
 export type TurnOnResult = { saved: boolean; permission: AlertPermissionState };
 
 /**
@@ -40,10 +64,5 @@ export async function turnOnMedicineAlerts(
 ): Promise<TurnOnResult> {
   const saved = (await setMedicineAlerts({ enabled: true, radiusKm, ...alertPoint(place) })) === 'ok';
   if (!saved) return { saved, permission: current };
-  const permission = current.status === 'undetermined' ? await askAlertPermission() : current;
-  if (permission.status === 'granted') {
-    const device = await remotePushToken();
-    if (device) await registerPushToken(device.token, device.platform);
-  }
-  return { saved, permission };
+  return { saved, permission: await allowPhoneAlerts(current) };
 }

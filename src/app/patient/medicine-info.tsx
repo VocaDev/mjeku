@@ -17,7 +17,7 @@ import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { makeStyles, sys, touch, type, useColors } from '@/theme';
 
-export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin dhe pyet farmacistin.';
+export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin dhe pyet mjekun ose farmacistin.';
 
 /** The sheet with everything we know about one medicine. `from=medicine` means it was opened from that medicine's own page. */
 export default function MedicineInfoSheet() {

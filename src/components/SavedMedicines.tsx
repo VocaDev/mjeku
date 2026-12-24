@@ -1,11 +1,12 @@
 // "Të ruajturat": the medicines a patient saved, each with live availability near them and a one-tap Rezervo.
 import { router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useAccountScreen } from '@/auth/gate';
 import { SaveButton } from '@/components/SaveButton';
 import { SwitchRow } from '@/components/SwitchRow';
-import { Button, Card, Chip, LinkText, MedLabel, SectionTitle, Skeleton } from '@/components/ui';
+import { Button, Card, Chip, LinkText, MedLabel, Notice, SectionTitle, Skeleton } from '@/components/ui';
 import { getMedicine, pharmaciesWithMedicine, setSavedNotify, type SavedMedicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
@@ -47,6 +48,21 @@ function SavedCard({ item, radiusKm, alertsOn }: { item: SavedMedicine; radiusKm
     const [medicine, found] = await Promise.all([getMedicine(item.medId), pharmaciesWithMedicine(item.medId)]);
     return { medicine, found };
   }, [item.medId]);
+  // The switch moves at once and goes back when the save fails. `base` is what the server said when it was tapped:
+  // once the server's value changes, the server's value wins.
+  const [asked, setAsked] = useState<{ value: boolean; base: boolean }>();
+  const [notifyFailed, setNotifyFailed] = useState(false);
+  const notifyShown = asked && asked.base === item.notify ? asked.value : item.notify;
+  const changeNotify = async (next: boolean) => {
+    setNotifyFailed(false);
+    setAsked({ value: next, base: item.notify });
+    try {
+      if (await setSavedNotify(item.medId, next) !== 'ok') throw new Error('not-saved');
+    } catch {
+      setAsked(undefined);
+      setNotifyFailed(true);
+    }
+  };
 
   if (!data) return <Skeleton lines={2} />;
   const { medicine, found } = data;
@@ -70,8 +86,9 @@ function SavedCard({ item, radiusKm, alertsOn }: { item: SavedMedicine; radiusKm
       <SwitchRow
         label="Më njofto kur ka në stok"
         hint={alertsOn ? undefined : 'Ndiz njoftimet për barnat e ruajtura te Profili për ta përdorur.'}
-        value={item.notify}
-        onChange={(next) => void setSavedNotify(item.medId, next)} />
+        value={notifyShown}
+        onChange={(next) => void changeNotify(next)} />
+      {notifyFailed ? <Notice tone="error" text="Nuk u ruajt. Provo përsëri." /> : null}
       {alertsOn ? null : (
         <LinkText label="Hap Profilin" onPress={() => router.navigate('/patient/profile')} />
       )}

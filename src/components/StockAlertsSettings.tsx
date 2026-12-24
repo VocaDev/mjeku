@@ -7,7 +7,9 @@ import { SwitchRow } from '@/components/SwitchRow';
 import { Card, Chip, Muted, Notice } from '@/components/ui';
 import { ALERT_RADIUS_OPTIONS, setMedicineAlerts } from '@/data/api';
 import { alertPermission, openAlertSettings, type AlertPermissionState } from '@/lib/alertPush';
-import { alertPoint, turnOnMedicineAlerts, useMedicineAlerts } from '@/lib/medicineAlerts';
+import {
+  alertPoint, allowPhoneAlerts, canAskForAlerts, turnOnMedicineAlerts, useMedicineAlerts,
+} from '@/lib/medicineAlerts';
 import { useLocation } from '@/lib/useLocation';
 import { makeStyles, space, type } from '@/theme';
 
@@ -47,8 +49,20 @@ export function StockAlertsSettings() {
     return result.saved;
   });
 
-  const setRadius = (radiusKm: number) => run(async () =>
-    (await setMedicineAlerts({ enabled: true, radiusKm, ...(alertPoint(place).latitude !== undefined ? alertPoint(place) : settings) })) === 'ok');
+  // The new radius goes last: spreading the old settings after it would put the old radius back.
+  const setRadius = (radiusKm: number) => run(async () => {
+    const here = alertPoint(place);
+    const kept = settings.latitude !== undefined && settings.longitude !== undefined
+      ? { latitude: settings.latitude, longitude: settings.longitude }
+      : {};
+    return (await setMedicineAlerts({ enabled: true, radiusKm, ...(here.latitude !== undefined ? here : kept) })) === 'ok';
+  });
+
+  // The phone's prompt can still be shown (Android after one "Don't allow"): ask again from here.
+  const allowNow = () => run(async () => {
+    setPermission(await allowPhoneAlerts(permission));
+    return true;
+  });
 
   const web = Platform.OS === 'web';
   return (
@@ -71,7 +85,13 @@ export function StockAlertsSettings() {
             Njoftimi vjen vetëm për barnat që ke ndezur çelësin “Më njofto kur ka në stok”, jo më shumë se një herë në ditë për secilën barnatore.
           </Muted>
           {place.source === 'fallback' ? <Muted>S’e dimë ku je, prandaj po përdorim qendrën e Mitrovicës.</Muted> : null}
-          {permission.status === 'denied' ? (
+          {permission.status === 'denied' && canAskForAlerts(permission) ? (
+            <Notice tone="warn"
+              text="Telefoni s’i ka lejuar ende njoftimet për Mjekun. Njoftimet shfaqen vetëm te Njoftimet në aplikacion."
+              actionLabel="Lejo njoftimet"
+              onAction={() => void allowNow()} />
+          ) : null}
+          {permission.status === 'denied' && !canAskForAlerts(permission) ? (
             <Notice tone="warn"
               text={web
                 ? 'Shfletuesi i ka bllokuar njoftimet. Njoftimet shfaqen vetëm te Njoftimet në aplikacion. Për t’i marrë edhe jashtë tij, lejoji te cilësimet e faqes (ikona pranë adresës).'
