@@ -84,10 +84,13 @@ begin
   end if;
   if public.set_saved_medicine(v_med, true) is distinct from 'ok'
     or public.set_saved_notify(v_med, true) is distinct from 'ok'
-    or public.set_saved_medicine('20000000-0000-4000-8000-0000000000ff', true) is distinct from 'not-allowed'
-    or public.list_saved_medicines()->0->>'medId' is distinct from v_med::text
-    or public.list_saved_medicines()->0->>'notify' is distinct from 'true' then
+    or public.set_saved_medicine('20000000-0000-4000-8000-0000000000ff', true) is distinct from 'not-allowed' then
     raise exception 'saving a medicine failed';
+  end if;
+  -- A separate statement: a STABLE function does not see rows written by a function called in the same expression.
+  v_got := public.list_saved_medicines();
+  if v_got->0->>'medId' is distinct from v_med::text or v_got->0->>'notify' is distinct from 'true' then
+    raise exception 'the saved medicine is not listed as saved with the switch on: %', v_got;
   end if;
 end;
 $$;
@@ -348,12 +351,16 @@ reset role;
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-000000000016","role":"authenticated"}';
 do $$
+declare v_got jsonb;
 begin
   if public.set_medicine_alerts(true, 5, null, null) is distinct from 'ok'
-    or public.get_medicine_alerts() is distinct from '{"enabled": true, "radiusKm": 5}'::jsonb
     or public.set_saved_medicine(current_setting('mjeku_alerts.med2')::uuid, true) is distinct from 'ok'
     or public.set_saved_notify(current_setting('mjeku_alerts.med2')::uuid, true) is distinct from 'ok' then
     raise exception 'patient F setup failed';
+  end if;
+  v_got := public.get_medicine_alerts();
+  if v_got is distinct from '{"enabled": true, "radiusKm": 5}'::jsonb then
+    raise exception 'patient F has a stored position or is not on: %', v_got;
   end if;
 end;
 $$;
