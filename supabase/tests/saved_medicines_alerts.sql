@@ -70,13 +70,11 @@ begin
   if public.get_medicine_alerts() is distinct from '{"enabled": false, "radiusKm": 5}'::jsonb then
     raise exception 'a refused alert setting changed the stored one';
   end if;
+  -- The write and the read are separate statements: a STABLE function reads with the snapshot of its own statement.
   v_result := public.set_medicine_alerts(true, 5, 42.89149, 20.86649);
   v_got := public.get_medicine_alerts();
-  -- Compare the numbers rounded, so the way the server prints a double never decides the result.
-  if v_result is distinct from 'ok' or (v_got->>'enabled') is distinct from 'true' or (v_got->>'radiusKm') is distinct from '5'
-    or round((v_got->>'latitude')::numeric, 3) is distinct from 42.891
-    or round((v_got->>'longitude')::numeric, 3) is distinct from 20.866
-    or (v_got->>'latitude')::numeric not between 42.8905 and 42.8915 then
+  if v_result is distinct from 'ok' or v_got is distinct from
+    '{"enabled": true, "radiusKm": 5, "latitude": 42.891, "longitude": 20.866}'::jsonb then
     raise exception 'the alert setting was not stored rounded: set returned %, get returned %', v_result, v_got;
   end if;
   if public.set_saved_notify(v_med, true) is distinct from 'not-allowed' then
@@ -338,9 +336,8 @@ begin
     raise exception 'patient E setup failed';
   end if;
   v_got := public.get_medicine_alerts();
-  if (v_got->>'enabled') is distinct from 'false' or (v_got->>'radiusKm') is distinct from '5'
-    or round((v_got->>'latitude')::numeric, 3) is distinct from 42.891
-    or round((v_got->>'longitude')::numeric, 3) is distinct from 20.866 then
+  if v_got is distinct from
+    '{"enabled": false, "radiusKm": 5, "latitude": 42.891, "longitude": 20.866}'::jsonb then
     raise exception 'turning the setting off did not keep the rest of it: %', v_got;
   end if;
 end;
