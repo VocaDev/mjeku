@@ -8,6 +8,8 @@ import * as Location from 'expo-location';
 import { useEffect, useSyncExternalStore } from 'react';
 import { Linking } from 'react-native';
 
+import { setDataLocation } from '@/data/api';
+
 import { CITY_CENTER, type Coords } from './location';
 
 export type LocationStatus =
@@ -44,6 +46,9 @@ const listeners = new Set<() => void>();
 
 function set(patch: Partial<LocationState>) {
   state = { ...state, ...patch };
+  // The server measures distances and sends "Po kërkoj këtë bar" to the pharmacies near this point. Without a real
+  // position it gets null, and uses the same city centre as `coords`.
+  setDataLocation(state.source === 'device' ? state.coords : null);
   listeners.forEach((l) => l());
 }
 
