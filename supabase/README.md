@@ -12,3 +12,14 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 9. `20261223000300_stock_alerts.sql`
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
+
+## Provat lokale dhe CI
+CI-ja (`.github/workflows/ci.yml`) e bën këtë për çdo PR dhe për çdo push në `main`: nis një databazë të re, zbaton migrimet dhe seed-in, pastaj ekzekuton çdo skedar te `tests/`. Për ta bërë të njëjtën gjë në kompjuter duhen Docker dhe Supabase CLI:
+
+```sh
+supabase db start
+docker exec -i supabase_db_mjeku psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q < supabase/tests/rules_and_rls.sql
+supabase stop --no-backup
+```
+
+Testi i ri shtohet si skedar `.sql` te `tests/`, brenda `begin;` … `rollback;`, dhe ngre `raise exception` kur një kontroll dështon.
