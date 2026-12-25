@@ -18,11 +18,14 @@ import {
   type SignInResult,
   type User,
 } from '@/data/api';
+import { onReconnect } from '@/lib/online';
 import { releasePushDevice } from '@/lib/pushDevice';
+
+import { AccountContext } from './account';
 
 type AuthState = {
   user: User | null;
-  /** Last signed-in user, kept for one render after sign-out so guarded screens can unmount cleanly. */
+  /** Last signed-in user, kept for a moment after sign-out so guarded screens can unmount cleanly. */
   lastUser: User | null;
   /** Checks the email and password, and on success signs the person in. */
   signIn: (credentials: Credentials) => Promise<SignInResult>;
@@ -38,27 +41,44 @@ type AuthState = {
 const AuthContext = createContext<AuthState | null>(null);
 const usesSupabase = DATA_SOURCE === 'supabase';
 
+/** How long after sign-out the old user is forgotten: by then the guarded screens are gone. */
+const FORGET_MS = 1000;
+/** What `useUser()` answers to a screen that is still drawn after that. */
+const NOBODY: User = { id: '', role: 'patient', name: '', email: '' };
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [{ user, lastUser }, setSession] = useState<{
+  const [{ user, lastUser, left }, setSession] = useState<{
     user: User | null;
     lastUser: User | null;
-  }>({ user: null, lastUser: null });
+    /** How many accounts have been left, see `AccountContext`. */
+    left: number;
+  }>({ user: null, lastUser: null, left: 0 });
   const [restoring, setRestoring] = useState(usesSupabase);
   const authIntent = useRef(0);
 
   const applySession = useCallback((next: User | null) => {
     setSession((previous) => {
       if (previous.user === next) return previous;
+      // Changed in the same update as the user, so no screen ever draws the old data for the new account.
+      const leaving = previous.user !== null && previous.user.id !== next?.id;
       return {
         user: next,
         lastUser: next ?? previous.lastUser,
+        left: previous.left + (leaving ? 1 : 0),
       };
     });
   }, []);
 
   useEffect(() => {
+    if (user || !lastUser) return;
+    const timer = setTimeout(() => setSession((s) => (s.user ? s : { ...s, lastUser: null })), FORGET_MS);
+    return () => clearTimeout(timer);
+  }, [user, lastUser]);
+
+  useEffect(() => {
     if (!usesSupabase) return;
     let mounted = true;
+    let failed = false;
     const initialIntent = authIntent.current;
     // Open the app as a guest if restore is slow, while keeping the restore pending.
     const restoreTimer = setTimeout(() => setRestoring(false), 4_000);
@@ -72,15 +92,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       (next) => {
         if (mounted && initialIntent === authIntent.current) applySession(next);
       },
-      () => {},
+      () => {
+        failed = true;
+      },
     ).finally(() => {
       clearTimeout(restoreTimer);
       if (mounted) setRestoring(false);
+    });
+    // Opened without a connection: the saved session is read again once the server answers.
+    const stopReconnect = onReconnect(() => {
+      if (!failed) return;
+      failed = false;
+      void restoreSession().catch(() => {
+        failed = true;
+      });
     });
     return () => {
       mounted = false;
       clearTimeout(restoreTimer);
       unsubscribe();
+      stopReconnect();
     };
   }, [applySession]);
 
@@ -113,7 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
   return (
     <AuthContext.Provider value={value}>
-      {restoring ? null : children}
+      <AccountContext.Provider value={left}>
+        {restoring ? null : children}
+      </AccountContext.Provider>
     </AuthContext.Provider>
   );
 }
@@ -136,6 +169,8 @@ export function usePatient(): User | null {
 /** For the pharmacy, doctor and admin screens, and parts of the patient area that only render when signed in. */
 export function useUser(): User {
   const { lastUser } = useAuth();
-  if (!lastUser) throw new Error('No signed-in user');
-  return lastUser;
+  const left = useContext(AccountContext);
+  if (lastUser) return lastUser;
+  if (left) return NOBODY;
+  throw new Error('No signed-in user');
 }

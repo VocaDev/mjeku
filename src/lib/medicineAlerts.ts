@@ -1,10 +1,11 @@
 // "Njoftimet për barnat e ruajtura" for the screens: the account setting, and what happens when it is switched.
 import { usePatient } from '@/auth/AuthContext';
 import {
-  DEFAULT_MEDICINE_ALERTS, getMedicineAlerts, registerPushToken, roundCoordinate, setMedicineAlerts,
+  DEFAULT_MEDICINE_ALERTS, getMedicineAlerts, roundCoordinate, setMedicineAlerts,
   type MedicineAlertSettings,
 } from '@/data/api';
-import { askAlertPermission, remotePushToken, type AlertPermissionState } from '@/lib/alertPush';
+import { askAlertPermission, type AlertPermissionState } from '@/lib/alertPush';
+import { registerPushDevice } from '@/lib/pushDevice';
 import type { LocationState } from '@/lib/useLocation';
 import { useQuery } from '@/lib/useApi';
 
@@ -40,14 +41,8 @@ export const canAskForAlerts = (permission: AlertPermissionState) =>
  */
 export async function allowPhoneAlerts(current: AlertPermissionState): Promise<AlertPermissionState> {
   const permission = canAskForAlerts(current) ? await askAlertPermission() : current;
-  if (permission.status === 'granted') {
-    try {
-      const device = await remotePushToken();
-      if (device) await registerPushToken(device.token, device.platform);
-    } catch {
-      // Remote push is not built yet (docs/BACKEND.md); the token is registered again the next time the setting is turned on.
-    }
-  }
+  // It never throws; a token that can't be registered now is tried again later.
+  if (permission.status === 'granted') await registerPushDevice();
   return permission;
 }
 
