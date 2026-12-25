@@ -1,13 +1,12 @@
-// Mounted once in the patient area. While the app is open it does two things for "Njoftimet për barnat e ruajtura":
-//  1. a new unread `stock` notification is also shown as a phone notification (when the setting is on and the phone allows it);
-//  2. tapping a phone notification opens its screen (the medicine).
+// Mounted once in the patient area. While the app is open, for "Njoftimet për barnat e ruajtura", a new unread `stock`
+// notification is also shown as a phone notification (when the setting is on and the phone allows it). Tapping it is
+// handled for every role in `lib/pushDevice.ts`.
 // It keeps the patient's position (rounded) up to date for the "within my radius" rule, and draws nothing.
-import { router, type Href } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
 import { usePatient } from '@/auth/AuthContext';
 import { listNotifications, recipientOf, setMedicineAlerts } from '@/data/api';
-import { alertPermission, onAlertOpened, showLocalAlert } from '@/lib/alertPush';
+import { alertPermission, showLocalAlert } from '@/lib/alertPush';
 import { alertPoint, useMedicineAlerts } from '@/lib/medicineAlerts';
 import { haversineKm } from '@/lib/location';
 import { useQuery } from '@/lib/useApi';
@@ -25,8 +24,6 @@ export function StockAlertBridge() {
   const { settings, loaded } = useMedicineAlerts();
   const place = useLocation();
   const { data } = useQuery(async () => ({ who, list: who ? await listNotifications(who) : [] }), [who]);
-
-  useEffect(() => onAlertOpened((route) => router.push(route as Href)), []);
 
   useEffect(() => {
     if (!who || !settings.enabled || data?.who !== who) return;
@@ -47,7 +44,8 @@ export function StockAlertBridge() {
     const known = settings.latitude !== undefined && settings.longitude !== undefined;
     const moved = !known || haversineKm(
       { latitude: settings.latitude!, longitude: settings.longitude! }, place.coords) > MOVED_KM;
-    const key = `${point.latitude},${point.longitude}`;
+    // Per account: after a switch, the next person's position is sent even when the phone hasn't moved.
+    const key = `${who} ${point.latitude},${point.longitude}`;
     if (!moved || sent.current === key) return;
     sent.current = key;
     void setMedicineAlerts({ enabled: true, radiusKm: settings.radiusKm, ...point });

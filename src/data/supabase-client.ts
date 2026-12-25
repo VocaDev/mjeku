@@ -1,78 +1,13 @@
-import { DataError } from './data-contract';
-
-export interface SupabaseErrorLike {
-  message: string;
-  code?: string;
-  name?: string;
-  status?: number;
-  statusCode?: string | number;
-}
-
-interface Response<T> {
-  data: T;
-  error: SupabaseErrorLike | null;
-  status?: number;
-}
-
-interface AuthUser {
-  id: string;
-  identities?: readonly unknown[];
-}
-
-export interface SupabaseSessionLike {
-  user: AuthUser;
-}
-
-export interface SupabaseChannelLike {
-  on(
-    type: 'postgres_changes',
-    filter: { event: '*'; schema: string; table: string },
-    callback: () => void,
-  ): SupabaseChannelLike;
-  subscribe(): SupabaseChannelLike;
-}
-
-export interface SupabaseClientLike {
-  rpc(name: string, args?: Record<string, unknown>): PromiseLike<Response<unknown>>;
-  auth: {
-    signInWithPassword(credentials: { email: string; password: string }): Promise<Response<{ session: SupabaseSessionLike | null }>>;
-    signUp(credentials: {
-      email: string;
-      password: string;
-      options: { data: Record<string, unknown> };
-    }): Promise<Response<{ user: AuthUser | null; session: SupabaseSessionLike | null }>>;
-    signOut(options?: { scope: 'local' }): Promise<{ error: SupabaseErrorLike | null }>;
-    getSession(): Promise<Response<{ session: SupabaseSessionLike | null }>>;
-    onAuthStateChange(callback: (event: string, session: SupabaseSessionLike | null) => void): {
-      data: { subscription: { unsubscribe(): void } };
-    };
-    resetPasswordForEmail(email: string, options?: { redirectTo: string }): Promise<Response<unknown>>;
-    updateUser(attributes: { password: string }): Promise<Response<{ user: AuthUser | null }>>;
-  };
-  channel(name: string): SupabaseChannelLike;
-  removeChannel(channel: SupabaseChannelLike): PromiseLike<unknown>;
-  storage: {
-    from(bucket: string): {
-      upload(
-        path: string,
-        data: ArrayBuffer,
-        options: { contentType: string; upsert: false },
-      ): Promise<Response<{ path: string } | null>>;
-    };
-  };
-}
-
-export function getSupabaseClient(): SupabaseClientLike {
-  throw new DataError('unknown',
-    'Për Supabase, instalo @supabase/supabase-js dhe expo-sqlite. Skedari zëvendësues përshkruhet te docs/BACKEND.md.');
-}
-
-/*
-Complete replacement after installing @supabase/supabase-js and expo-sqlite.
-
+// The one Supabase client of the app. It is created on first use, which only happens in Supabase mode.
+//
+// The session is kept in `localStorage`: on the phone that is expo-sqlite's implementation (the install import below),
+// on web it is the browser's own, and the import does nothing there.
+// https://docs.expo.dev/guides/using-supabase/
 import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
+
+import { checkConnection, setProbe, trackedFetch } from '../lib/online';
 import { DataError } from './data-contract';
 
 export interface SupabaseErrorLike {
@@ -135,6 +70,25 @@ export interface SupabaseClientLike {
       ): Promise<Response<{ path: string } | null>>;
     };
   };
+}
+
+// Expo inlines these only when they are read by their full name.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim() ?? '';
+const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim() ?? '';
+
+/** What is wrong with the two Supabase variables, in words for the screen, or nothing when both are usable. */
+export function supabaseConfigProblem(): string | null {
+  const missing = [
+    url ? null : 'EXPO_PUBLIC_SUPABASE_URL',
+    publishableKey ? null : 'EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY',
+  ].filter((name) => name !== null);
+  if (missing.length) {
+    return `Mungon ${missing.join(' dhe ')}. Plotësoje te .env.local dhe nise aplikacionin përsëri.`;
+  }
+  if (!/^https?:\/\/[^\s/]+/.test(url)) {
+    return 'EXPO_PUBLIC_SUPABASE_URL nuk është adresë e vlefshme. Duhet të fillojë me https://.';
+  }
+  return null;
 }
 
 let client: SupabaseClientLike | undefined;
@@ -142,11 +96,8 @@ let client: SupabaseClientLike | undefined;
 export function getSupabaseClient(): SupabaseClientLike {
   if (client) return client;
 
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !publishableKey) {
-    throw new DataError('unknown', 'Vendos URL-në dhe çelësin publik të Supabase.');
-  }
+  const problem = supabaseConfigProblem();
+  if (problem) throw new DataError('unknown', problem);
 
   const supabase = createClient(url, publishableKey, {
     auth: {
@@ -155,16 +106,33 @@ export function getSupabaseClient(): SupabaseClientLike {
       persistSession: true,
       detectSessionInUrl: false,
     },
+    // Every request tells the app whether the server can be reached (`useOnline`).
+    global: { fetch: trackedFetch },
   });
 
+  // While offline, asks again until the server answers. Any answer counts, whatever its status.
+  setProbe(async () => {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 5000);
+    try {
+      await fetch(`${url.replace(/\/+$/, '')}/auth/v1/health`, { headers: { apikey: publishableKey }, signal: abort.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  // A browser refreshes the token by itself. A phone app has to say when it is in front.
   if (Platform.OS !== 'web') {
     AppState.addEventListener('change', (state) => {
-      if (state === 'active') void supabase.auth.startAutoRefresh();
-      else void supabase.auth.stopAutoRefresh();
+      if (state === 'active') {
+        void supabase.auth.startAutoRefresh();
+        void checkConnection();
+      } else {
+        void supabase.auth.stopAutoRefresh();
+      }
     });
   }
 
   client = supabase;
   return client;
 }
-*/

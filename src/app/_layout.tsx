@@ -6,12 +6,19 @@ import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { ConfigProblem } from '@/components/ConfigProblem';
 import { useStackOptions } from '@/components/nav';
+import { DATA_SOURCE } from '@/data/api';
+import { supabaseConfigProblem } from '@/data/supabase-client';
+import { PushNotifications } from '@/lib/pushDevice';
 import { useReservationExpiry } from '@/lib/useApi';
 import { useColors, useIsDark } from '@/theme';
 import '@/web.css';
 
 SplashScreen.preventAutoHideAsync();
+
+// Supabase mode without its variables: say so instead of starting an app that can't load anything.
+const configProblem = DATA_SOURCE === 'supabase' ? supabaseConfigProblem() : null;
 
 export default function RootLayout() {
   // Only the display face (medicine names and pickup codes) is loaded; every other text uses the system font.
@@ -31,6 +38,8 @@ export default function RootLayout() {
     ...base,
     colors: { ...base.colors, background: c.paper, card: c.paper, text: c.ink, border: c.line, primary: c.green },
   };
+
+  if (configProblem) return <ConfigProblem text={configProblem} />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -56,24 +65,27 @@ function RootStack() {
   const options = useStackOptions(false);
 
   return (
-    <Stack screenOptions={{ ...options, headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Protected guard={!user || role === 'patient'}>
-        <Stack.Screen name="patient" />
-        <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'pharmacy'}>
-        <Stack.Screen name="pharmacy" />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'doctor'}>
-        <Stack.Screen name="doctor" />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'admin'}>
-        <Stack.Screen name="admin" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <PushNotifications user={user} />
+      <Stack screenOptions={{ ...options, headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={!user || role === 'patient'}>
+          <Stack.Screen name="patient" />
+          <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'pharmacy'}>
+          <Stack.Screen name="pharmacy" />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'doctor'}>
+          <Stack.Screen name="doctor" />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'admin'}>
+          <Stack.Screen name="admin" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }

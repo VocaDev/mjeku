@@ -8,113 +8,9 @@ Migrimet, seed-i dhe `supabase/tests/rules_and_rls.sql` ekzekutohen në CI për 
 
 ## 2. Paketat dhe klienti
 
-Vetëm pas miratimit të Gentit, nga rrënja e projektit:
+`@supabase/supabase-js` dhe `expo-sqlite` janë instaluar. Klienti te `src/data/supabase-client.ts` krijohet vetëm në modalitetin Supabase, e ruan sesionin me `localStorage` të `expo-sqlite` (në web me atë të shfletuesit) dhe e rifreskon tokenin kur aplikacioni është në plan të parë. Pa URL ose çelës, aplikacioni e shfaq mesazhin në ekran. Pas shtimit të paketave duhet një build i ri për telefon. [Supabase me Expo](https://docs.expo.dev/guides/using-supabase/)
 
-```sh
-npx expo install @supabase/supabase-js expo-sqlite
-```
-
-Shto `"expo-sqlite"` në listën `expo.plugins` te `app.json` dhe gjenero një build të ri për telefon. Zëvendëso tërë përmbajtjen e `src/data/supabase-client.ts` me bllokun më poshtë. Ky zëvendësim ende s’është kontrolluar me paketën reale. Pas instalimit, ekzekuto `npx tsc --noEmit`. [Expo SQLite](https://docs.expo.dev/versions/v58.0.0/sdk/sqlite/)
-
-```ts
-import 'expo-sqlite/localStorage/install';
-import { createClient } from '@supabase/supabase-js';
-import { AppState, Platform } from 'react-native';
-import { DataError } from './data-contract';
-
-export interface SupabaseErrorLike {
-  message: string;
-  code?: string;
-  name?: string;
-  status?: number;
-  statusCode?: string | number;
-}
-
-interface Response<T> {
-  data: T;
-  error: SupabaseErrorLike | null;
-  status?: number;
-}
-
-interface AuthUser {
-  id: string;
-  identities?: readonly unknown[];
-}
-
-export interface SupabaseSessionLike {
-  user: AuthUser;
-}
-
-export interface SupabaseChannelLike {
-  on(
-    type: 'postgres_changes',
-    filter: { event: '*'; schema: string; table: string },
-    callback: () => void,
-  ): SupabaseChannelLike;
-  subscribe(): SupabaseChannelLike;
-}
-
-export interface SupabaseClientLike {
-  rpc(name: string, args?: Record<string, unknown>): PromiseLike<Response<unknown>>;
-  auth: {
-    signInWithPassword(credentials: { email: string; password: string }): Promise<Response<{ session: SupabaseSessionLike | null }>>;
-    signUp(credentials: {
-      email: string;
-      password: string;
-      options: { data: Record<string, unknown> };
-    }): Promise<Response<{ user: AuthUser | null; session: SupabaseSessionLike | null }>>;
-    signOut(options?: { scope: 'local' }): Promise<{ error: SupabaseErrorLike | null }>;
-    getSession(): Promise<Response<{ session: SupabaseSessionLike | null }>>;
-    onAuthStateChange(callback: (event: string, session: SupabaseSessionLike | null) => void): {
-      data: { subscription: { unsubscribe(): void } };
-    };
-    resetPasswordForEmail(email: string, options?: { redirectTo: string }): Promise<Response<unknown>>;
-    updateUser(attributes: { password: string }): Promise<Response<{ user: AuthUser | null }>>;
-  };
-  channel(name: string): SupabaseChannelLike;
-  removeChannel(channel: SupabaseChannelLike): PromiseLike<unknown>;
-  storage: {
-    from(bucket: string): {
-      upload(
-        path: string,
-        data: ArrayBuffer,
-        options: { contentType: string; upsert: false },
-      ): Promise<Response<{ path: string } | null>>;
-    };
-  };
-}
-
-let client: SupabaseClientLike | undefined;
-
-export function getSupabaseClient(): SupabaseClientLike {
-  if (client) return client;
-
-  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-  const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (!url || !publishableKey) {
-    throw new DataError('unknown', 'Vendos URL-në dhe çelësin publik të Supabase.');
-  }
-
-  const supabase = createClient(url, publishableKey, {
-    auth: {
-      storage: localStorage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,
-    },
-  });
-
-  if (Platform.OS !== 'web') {
-    AppState.addEventListener('change', (state) => {
-      if (state === 'active') void supabase.auth.startAutoRefresh();
-      else void supabase.auth.stopAutoRefresh();
-    });
-  }
-
-  client = supabase as unknown as SupabaseClientLike;
-  return client;
-}
-```
+Gabimet, puna pa internet dhe njoftimet: [GABIMET.md](GABIMET.md).
 
 ## 3. Projekti dhe shtesat
 
@@ -230,7 +126,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 
 - Përfundo ekranet te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), sidomos rikuperimin, konfirmimin e email-it, licencat, fshirjen e llogarisë dhe trajtimin e `DataError`. Provo hyrjen, rikthimin e sesionit dhe ndërrimin e llogarive në staging.
 - Ndërto Edge Function që dërgon push dhe vendos SMTP të posaçëm. Cron-i krijon kujtesa brenda aplikacionit.
-- **Njoftimet për barnat e ruajtura (push i largët, ende pa bërë).** Migrimi `20261223000300_stock_alerts.sql` krijon njoftimin brenda aplikacionit (lloji `stock`) kur një barnatore e verifikuar brenda rrezes së pacientit kalon nga 0 në më shumë se 0 kuti të një bari të ruajtur, vetëm nëse pacienti e ka ndezur cilësimin dhe çelësin e atij bari. Rreshtat e rinj kanë `pushed_at is null`. Edge Function duhet t'i lexojë këta rreshta, t'i dërgojë te token-ët e tabelës `push_devices` përmes Expo Push dhe të vendosë `pushed_at`. Aplikacioni e regjistron token-in me `registerPushToken` kur pacienti e ndez cilësimin (vetëm nëse projekti ka `projectId` të EAS). Deri atëherë, njoftimi vjen në aplikacion dhe, me aplikacionin të hapur, shfaqet si njoftim lokal.
+- **Njoftimet për barnat e ruajtura (push i largët, ende pa bërë).** Migrimi `20261223000300_stock_alerts.sql` krijon njoftimin brenda aplikacionit (lloji `stock`) kur një barnatore e verifikuar brenda rrezes së pacientit kalon nga 0 në më shumë se 0 kuti të një bari të ruajtur, vetëm nëse pacienti e ka ndezur cilësimin dhe çelësin e atij bari. Rreshtat e rinj kanë `pushed_at is null`. Edge Function duhet t'i lexojë këta rreshta, t'i dërgojë te token-ët e tabelës `push_devices` përmes Expo Push dhe të vendosë `pushed_at`. Aplikacioni e regjistron token-in pas hyrjes, për të gjitha rolet, kur njoftimet janë të lejuara (`src/lib/pushDevice.ts`; duhet `projectId` i EAS). Që prekja e njoftimit ta hapë ekranin e duhur, funksioni dërgon `data: { route }`, me `route` nga rreshti i njoftimit, dhe `channelId: 'stock'`. Deri atëherë, njoftimi vjen në aplikacion dhe, me aplikacionin të hapur, shfaqet si njoftim lokal.
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.
