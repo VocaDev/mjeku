@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: mjeku
+      POSTGRES_USER: mjeku
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mjeku -d mjeku"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://mjeku:${DB_PASSWORD}@db:5432/mjeku
+    ports:
+      - "127.0.0.1:3000:3000"
+volumes:
+  pgdata:

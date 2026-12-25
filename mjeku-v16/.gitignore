@@ -1,0 +1,46 @@
+# Varësitë
+node_modules/
+
+# Sekretet dhe konfigurimi lokal
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.p8
+*.pem
+*.key
+*.mobileprovision
+keystore.properties
+google-services.json
+GoogleService-Info.plist
+local.properties
+
+# Databazat lokale dhe të dhënat e provës
+data/
+data-dev/
+.local/
+*.db
+*.sqlite
+
+# Kopjet rezervë
+_backup/
+backups/
+*.bak
+
+# Log-et
+logs/
+*.log
+
+# Build-et
+dist/
+coverage/
+*.apk
+*.aab
+*.ipa
+
+# Sistemi dhe editori
+.DS_Store
+Thumbs.db
+.claude/settings.local.json

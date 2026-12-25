@@ -1,0 +1,30 @@
+# Render Blueprint për Mjeku (demo). Nuk bën deploy vetë: krijohet nga paneli i Render kur të vendoset.
+# Sekretet (sync: false) shkruhen vetëm në panelin e Render, kurrë në këtë skedar.
+services:
+  - type: web
+    name: mjeku-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: deploy/mjeku-demo
+    autoDeployTrigger: "off"
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: 0.0.0.0
+      - key: MIGRATE
+        value: auto
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DATABASE_URL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false
+      - key: SMTP_URL
+        sync: false
+      - key: MAIL_FROM
+        sync: false
