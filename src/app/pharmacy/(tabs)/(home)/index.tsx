@@ -9,7 +9,7 @@ import { byExpiry, byOldest, PharmacyLabel, PharmacyMedicine, PharmacyReservatio
 import { usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Body, Button, Empty, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { getPharmacy } from '@/data/api';
+import { getPharmacy, rxStatus } from '@/data/api';
 import { km, timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
@@ -64,7 +64,8 @@ export default function PharmacyDashboard() {
           <PharmacyLabel stripe={c.amber}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
               <PharmacyMedicine>{r.medicine.name}</PharmacyMedicine>
-              {r.medicine.rx && <Pill label="Recetë" color={c.amberText} bg={c.amberSoft} />}
+              {rxStatus(r.medicine) === 'yes' && <Pill label="Recetë" color={c.amberText} bg={c.amberSoft} />}
+              {rxStatus(r.medicine) === 'unknown' && <Pill label="Recetë?" color={c.muted} bg={c.card2} />}
             </View>
             <Muted>{[r.medicine.strength, r.medicine.form, timeAgo(r.createdAt), km(r.km)].filter(Boolean).join(' · ')}</Muted>
             <Muted style={r.inStock === 0 ? { color: c.amberText } : undefined}>

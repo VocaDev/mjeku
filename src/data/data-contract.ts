@@ -31,8 +31,18 @@ export type Medicine = MedicineInfo & {
   strength: string;
   form: string;
   rx: boolean;
+  /** false: nobody has said whether it needs a prescription. `rx` is then true, and the screens say "Pyet farmacistin". */
+  rxKnown?: boolean;
   aliases: string[];
 };
+
+/** What the screens may say about a medicine's prescription: "me recetë", "pa recetë" or "pyet farmacistin". */
+export type RxStatus = 'yes' | 'no' | 'unknown';
+export const rxStatus = (m: { rx: boolean; rxKnown?: boolean }): RxStatus =>
+  m.rxKnown === false ? 'unknown' : m.rx ? 'yes' : 'no';
+
+/** The most medicines one search returns (the database does the same). */
+export const MEDICINE_SEARCH_LIMIT = 50;
 
 /** A pharmacy or doctor profile is public only after the admin has checked the licence (MVP 9, 14). */
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';

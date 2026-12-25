@@ -9,13 +9,15 @@ import { MedicinePack } from '@/components/MedicinePack';
 import { SaveButton } from '@/components/SaveButton';
 import { SheetFrame } from '@/components/SheetFrame';
 import { Button, Divider, Empty, ErrorState, Icon, Muted, Pill, SheetBody, Skeleton, StockPill, Title } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine, setSavedMedicine, type Medicine } from '@/data/api';
+import { getMedicine, pharmaciesWithMedicine, rxStatus, setSavedMedicine, type Medicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
 import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { makeStyles, sys, touch, type, useColors } from '@/theme';
+
+const RX_PILL = { yes: 'Me recetë', no: 'Pa recetë', unknown: 'Pyet farmacistin' };
 
 export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin dhe pyet mjekun ose farmacistin.';
 
@@ -32,6 +34,14 @@ function dismiss() {
 }
 
 const hostOf = (url: string) => /^https?:\/\/([^/]+)/i.exec(url)?.[1]?.replace(/^www\./, '') ?? url;
+
+const MONTHS = ['janar', 'shkurt', 'mars', 'prill', 'maj', 'qershor', 'korrik', 'gusht', 'shtator', 'tetor', 'nëntor', 'dhjetor'];
+
+/** The official list says when it was published in its own address: ".../uploads/2026/12/...". */
+function sourceName(url: string) {
+  const listed = /^https:\/\/msh\.rks-gov\.net\/wp-content\/uploads\/(\d{4})\/(\d{2})\//.exec(url);
+  return listed ? `Ministria e Shëndetësisë, lista zyrtare, ${MONTHS[Number(listed[2]) - 1]} ${listed[1]}` : hostOf(url);
+}
 
 function InfoBody({ id, fromPage, saveOnOpen }: { id: string; fromPage: boolean; saveOnOpen: boolean }) {
   const c = useColors();
@@ -74,28 +84,29 @@ function InfoBody({ id, fromPage, saveOnOpen }: { id: string; fromPage: boolean;
       ) : (
         <>
           <View style={st.hero}>
-            <MedicinePack name={med.name} strength={med.strength} form={med.form} rx={med.rx} imageUrl={med.imageUrl} />
+            <MedicinePack name={med.name} strength={med.strength} form={med.form} rx={rxStatus(med) === 'yes'}
+              imageUrl={med.imageUrl} />
           </View>
           <View style={st.heading}>
             <Title style={st.title}>{med.name} {med.strength}</Title>
             <View style={st.pills}>
-              {med.rx
-                ? <Pill label="Me recetë" color={c.amberText} bg={c.amberSoft} />
-                : <Pill label="Pa recetë" color={c.muted} bg={c.card2} />}
+              <Pill label={RX_PILL[rxStatus(med)]}
+                color={rxStatus(med) === 'yes' ? c.amberText : c.muted}
+                bg={rxStatus(med) === 'yes' ? c.amberSoft : c.card2} />
             </View>
           </View>
 
           <Facts med={med} />
           {med.purpose ? <Section title="Për çfarë shërben" text={med.purpose} /> : null}
           {med.storage ? <Section title="Si ruhet" text={med.storage} /> : null}
-          {!med.purpose && !med.manufacturer && !med.storage ? (
+          {!med.purpose && !med.manufacturer && !med.storage && !med.substances ? (
             <Muted>Të dhënat zyrtare për këtë bar nuk janë shtuar ende. Lexo fletëudhëzuesin në kuti.</Muted>
           ) : null}
           {med.leafletUrl ? (
             <LinkRow label="Fletëudhëzuesi zyrtar" url={med.leafletUrl} />
           ) : null}
           {med.sourceUrl ? (
-            <Muted>Burimi: {hostOf(med.sourceUrl)}. Paketa që merr mund të vijë nga prodhues tjetër: shiko kutinë.</Muted>
+            <Muted>Burimi: {sourceName(med.sourceUrl)}. Paketa që merr mund të vijë nga prodhues tjetër: shiko kutinë.</Muted>
           ) : null}
 
           <Divider />
@@ -139,7 +150,7 @@ function Facts({ med }: { med: Medicine }) {
     ['Forma dhe paketimi', med.form],
     ['Prodhuesi', med.manufacturer],
     ['Vendi', med.country],
-    ['Recetë', med.rx ? 'Vetëm me recetë' : 'Pa recetë'],
+    ['Recetë', { yes: 'Vetëm me recetë', no: 'Pa recetë', unknown: 'Pyet farmacistin' }[rxStatus(med)]],
   ];
   const shown = rows.filter((row): row is [string, string] => !!row[1]);
   return (

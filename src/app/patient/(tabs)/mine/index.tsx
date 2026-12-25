@@ -18,7 +18,7 @@ import {
 import {
   cancelAppointment, cancelReservation, closeRequest, isOpenReservation, listPatientAppointments,
   listPatientRequests, listPatientReservations, type ActionResult, type AppointmentDetail,
-  type PatientRequest, type ReservationDetail,
+  rxStatus, type PatientRequest, type ReservationDetail,
 } from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -195,7 +195,7 @@ function RequestCard({ request: r, coords, onChanged }: {
 
   return (
     <Card style={{ backgroundColor: c.amberSoft, borderColor: c.line }}>
-      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={medicine.rx}
+      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={rxStatus(medicine) === 'yes'}
         stripe={c.amber}
         onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id: medicine.id } })} />
       <View style={st.heading}>

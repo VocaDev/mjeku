@@ -6,7 +6,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SheetFrame } from '@/components/SheetFrame';
 import { Button, Chip, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
-import { getMedicine, getPharmacy, reserve, type User } from '@/data/api';
+import { getMedicine, getPharmacy, reserve, rxStatus, type User } from '@/data/api';
 import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
@@ -89,7 +89,8 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
               <Chip label="Për dikë tjetër" active={forWhom === 'other'} onPress={() => setForWhom('other')} />
             </View>
           </View>
-          {med.rx ? <Notice tone="warn" text="Ky bar jepet vetëm me recetë. Merre recetën me vete kur ta marrësh." /> : null}
+          {rxStatus(med) === 'yes' ? <Notice tone="warn" text="Ky bar jepet vetëm me recetë. Merre recetën me vete kur ta marrësh." /> : null}
+          {rxStatus(med) === 'unknown' ? <Notice tone="warn" text="Pyet farmacistin nëse ky bar kërkon recetë." /> : null}
           <View style={st.info}>
             <Icon ios="clock" md="schedule" color={c.greenText} size={22} />
             <Text style={st.infoText}>
