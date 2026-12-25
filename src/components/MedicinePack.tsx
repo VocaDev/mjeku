@@ -4,21 +4,19 @@
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { f } from '@/theme';
+import { f, pack } from '@/theme';
 
-/** Flat, dark enough for white text (contrast 5:1 or more). Not the colours of any real brand. */
-const BOX_COLORS = ['#0B7A4B', '#2450B0', '#A8442A', '#7A5A12', '#3F5560', '#8A2F5A'] as const;
-
+/** The band colour of a medicine, from its name. The same in `MedicinePack` and in the small `PackThumb` of the kit. */
 export function packColor(name: string): string {
   let hash = 0;
   for (const ch of name.toLowerCase()) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return BOX_COLORS[hash % BOX_COLORS.length];
+  return pack.bands[hash % pack.bands.length];
 }
 
-type Shape = 'box' | 'pen' | 'inhaler';
+export type PackShape = 'box' | 'pen' | 'inhaler';
 
 /** The silhouette follows the form: a pen for "stilolaps", an inhaler for "inhalator", a box for everything else. */
-export function packShape(form: string): Shape {
+export function packShape(form: string): PackShape {
   const text = form.toLowerCase();
   if (text.includes('stilolaps')) return 'pen';
   if (text.includes('inhalator')) return 'inhaler';
@@ -80,7 +78,7 @@ export function MedicinePack({ name, strength, form, rx, imageUrl, width = 168 }
 
 const st = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  face: { backgroundColor: '#FFFFFF', borderWidth: 2, borderRadius: 10, borderCurve: 'continuous', overflow: 'hidden' },
+  face: { backgroundColor: pack.face, borderWidth: 2, borderRadius: 10, borderCurve: 'continuous', overflow: 'hidden' },
   band: { justifyContent: 'center', minHeight: 44 },
   name: { fontFamily: f.display, color: '#FFFFFF', textTransform: 'uppercase', lineHeight: undefined },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8, gap: 2 },

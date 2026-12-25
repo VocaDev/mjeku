@@ -7,8 +7,8 @@
  */
 :root {
   --mjeku-tabs-bg: #ffffff;
-  --mjeku-tabs-line: #e2ded3;
-  --mjeku-tabs-text: #55615a;
+  --mjeku-tabs-line: #dfe1dc;
+  --mjeku-tabs-text: #4d5952;
   --mjeku-tabs-active-bg: #e2f3e9;
   --mjeku-tabs-active-text: #0b6b42;
   --mjeku-tabs-badge-bg: #b3261e;
@@ -18,14 +18,14 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --mjeku-tabs-bg: #18211d;
-    --mjeku-tabs-line: #2b3631;
-    --mjeku-tabs-text: #a7b1ab;
-    --mjeku-tabs-active-bg: #12301f;
-    --mjeku-tabs-active-text: #5ed99a;
-    --mjeku-tabs-badge-bg: #ff8172;
-    --mjeku-tabs-badge-text: #08140e;
-    --mjeku-focus: #86a9f2;
+    --mjeku-tabs-bg: #171b19;
+    --mjeku-tabs-line: #2c302e;
+    --mjeku-tabs-text: #b1bab4;
+    --mjeku-tabs-active-bg: #163322;
+    --mjeku-tabs-active-text: #6fd09f;
+    --mjeku-tabs-badge-bg: #ff8a7a;
+    --mjeku-tabs-badge-text: #160604;
+    --mjeku-focus: #93b2f5;
   }
 }
 
