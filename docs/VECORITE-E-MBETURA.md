@@ -11,11 +11,11 @@ Burimet janë dokumentet në `docs/`, propozimi i dizajnit v2 (§6 dhe §8, “L
 | Të preferuarat | `listFavorites`, `setFavorite` | Shto ruajtjen te `patient/medicine/[id].tsx` dhe `patient/doctor/[id].tsx`, listën te `patient/(tabs)/profile/index.tsx` dhe kontrollin për barnatoren te faqja e saj e re. |
 | Kërkimet e fundit | `listRecentSearches`, `addRecentSearch`, `clearRecentSearches` | Lidhi te `patient/(tabs)/(home)/index.tsx`. |
 | Kujtesat për marrjen dhe terminin | Cron: `app_private.send_reminders`. Aplikacioni: `listNotifications` | Kujtesat hyjnë në listën ekzistuese te `patient/notifications.tsx`. Krijohen deri 30 min para skadimit dhe deri 24 orë para terminit. Dërgimi në telefon pret push-in. |
-| Push | `registerPushToken`, `unregisterPushToken` | Regjistro pajisjen pas hyrjes dhe trajto prekjen e njoftimit te `_layout.tsx`. Edge Function që dërgon push ende mungon. |
+| Push | `registerPushToken`, `unregisterPushToken` | Regjistrimi pas hyrjes dhe hapja e ekranit janë gati (`src/lib/pushDevice.ts`). Edge Function që dërgon push ende mungon. |
 | Fjalëkalimi i ri | `requestPasswordReset`, `updatePassword` | `forgot.tsx` kërkon email-in. Shto ekranin dhe lidhjen e rikuperimit. |
 | Licenca | `uploadLicense` | Lidh zgjedhësin te `register.tsx`. Pas krijimit të sesionit ngarko skedarin real. Te `admin/verification.tsx` shfaq dokumentin privat dhe shto zmadhimin. |
 | Vendndodhja e ofruesit | `registerPharmacy`, `registerDoctor`, `setProfileLocation` | Shto zgjedhjen e pikës te `register.tsx` dhe konfirmimin nga admini te `admin/verification.tsx`. Për telefon tashmë ka `expo-location` dhe `react-native-maps`. |
-| Rikthimi i sesionit | `restoreSession`, `onSessionChange` | `AuthContext.tsx` i përdor. Duhet aktivizuar klienti me Storage lokal dhe provuar pas mbylljes së aplikacionit dhe ndërrimit të llogarisë. |
+| Rikthimi i sesionit | `restoreSession`, `onSessionChange` | Klienti e ruan sesionin. Duhet provuar në projektin e vërtetë pas mbylljes së aplikacionit dhe ndërrimit të llogarisë. |
 | Fshirja e llogarisë | `deleteAccount` | Shto butonin dhe konfirmimin te `src/components/ProfileScreen.tsx` dhe siguro qasje nga profilet e të katër roleve. |
 | Freskia e stokut dhe shenja “E verifikuar” | `pharmaciesWithMedicine` jep `updatedAt` dhe `pharmacy.verification` | Trego “Përditësuar para …” kur ka kohë dhe shenjën te `patient/medicine/[id].tsx`. |
 | Bllokimi i orarit | `addTimeOff`, `removeTimeOff`, `listTimeOff` | “Blloko” për një interval te `doctor/(tabs)/(home)/index.tsx` dhe “Mbyll një ditë” te `doctor/(tabs)/hours/index.tsx`. Trego konfliktet me terminet ekzistuese. |
@@ -42,7 +42,7 @@ Paketa e QR-së dhe fonti janë zgjedhje të propozuara. Për paketat e klientit
 | --- | --- |
 | Fjalëkalimi i ri me deep link | Shto `src/app/reset-password.tsx`. Lexo lidhjen, krijo sesionin e rikuperimit dhe thirr `updatePassword`. Përfshi lidhjen në konfigurimin e Supabase për telefon dhe web. |
 | Konfirmimi i email-it | Te `src/app/register.tsx` shfaq “Kontrollo email-in”. Përfundo kthimin nga lidhja e konfirmimit me një ekran të ri, p.sh. `src/app/confirm-email.tsx`. |
-| Gabimet dhe puna pa rrjet | Në Supabase funksionet mund të hedhin `DataError`. Shfaq kufirin për `limit-reached`, ruaj formularin dhe ofro riprovim për `network`, kërko hyrje për `not-signed-in` dhe shfaq udhëzimin për email për `confirm-email`. Mbulimi i sotëm është i pjesshëm. |
+| Gabimet dhe puna pa rrjet | Hook-et janë gati, shih [GABIMET.md](GABIMET.md). Ekranet duhet t’i përdorin për mesazhet, riprovimin dhe shenjën “pa internet”. |
 | Ekranet e hyrjes që shkruajnë | `src/app/login.tsx`, `register.tsx`, `forgot.tsx`, `staff.tsx` (hyrja e shpejtë), si dhe dalja te `src/components/ProfileScreen.tsx`. |
 | Ekranet e pacientit që shkruajnë | Nën `src/app/patient/`: `reserve.tsx`, `book.tsx`, `medicine/[id].tsx`, `reservation/[id].tsx`, `(tabs)/mine/index.tsx` dhe `notifications.tsx`. |
 | Ekranet e stafit që shkruajnë | Nën `src/app/pharmacy/`: `handover.tsx`, `(tabs)/(home)/index.tsx`, `(tabs)/reservations/index.tsx`, `(tabs)/stock/index.tsx`. Nën `src/app/doctor/`: `(tabs)/(home)/index.tsx`, `(tabs)/hours/index.tsx`. Nën `src/app/admin/`: `medicine.tsx`, `verification.tsx`. Të gjitha rolet shkruajnë nga `notifications.tsx` përmes `src/components/NotificationsScreen.tsx`. |
