@@ -55,6 +55,23 @@
         {
           "locationWhenInUsePermission": "Mjeku e përdor vendndodhjen tënde vetëm kur e ke hapur aplikacionin, për të të treguar barnatoret dhe mjekët më afër teje."
         }
+      ],
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mjeku e përdor kamerën vetëm për të skanuar një kod ose barkod.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mjeku i hap fotot vetëm që të zgjedhësh fotografinë e profilit.",
+          "cameraPermission": "Mjeku e përdor kamerën vetëm për të skanuar një kod ose barkod.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
