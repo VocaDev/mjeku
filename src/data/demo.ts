@@ -1,18 +1,20 @@
 // In-memory demo data + rules shared by all roles.
 // Everything here is fictional demo data. It resets on reload.
-import { dayLabel, hhmm, shortName } from '../lib/format';
+import { dayLabel, hhmm, km, shortName } from '../lib/format';
+import { distanceKm } from '../lib/location';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
-  DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
-  startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
+  ALERT_RADIUS_OPTIONS, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold,
+  isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor,
-  FavoriteKind, LicenseUpload, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
+  FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
-import { coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
+import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
+import { MEDICINE_INFO } from './medicine-info';
 import { createPersonalLists } from './personal-lists';
 
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
@@ -40,7 +42,7 @@ const HOUR = 60 * MIN;
 
 const at = (dayOffset: number, h: number, m = 0) => startOfDay() + dayOffset * 24 * HOUR + h * HOUR + m * MIN;
 
-const medicines: Medicine[] = [
+const medicines: Medicine[] = ([
   { id: 'm1', name: 'Paracetamol', strength: '500 mg', form: '20 tableta', rx: false, aliases: ['panadol', 'ethe', 'temperaturë'] },
   { id: 'm2', name: 'Ibuprofen', strength: '400 mg', form: '30 tableta', rx: false, aliases: ['brufen', 'nurofen'] },
   { id: 'm3', name: 'Amoksicilinë', strength: '500 mg', form: '16 kapsula', rx: true, aliases: ['amoxicillin', 'antibiotik'] },
@@ -51,7 +53,7 @@ const medicines: Medicine[] = [
   { id: 'm8', name: 'Aspirin', strength: '100 mg', form: '30 tableta', rx: false, aliases: ['acetilsalicilik'] },
   { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: false, aliases: ['stomak', 'acid'] },
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
-];
+] satisfies Medicine[]).map((m) => ({ ...m, ...MEDICINE_INFO[m.id] }));
 
 type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
 const verified = <T extends object>(list: Verified<T>[]) =>
@@ -175,7 +177,9 @@ let state: State = seed;
 const listeners = new Set<() => void>();
 
 function setState(update: (s: State) => State) {
+  const before = state;
   state = update(state);
+  announceArrivals(before, state);
   listeners.forEach((l) => l());
 }
 
@@ -709,7 +713,7 @@ export function updateMedicine(id: string, input: MedicineInput): MedicineWrite 
   const old = byId(state.medicines, id);
   if (!old) return { ok: false, reason: 'not-found' };
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
-  const medicine: Medicine = { ...input, id };
+  const medicine: Medicine = { ...old, ...input, id };
   if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
     return { ok: false, reason: 'duplicate' };
   }
@@ -727,6 +731,7 @@ export function removeMedicine(id: string): RemoveMedicineResult {
   if (used) return 'in-use';
   for (const [barcode, medId] of barcodes) if (medId === id) barcodes.delete(barcode);
   personalLists.removeFavorite('medicine', id);
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).map(([user, list]) => [user, list.filter((item) => item.medId !== id)]));
   setState((s) => ({ ...s, medicines: s.medicines.filter((m) => m.id !== id) }));
   return 'ok';
 }
@@ -824,6 +829,97 @@ export function addMedicineBarcode(medicineId: string, barcode: string): ActionR
   barcodes.set(trimmed, medicineId);
   changed();
   return 'ok';
+}
+
+// ---------- saved medicines ----------
+
+/** Saved medicines per account id (the demo has one signed-in person at a time, so each account keeps its own list). */
+let savedByUser: Record<string, SavedMedicine[]> = {};
+
+export function listSavedMedicines(userId: string | undefined): SavedMedicine[] {
+  return userId ? (savedByUser[userId] ?? []).slice() : [];
+}
+
+export function setSavedMedicine(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  if (!userId) return 'not-allowed';
+  const list = savedByUser[userId] ?? [];
+  if (on) {
+    if (!byId(state.medicines, medId)) return 'not-allowed';
+    if (!list.some((item) => item.medId === medId)) {
+      savedByUser = { ...savedByUser, [userId]: [{ medId, savedAt: Date.now(), notify: false }, ...list] };
+    }
+  } else {
+    savedByUser = { ...savedByUser, [userId]: list.filter((item) => item.medId !== medId) };
+  }
+  changed();
+  return 'ok';
+}
+
+export function setSavedNotify(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  const list = userId ? savedByUser[userId] : undefined;
+  if (!userId || !list?.some((item) => item.medId === medId)) return 'not-allowed';
+  savedByUser = { ...savedByUser, [userId]: list.map((item) => (item.medId === medId ? { ...item, notify: on } : item)) };
+  changed();
+  return 'ok';
+}
+
+// ---------- notifications for saved medicines ----------
+
+/** The "Njoftimet për barnat e ruajtura" setting per account id. Missing = off. */
+let alertsByUser: Record<string, MedicineAlertSettings> = {};
+/** "user|medicine|pharmacy|day" of the notifications already sent: at most one per medicine per pharmacy per day. */
+const alertedToday = new Set<string>();
+
+export function getMedicineAlerts(userId: string | undefined): MedicineAlertSettings {
+  return { ...DEFAULT_MEDICINE_ALERTS, ...(userId ? alertsByUser[userId] : undefined) };
+}
+
+export function setMedicineAlerts(userId: string | undefined, settings: MedicineAlertSettings): ActionResult {
+  if (!userId || !ALERT_RADIUS_OPTIONS.includes(settings.radiusKm)) return 'not-allowed';
+  const hasPoint = settings.latitude !== undefined || settings.longitude !== undefined;
+  if (hasPoint && !validCoordinates(settings.latitude, settings.longitude)) return 'not-allowed';
+  alertsByUser = {
+    ...alertsByUser,
+    [userId]: {
+      enabled: settings.enabled,
+      radiusKm: settings.radiusKm,
+      ...(hasPoint ? { latitude: roundCoordinate(settings.latitude!), longitude: roundCoordinate(settings.longitude!) } : {}),
+    },
+  };
+  changed();
+  return 'ok';
+}
+
+/**
+ * A pharmacy that had none of a medicine now has some (0 -> more): tell every patient who saved it, asked to be told,
+ * turned the account setting on and lives within their radius. The backend does the same in a trigger on pharmacy_stock.
+ */
+function announceArrivals(before: State, after: State) {
+  const added = after.stockHistory.length - before.stockHistory.length;
+  if (added <= 0 || !Object.keys(alertsByUser).length) return;
+  for (const move of after.stockHistory.slice(0, added)) {
+    if (move.before !== 0 || move.after <= 0) continue;
+    const pharmacy = byId(after.pharmacies, move.pharmacyId);
+    const medicine = byId(after.medicines, move.medId);
+    if (!pharmacy || !medicine || pharmacy.verification !== 'verified') continue;
+    for (const [userId, list] of Object.entries(savedByUser)) {
+      const settings = alertsByUser[userId];
+      if (!settings?.enabled || !list.some((item) => item.medId === move.medId && item.notify)) continue;
+      const from = settings.latitude !== undefined && settings.longitude !== undefined
+        ? { latitude: settings.latitude, longitude: settings.longitude }
+        : CITY_CENTER;
+      const away = distanceKm(from, pharmacy);
+      if (away > settings.radiusKm) continue;
+      const key = [userId, move.medId, move.pharmacyId, new Date(move.at).toDateString()].join('|');
+      if (alertedToday.has(key)) continue;
+      alertedToday.add(key);
+      notify(
+        userId, 'stock', 'Bari i ruajtur ka në stok',
+        `${medicine.name} tani ka në ${pharmacy.name} · ${km(away)}`,
+        `/patient/medicine/${medicine.id}`,
+      );
+    }
+  }
 }
 
 const personalLists = createPersonalLists(changed);
@@ -927,6 +1023,8 @@ export function deleteAccount(account?: Account): ActionResult {
   else return 'not-allowed';
   const { id, linkedId, role } = account;
   const deletedAt = Date.now();
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).filter(([user]) => user !== id));
+  alertsByUser = Object.fromEntries(Object.entries(alertsByUser).filter(([user]) => user !== id));
   if (linkedId && role !== 'patient') {
     personalLists.removeFavorite(role, linkedId);
     forgetCoords(linkedId);

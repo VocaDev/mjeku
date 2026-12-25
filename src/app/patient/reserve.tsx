@@ -1,16 +1,16 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { SlideIn } from '@/components/motion';
+import { SheetFrame } from '@/components/SheetFrame';
 import { Button, Chip, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
 import { getMedicine, getPharmacy, reserve, type User } from '@/data/api';
 import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { makeStyles, palettes, radius, sys, type, useColors } from '@/theme';
+import { makeStyles, radius, sys, type, useColors } from '@/theme';
 
 function dismiss() {
   if (router.canGoBack()) router.back();
@@ -18,7 +18,6 @@ function dismiss() {
 }
 
 export default function ReserveSheet() {
-  const st = useStyles();
   const patient = usePatient();
   const { medId, pharmacyId } = useLocalSearchParams<{ medId: string; pharmacyId: string }>();
   const content = patient ? (
@@ -26,18 +25,7 @@ export default function ReserveSheet() {
   ) : (
     <LoginRequired reason="reserve" sheet />
   );
-  if (Platform.OS !== 'web') return content;
-  return (
-    <>
-      <Stack.Screen options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
-      <View style={st.backdrop}>
-        <SlideIn from="bottom" duration={340} style={st.webSheet}>
-          <View style={st.grabber} aria-hidden />
-          <ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView>
-        </SlideIn>
-      </View>
-    </>
-  );
+  return <SheetFrame>{content}</SheetFrame>;
 }
 
 function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; pharmacyId: string }) {
@@ -118,9 +106,6 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: `${palettes.dark.paper}66` },
-  webSheet: { width: '100%', maxWidth: 540, maxHeight: '100%', alignSelf: 'center', backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden' },
-  grabber: { width: 40, height: 5, borderRadius: 3, borderCurve: 'continuous', marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
   title: { fontSize: 22, lineHeight: 29, marginBottom: 4 },
   label: { ...type.body, ...sys.bold, color: c.ink },
   recipient: { gap: 8 },

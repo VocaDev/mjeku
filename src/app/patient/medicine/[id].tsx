@@ -7,6 +7,7 @@ import { openLogin, useAccountScreen } from '@/auth/gate';
 import { openStatus } from '@/components/hours';
 import { LocationNote } from '@/components/LocationNote';
 import { PulseRings, SlideIn } from '@/components/motion';
+import { SaveButton } from '@/components/SaveButton';
 import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
 import { BigNumber, Button, Card, Divider, Empty, ErrorState, Icon, MedLabel, Muted, Notice, Pill, Screen, SectionTitle, Segmented, Skeleton, StockPill } from '@/components/ui';
 import { broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, type PharmacyAvailability } from '@/data/api';
@@ -14,6 +15,7 @@ import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm, sortByDistance, type Coords } from '@/lib/location';
 import { call, directions, showActions } from '@/lib/native';
+import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
@@ -34,6 +36,7 @@ function MedicineDetails({ id }: { id: string }) {
   const openAccountScreen = useAccountScreen();
   const { coords } = useLocation();
   const now = useNow();
+  const saved = useSavedMedicines();
   const pending = usePendingKeys();
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -148,7 +151,10 @@ function MedicineDetails({ id }: { id: string }) {
         ) : (
           <>
             <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} otc large
-              stripe={list.length ? c.green : c.amber} />
+              stripe={list.length ? c.green : c.amber}
+              note="Prekë për më shumë të dhëna për barin"
+              onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id, from: 'medicine' } })} />
+            <SaveButton medId={id} name={med.name} saved={saved.ids.has(id)} variant="button" />
             <LocationNote />
             {stopping && !list.length ? <Muted>Kërkesa u ndal.</Muted> : null}
 

@@ -31,6 +31,10 @@ export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
     title: 'Hyr për të parë rezervimin',
     text: 'Pas hyrjes mund të shohësh gjendjen e rezervimit dhe kodin e marrjes kur bari të jetë gati.',
   },
+  save: {
+    title: 'Hyr për të ruajtur barnat',
+    text: 'Barnat që i merr çdo muaj i ruan këtu dhe të tregojmë ku ka në stok. Pas hyrjes të kthejmë këtu.',
+  },
 };
 
 /**

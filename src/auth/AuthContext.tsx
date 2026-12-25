@@ -18,6 +18,7 @@ import {
   type SignInResult,
   type User,
 } from '@/data/api';
+import { releasePushDevice } from '@/lib/pushDevice';
 
 type AuthState = {
   user: User | null;
@@ -101,6 +102,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       registerPharmacy: (input) => runSignIn(() => apiRegisterPharmacy(input)),
       registerDoctor: (input) => runSignIn(() => apiRegisterDoctor(input)),
       signOut: async () => {
+        // While the session is still valid, and never a reason to stay signed in.
+        if (user) await releasePushDevice();
         if (usesSupabase) authIntent.current++;
         await apiSignOut();
         if (!usesSupabase) applySession(null);

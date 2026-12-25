@@ -7,6 +7,8 @@ import { LargeTitle } from '@/components/nav';
 import { usePatient } from '@/auth/AuthContext';
 import { openStatus } from '@/components/hours';
 import { LocationNote } from '@/components/LocationNote';
+import { SaveButton } from '@/components/SaveButton';
+import { SavedChips } from '@/components/SavedMedicines';
 import { NewsHero, NewsList, openNews, pickMedia } from '@/components/NewsCards';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import {
@@ -21,6 +23,7 @@ import { useNews } from '@/data/useNews';
 import { hhmm, km } from '@/lib/format';
 import { distanceKm, sortByDistance, type Coords } from '@/lib/location';
 import { directions, showActions } from '@/lib/native';
+import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
@@ -78,7 +81,7 @@ export default function PatientHome() {
   const openMedicine = (id: string) => {
     markHintSeen();
     Keyboard.dismiss();
-    router.push({ pathname: '/patient/medicine/[id]', params: { id } });
+    router.push({ pathname: '/patient/medicine-info', params: { id } });
   };
 
   return (
@@ -160,6 +163,7 @@ function SearchResults({ term, onClear, onOpen }: {
 }) {
   const c = useColors();
   const { data, error, refresh } = useQuery(() => searchMedicines(term), [term]);
+  const saved = useSavedMedicines();
 
   if (!data) return error ? <HomeLoadError onRetry={refresh} /> : <Skeleton />;
   if (!data.length) {
@@ -183,6 +187,7 @@ function SearchResults({ term, onClear, onOpen }: {
       stripe={medicine.pharmacyCount ? c.green : c.grey}
       note={medicine.pharmacyCount > 0 ? `Ka në ${medicine.pharmacyCount} barnatore` : "S'ka afër · pyet barnatoret"}
       onPress={() => onOpen(medicine.id)}
+      action={<SaveButton medId={medicine.id} name={medicine.name} saved={saved.ids.has(medicine.id)} />}
     />
   ));
 }
@@ -196,6 +201,7 @@ function HomeSections({ patientId, seen, onOpen }: {
   const { coords } = useLocation();
   const now = useNow(30_000);
   const medicines = useQuery(listMedicines, []);
+  const saved = useSavedMedicines();
   const duty = useQuery(listOnDutyPharmacies, []);
   const reservations = useQuery(async () => (patientId ? listPatientReservations(patientId) : []), [patientId]);
   const summary = useQuery(async () => (patientId ? getPatientSummary(patientId) : null), [patientId]);
@@ -217,6 +223,8 @@ function HomeSections({ patientId, seen, onOpen }: {
           ))}
         </View>
       ) : null}
+
+      <SavedChips items={saved.items} />
 
       {!seen ? (
         <Notice
