@@ -116,7 +116,8 @@ export default function PharmacyStock() {
     </View>
   );
 
-  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton /></>)
+  // One View, not a fragment: on the web FlatList adds `onLayout` to this element, and a fragment can't take props.
+  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : <View style={{ gap: 10 }}><Skeleton /><Skeleton /></View>)
     : receiving && !term ? <Empty title="Kërko barin që more" text="Zgjidhe nga rezultatet për të shtuar kutitë."
       actionLabel="Kërko barin" onAction={() => input.current?.focus()} />
       : term && !matching.length ? <Empty title={'Nuk e gjetëm "' + query.trim() + '"'}

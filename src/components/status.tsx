@@ -1,32 +1,42 @@
-import { Pill } from '@/components/ui';
+// The words for every status in the app, in one place: a status reads the same on every screen and for every role.
+import { LOW_STOCK_MAX, stockLabel, StatusText, type StatusTone } from '@/components/ui';
 import type { AppointmentStatus, ReservationStatus } from '@/data/api';
-import { useColors, type Palette } from '@/theme';
 
-type Look = { label: string; color: string; bg: string };
+type Look = { tone: StatusTone; label: string };
 
-const res = (c: Palette): Record<ReservationStatus, Look> => ({
-  pending: { label: 'Pret konfirmimin', color: c.amberText, bg: c.amberSoft },
-  confirmed: { label: 'Gati', color: c.greenText, bg: c.greenSoft },
-  picked: { label: 'U mor', color: c.muted, bg: c.line },
-  rejected: { label: 'E refuzuar', color: c.red, bg: c.redSoft },
-  cancelled: { label: 'E anuluar', color: c.muted, bg: c.line },
-  expired: { label: 'Skadoi', color: c.red, bg: c.redSoft },
-});
+export const RESERVATION_STATUS: Record<ReservationStatus, Look> = {
+  pending: { tone: 'low', label: 'Pret konfirmimin' },
+  confirmed: { tone: 'ok', label: 'Gati' },
+  picked: { tone: 'neutral', label: 'U mor' },
+  rejected: { tone: 'out', label: 'E refuzuar' },
+  cancelled: { tone: 'neutral', label: 'E anuluar' },
+  expired: { tone: 'out', label: 'Skadoi' },
+};
 
-const appt = (c: Palette): Record<AppointmentStatus, Look> => ({
-  booked: { label: 'I caktuar', color: c.blueText, bg: c.blueSoft },
-  arrived: { label: 'Erdhi', color: c.amberText, bg: c.amberSoft },
-  done: { label: 'Kryer', color: c.greenText, bg: c.greenSoft },
-  noshow: { label: 'Nuk erdhi', color: c.red, bg: c.redSoft },
-  cancelled: { label: 'I anuluar', color: c.muted, bg: c.line },
-});
+export const APPOINTMENT_STATUS: Record<AppointmentStatus, Look> = {
+  booked: { tone: 'info', label: 'I caktuar' },
+  arrived: { tone: 'info', label: 'Erdhi' },
+  done: { tone: 'ok', label: 'Kryer' },
+  noshow: { tone: 'neutral', label: 'Nuk erdhi' },
+  cancelled: { tone: 'neutral', label: 'I anuluar' },
+};
 
-export function ReservationPill({ status }: { status: ReservationStatus }) {
-  const c = useColors();
-  return <Pill {...res(c)[status]} />;
+const waiting = { ios: 'clock.fill', md: 'schedule' } as const;
+
+export function ReservationStatusText({ status }: { status: ReservationStatus }) {
+  return <StatusText {...RESERVATION_STATUS[status]} {...(status === 'pending' ? { icon: waiting } : {})} />;
 }
 
-export function AppointmentPill({ status }: { status: AppointmentStatus }) {
-  const c = useColors();
-  return <Pill {...appt(c)[status]} />;
+export function AppointmentStatusText({ status }: { status: AppointmentStatus }) {
+  return <StatusText {...APPOINTMENT_STATUS[status]} />;
 }
+
+/** "Ka në stok", "Pak të mbetura" or "S'ka", from the number of free boxes. */
+export function StockStatus({ qty }: { qty: number }) {
+  return <StatusText tone={qty <= 0 ? 'out' : qty <= LOW_STOCK_MAX ? 'low' : 'ok'} label={stockLabel(qty)} />;
+}
+
+/** @deprecated Use `ReservationStatusText`. */
+export const ReservationPill = ReservationStatusText;
+/** @deprecated Use `AppointmentStatusText`. */
+export const AppointmentPill = AppointmentStatusText;
