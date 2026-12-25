@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="sq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mjeku v3 · Banaku · para dhe pas</title>
+<link rel="icon" href="../v2/logo/a-etiketa-favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=block" rel="stylesheet">
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #E4E6E2; color: #16241E;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page { max-width: 1340px; margin: 0 auto; padding: 40px 24px 80px; }
+  .intro { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+  h1 { font-size: 40px; line-height: 44px; margin: 0 0 12px; letter-spacing: -0.02em; }
+  .lead { font-size: 18px; line-height: 27px; color: #3B463F; margin: 0 0 16px; max-width: 62ch; }
+  .controls { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 8px; }
+  .controls button {
+    font-family: inherit; font-weight: 600; font-size: 15px; line-height: 20px; padding: 10px 18px; border-radius: 999px; border: 0;
+    background: #16241E; color: #fff; cursor: pointer;
+  }
+  .controls button.alt { background: #D3D7D1; color: #16241E; }
+  .controls button:focus-visible { outline: 3px solid #2450B0; outline-offset: 2px; }
+  .note { font-size: 14px; line-height: 20px; color: #4D5952; }
+  .tokens { background: #fff; border-radius: 16px; padding: 20px; }
+  .tokens h3 { margin: 0 0 12px; font-size: 15px; }
+  .sw { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+  .sw div { border-radius: 10px; height: 44px; position: relative; }
+  .sw span { position: absolute; left: 6px; bottom: -18px; font-size: 11px; color: #4D5952; white-space: nowrap; }
+  .typespec p { margin: 6px 0; }
+  section.screen-row { margin-top: 64px; }
+  section.screen-row h2 { font-size: 26px; line-height: 32px; margin: 0 0 6px; }
+  .changes { margin: 0 0 20px; padding-left: 20px; color: #3B463F; font-size: 15px; line-height: 22px; max-width: 90ch; }
+  .phones { display: grid; grid-template-columns: repeat(4, 300px); gap: 20px; justify-content: start; }
+  @media (max-width: 1320px) { .phones { grid-template-columns: repeat(2, 300px); } .intro { grid-template-columns: 1fr; } }
+  @media (max-width: 660px) { .phones { grid-template-columns: 300px; } }
+  figure { margin: 0; }
+  figcaption { font-size: 13px; font-weight: 600; color: #3B463F; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+  figcaption b { font-weight: 700; color: #16241E; }
+  .tag-before { color: #8A2F2A; } .tag-after { color: #0B6B42; }
+  .frame { width: 300px; height: 649px; border-radius: 38px; overflow: hidden; position: relative; background: #000; box-shadow: 0 0 0 6px #1B1F1D, 0 18px 40px rgba(0,0,0,.18); }
+  .frame img { width: 300px; height: 649px; object-fit: cover; object-position: top; display: block; }
+  .frame .scaler { width: 390px; height: 844px; transform: scale(0.7692); transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+
+  /* ---------- app themes ---------- */
+  .t-light {
+    --page:#F2F3F0; --surface:#FFFFFF; --raised:#E8EAE5; --hair:rgba(22,36,30,.12);
+    --ink:#16241E; --sec:#4D5952; --mut:#636D66; --field:#7D8780;
+    --green:#0B7A4B; --onGreen:#FFFFFF; --greenText:#0B6B42; --greenSoft:#E2F3E9;
+    --blue:#2450B0; --onBlue:#FFFFFF; --blueText:#2450B0; --blueSoft:#E8EEFA;
+    --amberText:#8A5300; --red:#B3261E; --packFace:#FFFFFF;
+    --hero: 0 1px 2px rgba(22,36,30,.06), 0 10px 28px rgba(22,36,30,.09);
+    --bar: rgba(250,251,249,.86); --scrim: rgba(14,17,16,.32);
+  }
+  .t-dark {
+    --page:#0E1110; --surface:#171B19; --raised:#232826; --hair:rgba(237,241,236,.10);
+    --ink:#EDF1EC; --sec:#B1BAB4; --mut:#8C968F; --field:#6E7A73;
+    --green:#3DB27A; --onGreen:#04140C; --greenText:#6FD09F; --greenSoft:#163322;
+    --blue:#3563D6; --onBlue:#FFFFFF; --blueText:#93B2F5; --blueSoft:#1A2440;
+    --amberText:#F0B34A; --red:#FF8A7A; --packFace:#F1F3EF;
+    --hero: 0 0 0 1px rgba(237,241,236,.08);
+    --bar: rgba(30,35,33,.86); --scrim: rgba(0,0,0,.55);
+  }
+  .app { width: 390px; height: 844px; background: var(--page); color: var(--ink); position: relative; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif; }
+  .app .content { padding: 0 20px; }
+  .ms { font-family: 'Material Symbols Rounded'; font-weight: 500; font-style: normal; font-size: 22px; line-height: 1;
+    letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; display: inline-block;
+    -webkit-font-feature-settings: 'liga'; font-feature-settings: 'liga'; font-variation-settings: 'FILL' 0, 'wght' 500, 'opsz' 24; }
+  .ms.fill { font-variation-settings: 'FILL' 1, 'wght' 500, 'opsz' 24; }
+  .status { height: 54px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 36px; font-weight: 600; font-size: 16px; }
+  .status .sb { display: flex; gap: 6px; align-items: center; }
+  .status .sb i { display: block; background: var(--ink); border-radius: 2px; }
+  .topbar { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 999px; background: var(--raised); display: grid; place-items: center; color: var(--ink); position: relative; }
+  .iconbtn .dot { position: absolute; right: 9px; top: 9px; width: 8px; height: 8px; border-radius: 99px; background: var(--red); border: 2px solid var(--raised); }
+  .navlink { color: var(--greenText); font-size: 17px; display: flex; align-items: center; gap: 2px; font-weight: 400; }
+  .lt { font-size: 34px; line-height: 41px; font-weight: 700; letter-spacing: -0.01em; margin: 4px 0 4px; }
+  .t2 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; }
+  .loc { color: var(--greenText); font-size: 15px; line-height: 20px; display: flex; align-items: center; gap: 2px; }
+  .sub { color: var(--sec); font-size: 15px; line-height: 20px; }
+  .search { height: 52px; border-radius: 12px; background: var(--raised); display: flex; align-items: center; gap: 10px; padding: 0 14px; color: var(--mut); font-size: 17px; }
+  .search.sm { height: 44px; }
+  .section { font-size: 20px; line-height: 25px; font-weight: 600; margin: 32px 0 8px; display: flex; justify-content: space-between; align-items: baseline; }
+  .section small { font-size: 15px; font-weight: 400; color: var(--mut); }
+  .group { background: var(--surface); border-radius: 16px; overflow: hidden; }
+  .t-dark .group { box-shadow: inset 0 0 0 1px var(--hair); }
+  .row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; min-height: 64px; position: relative; }
+  .row + .row::before { content: ""; position: absolute; top: 0; right: 0; left: var(--inset, 16px); height: 1px; background: var(--hair); }
+  .row.ins { --inset: 72px; }
+  .row .main { flex: 1; min-width: 0; }
+  .rt { font-size: 17px; line-height: 22px; font-weight: 600; }
+  .rm { font-size: 15px; line-height: 20px; color: var(--sec); margin-top: 2px; }
+  .chev { color: var(--mut); font-size: 20px; }
+  .st { font-size: 15px; line-height: 20px; display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-weight: 500; }
+  .st .ms { font-size: 16px; }
+  .ok { color: var(--greenText); } .low { color: var(--amberText); } .out { color: var(--red); }
+  .foot { font-size: 13px; line-height: 18px; color: var(--mut); margin: 8px 4px 0; }
+  .btn { height: 52px; border-radius: 999px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 600; border: 0; width: 100%; }
+  .btn.green { background: var(--green); color: var(--onGreen); }
+  .btn.blue { background: var(--blue); color: var(--onBlue); }
+  .btn.tonal { background: var(--raised); color: var(--ink); }
+  .btn.big { height: 56px; }
+  .btn.small { height: 36px; width: auto; padding: 0 16px; font-size: 15px; }
+  .btn.softgreen { background: var(--greenSoft); color: var(--greenText); }
+  .txtbtn { color: var(--greenText); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 4px 16px 16px; }
+  .hero { background: var(--surface); border-radius: 16px; box-shadow: var(--hero); }
+  .tabbar { position: absolute; left: 16px; right: 16px; bottom: 22px; height: 64px; border-radius: 32px; background: var(--bar);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); box-shadow: 0 0 0 1px var(--hair), 0 8px 24px rgba(0,0,0,.10);
+    display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; padding: 0 6px; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; color: var(--sec); position: relative; }
+  .tab .ms { font-size: 24px; }
+  .tab.on { color: var(--greenText); }
+  .tab.on.doc { color: var(--blueText); }
+  .tab .badge { position: absolute; top: -4px; left: calc(50% + 6px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--red); color: #fff; font-size: 11px; display: grid; place-items: center; padding: 0 5px; }
+  .t-dark .tab .badge { color: #160604; }
+  .seg { display: grid; background: var(--raised); border-radius: 10px; padding: 2px; gap: 2px; }
+  .seg span { height: 32px; display: grid; place-items: center; font-size: 14px; font-weight: 500; border-radius: 8px; color: var(--ink); white-space: nowrap; }
+  .seg span.on { background: var(--surface); font-weight: 600; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .t-dark .seg span.on { background: #3A403D; }
+  .narrow { font-family: 'Archivo Narrow', 'Arial Narrow', sans-serif; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  /* pack thumbnail */
+  .thumb { width: 44px; height: 44px; border-radius: 10px; background: var(--raised); display: grid; place-items: center; flex: none; }
+  .pt { position: relative; }
+  .pt.box { width: 24px; height: 32px; }
+  .pt.box .face { position: absolute; left: 0; top: 0; width: 19px; height: 32px; background: var(--packFace); border: 1.5px solid var(--c); border-radius: 4px; overflow: hidden; }
+  .pt.box .face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 12px; background: var(--c); }
+  .pt.box .face::after { content: ""; position: absolute; left: 3px; right: 3px; top: 17px; height: 3px; border-radius: 2px; background: var(--c); opacity: .55; }
+  .pt.box .side { position: absolute; right: 0; top: 2px; width: 5px; height: 29px; background: var(--c); opacity: .72; border-radius: 0 3px 3px 0; }
+  .pt.pen { width: 34px; height: 14px; }
+  .pt.pen .face { position: absolute; inset: 0 7px 0 0; background: var(--packFace); border: 1.5px solid var(--c); border-radius: 4px 2px 2px 4px; }
+  .pt.pen .face::before { content: ""; position: absolute; left: 3px; top: 3px; width: 9px; height: 5px; background: var(--c); border-radius: 1px; opacity: .6; }
+  .pt.pen .side { position: absolute; right: 0; top: 1px; width: 9px; height: 12px; background: var(--c); border-radius: 2px 5px 5px 2px; }
+  .pt.inh { width: 24px; height: 32px; }
+  .pt.inh .face { position: absolute; left: 2px; top: 0; width: 18px; height: 24px; background: var(--packFace); border: 1.5px solid var(--c); border-radius: 6px 6px 3px 3px; }
+  .pt.inh .face::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 7px; background: var(--c); border-radius: 4px 4px 0 0; }
+  .pt.inh .side { position: absolute; left: 4px; bottom: 0; width: 14px; height: 9px; background: var(--c); border-radius: 0 0 4px 4px; }
+
+  /* big pack (mirrors MedicinePack.tsx) */
+  .mp { position: relative; display: inline-flex; align-items: flex-end; padding-bottom: 8px; }
+  .mp .shadow { position: absolute; left: 6%; right: 10%; bottom: 0; height: 10px; border-radius: 99px; background: rgba(0,0,0,.14); filter: blur(2px); }
+  .mp .facebig { position: relative; background: var(--packFace); border: 2px solid var(--c); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+  .mp .bandbig { background: var(--c); color: #fff; padding: 8px 10px; font-family: 'Archivo Narrow','Arial Narrow',sans-serif; font-weight: 700; text-transform: uppercase; line-height: 1.05; }
+  .mp .mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 6px; }
+  .mp .strength { font-family: 'Archivo Narrow','Arial Narrow',sans-serif; font-weight: 700; color: var(--c); }
+  .mp .form { color: #3A4640; text-align: center; }
+  .mp .sidebig { width: 12px; background: var(--c); opacity: .78; border-radius: 0 8px 8px 0; align-self: stretch; margin: 6px 0 2px; }
+  .mp .rx { position: absolute; right: 8px; bottom: 7px; border: 1.5px solid var(--c); color: var(--c); border-radius: 4px; padding: 0 4px; font-size: 11px; font-weight: 700; }
+
+  /* ticket */
+  .slip { margin-top: 20px; position: relative; }
+  .slip .perf { position: relative; height: 0; border-top: 2px dashed var(--hair); margin: 0 16px; }
+  .slip .perf::before, .slip .perf::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 99px; background: var(--page); }
+  .slip .perf::before { left: -28px; } .slip .perf::after { right: -28px; }
+  .code { font-size: 72px; line-height: 72px; letter-spacing: 8px; margin: 6px 0 14px; display: flex; }
+  .code span { display: inline-block; }
+  .stamp { position: absolute; right: 20px; top: 122px; transform: rotate(-8deg); border: 2px solid var(--greenText); color: var(--greenText); border-radius: 6px; padding: 2px 8px; font-family: 'Archivo Narrow','Arial Narrow',sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .04em; }
+  .bar { height: 6px; border-radius: 3px; background: var(--raised); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--green); border-radius: 3px; }
+  .anim .code span { animation: rise .32s cubic-bezier(.22,.61,.36,1) both; }
+  .anim .code span:nth-child(2) { animation-delay: .04s } .anim .code span:nth-child(3) { animation-delay: .08s } .anim .code span:nth-child(4) { animation-delay: .12s }
+  .anim .stamp { animation: stamp .42s cubic-bezier(.22,.61,.36,1) .2s both; }
+  @keyframes rise { from { transform: translateY(18px); opacity: 0 } to { transform: none; opacity: 1 } }
+  @keyframes stamp { from { transform: rotate(-8deg) scale(1.6); opacity: 0 } to { transform: rotate(-8deg) scale(1); opacity: 1 } }
+
+  /* doctors */
+  .avatar { width: 52px; height: 52px; border-radius: 99px; background: var(--raised); color: var(--sec); display: grid; place-items: center; font-weight: 600; font-size: 17px; flex: none; }
+  .filters { display: flex; gap: 8px; margin: 12px -20px 0; padding: 0 20px; overflow: hidden; }
+  .filters span { height: 36px; padding: 0 14px; border-radius: 12px; background: var(--raised); display: grid; place-items: center; font-size: 15px; font-weight: 500; white-space: nowrap; }
+  .filters span.on { background: var(--ink); color: var(--page); }
+  .slots { display: flex; gap: 6px; align-items: center; margin-top: 10px; }
+  .slots .lbl { font-size: 13px; color: var(--mut); width: 36px; flex: none; }
+  .slot { height: 40px; min-width: 56px; border-radius: 12px; background: var(--blueSoft); color: var(--blueText); font-weight: 600; font-size: 15px; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  .more { color: var(--blueText); font-size: 15px; font-weight: 600; margin-left: 2px; }
+  .drow { align-items: flex-start; padding: 16px; }
+
+  /* pharmacy */
+  .warn { color: var(--amberText); font-size: 15px; line-height: 20px; display: flex; gap: 4px; align-items: center; margin-top: 6px; font-weight: 500; }
+  .warn .ms { font-size: 17px; }
+  .summary { font-size: 17px; line-height: 24px; margin-top: 14px; }
+  .summary b { font-variant-numeric: tabular-nums; }
+  .stepper { display: flex; align-items: center; background: var(--raised); border-radius: 12px; height: 40px; flex: none; }
+  .stepper .ms { width: 38px; text-align: center; font-size: 20px; color: var(--ink); }
+  .stepper b { width: 40px; text-align: center; font-size: 22px; }
+  .srow { min-height: 56px; padding: 6px 12px 6px 16px; }
+  .srow .thumb { width: 38px; height: 38px; }
+  .srow .pt.box { transform: scale(.88); }
+
+  /* doctor day */
+  .week { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 14px; text-align: center; }
+  .week .d { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .week .d small { font-size: 13px; color: var(--mut); }
+  .week .d b { width: 38px; height: 38px; border-radius: 99px; display: grid; place-items: center; font-size: 19px; font-weight: 600; }
+  .week .d.on b { background: var(--blue); color: var(--onBlue); }
+  .week .d i { width: 5px; height: 5px; border-radius: 9px; background: var(--mut); }
+  .week .d i.none { background: transparent; }
+  .tl { margin-top: 18px; position: relative; }
+  .tlrow { display: grid; grid-template-columns: 56px 1fr; gap: 8px; margin-bottom: 8px; align-items: start; }
+  .tlrow .tm { font-size: 20px; line-height: 24px; padding-top: 10px; color: var(--sec); }
+  .done { padding: 10px 4px; color: var(--sec); font-size: 15px; line-height: 20px; display: flex; gap: 8px; align-items: flex-start; }
+  .done b { color: var(--sec); font-weight: 600; font-size: 17px; }
+  .done .ms { color: var(--greenText); font-size: 18px; margin-top: 2px; }
+  .blk { background: var(--blueSoft); border-radius: 12px; padding: 10px 14px; }
+  .blk b { font-size: 17px; line-height: 22px; display: block; }
+  .blk span { font-size: 15px; color: var(--sec); }
+  .free { border: 1.5px dashed var(--field); border-radius: 12px; padding: 0 14px; height: 44px; display: flex; align-items: center; justify-content: space-between; color: var(--sec); font-size: 15px; }
+  .free b { color: var(--blueText); font-size: 15px; }
+  .now { display: grid; grid-template-columns: 56px 1fr; gap: 8px; align-items: center; margin: 4px 0 12px; }
+  .now span { color: var(--red); font-size: 15px; }
+  .now i { height: 2px; background: var(--red); position: relative; display: block; }
+  .now i::before { content: ""; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 9px; background: var(--red); }
+  .cur { padding: 14px 16px 0; }
+  .cur .pair { padding: 12px 0 16px; }
+
+  /* sheet */
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 28px 28px 0 0; padding: 8px 20px 34px; }
+  .t-dark .sheet { background: #1C211F; }
+  .grab { width: 40px; height: 5px; border-radius: 3px; background: var(--hair); margin: 0 auto 8px; }
+  .sheet .group { background: var(--page); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="intro">
+    <div>
+      <h1>Mjeku v3 · Banaku</h1>
+      <p class="lead">Tetë ekranet më të para, <b>para</b> (pamje reale nga ndërtimi i 06.12, web 390 px) dhe <b>pas</b> (propozimi). Kroma e qetë dhe native: lista me vija në vend të kartave, statusi si fjalë, një veprim i mbushur për ekran. Ngjyra dhe kujdesi shkojnë te një objekt i vetëm: paketimi i barit, fleta e marrjes me kod, dita e mjekut.</p>
+      <p class="note">Shiko <a href="AUDIT.md">AUDIT.md</a> për problemet dhe <a href="PLAN.md">PLAN.md</a> për token-at dhe kartat e ndërtimit. Në kompjuterin e Gentit lëvizjet janë të fikura nga Windows; butoni më poshtë i ndez këtu.</p>
+      <div class="controls">
+        <button type="button" id="motion">Lëvizjet: ndiz</button>
+        <button type="button" class="alt" id="replay">Përsërit kodin e biletës</button>
+      </div>
+    </div>
+    <div class="tokens" aria-label="Token-at kryesorë">
+      <h3>Ngjyrat (drita · errësira)</h3>
+      <div class="sw">
+        <div style="background:#F2F3F0;box-shadow:inset 0 0 0 1px #0002"><span>page</span></div>
+        <div style="background:#FFFFFF;box-shadow:inset 0 0 0 1px #0002"><span>surface</span></div>
+        <div style="background:#E8EAE5"><span>raised</span></div>
+        <div style="background:#16241E"><span>ink</span></div>
+        <div style="background:#0B7A4B"><span>green</span></div>
+        <div style="background:#2450B0"><span>blue</span></div>
+      </div>
+      <div class="sw" style="margin-top:28px">
+        <div style="background:#0E1110"><span>page</span></div>
+        <div style="background:#171B19"><span>surface</span></div>
+        <div style="background:#232826"><span>raised</span></div>
+        <div style="background:#EDF1EC;box-shadow:inset 0 0 0 1px #0002"><span>ink</span></div>
+        <div style="background:#3DB27A"><span>green</span></div>
+        <div style="background:#3563D6"><span>blue</span></div>
+      </div>
+      <h3 style="margin-top:32px">Ngjyrat e paketimeve (asnjëra jeshile ose blu)</h3>
+      <div class="sw">
+        <div style="background:#A8442A"></div><div style="background:#7A5A12"></div><div style="background:#3F5560"></div>
+        <div style="background:#8A2F5A"></div><div style="background:#1E6470"></div><div style="background:#5E4636"></div>
+      </div>
+      <div class="typespec">
+        <p style="font-size:34px;line-height:41px;font-weight:700">Titull i madh 34</p>
+        <p style="font-size:20px;font-weight:600">Seksion 20 · Rreshti 17 i trashë</p>
+        <p style="font-size:15px;color:#4D5952">Meta 15 · më së shumti dy fakte në rresht</p>
+        <p class="narrow" style="font-size:40px;letter-spacing:6px;margin-top:8px">4763 <span style="font-size:15px;letter-spacing:0;font-family:inherit;font-weight:400;color:#4D5952">Archivo Narrow: vetëm kodi dhe paketimi</span></p>
+      </div>
+    </div>
+  </div>
+  <div id="rows"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var PACK = ['#A8442A', '#7A5A12', '#3F5560', '#8A2F5A', '#1E6470', '#5E4636'];
+  function packColor(name) {
+    var h = 0, s = name.toLowerCase();
+    for (var i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+    return PACK[h % PACK.length];
+  }
+  function ms(name, extra) { return '<span class="ms' + (extra ? ' ' + extra : '') + '" aria-hidden="true">' + name + '</span>'; }
+  function thumb(name, shape) {
+    return '<div class="thumb"><div class="pt ' + (shape || 'box') + '" style="--c:' + packColor(name) + '"><div class="face"></div><div class="side"></div></div></div>';
+  }
+  function bigPack(name, strength, form, w, rx) {
+    var c = packColor(name), u = w / 168, h = Math.round(w * 1.12);
+    return '<div class="mp" role="img" aria-label="Paketimi i ' + name + ' ' + strength + '" style="--c:' + c + '">' +
+      '<div class="shadow"></div>' +
+      '<div class="facebig" style="width:' + w + 'px;height:' + h + 'px">' +
+      '<div class="bandbig" style="font-size:' + Math.round(Math.max(9, Math.min(22 * u, (w - 20 * u) / Math.max(name.length, 6) * 1.7))) + 'px;min-height:' + Math.round(44 * u) + 'px">' + name + '</div>' +
+      '<div class="mid"><div class="strength" style="font-size:' + Math.round(26 * u) + 'px">' + strength + '</div>' +
+      '<div class="form" style="font-size:' + Math.max(9, Math.round(13 * u)) + 'px">' + form + '</div></div>' +
+      (rx ? '<div class="rx">Rx</div>' : '') + '</div><div class="sidebig" style="width:' + Math.round(12 * u) + 'px"></div></div>';
+  }
+  function status() {
+    return '<div class="status"><span>10:17</span><span class="sb"><i style="width:17px;height:11px;border-radius:3px"></i><i style="width:15px;height:11px;border-radius:6px 6px 2px 2px"></i><i style="width:25px;height:12px;border-radius:4px"></i></span></div>';
+  }
+  function tabbar(items, active, role) {
+    return '<nav class="tabbar" aria-label="Skedat">' + items.map(function (t, i) {
+      return '<div class="tab' + (i === active ? ' on' + (role === 'doc' ? ' doc' : '') : '') + '">' +
+        (t[2] ? '<span class="badge">' + t[2] + '</span>' : '') + ms(t[0], i === active ? 'fill' : '') + '<span>' + t[1] + '</span></div>';
+    }).join('') + '</nav>';
+  }
+  var PATIENT_TABS = [['medication', 'Barnat'], ['stethoscope', 'Mjekët'], ['receipt_long', 'Të miat', '1'], ['person', 'Profili']];
+  var PHARM_TABS = [['today', 'Sot', '3'], ['inventory_2', 'Stoku'], ['receipt_long', 'Rezervimet'], ['person', 'Profili']];
+  var DOC_TABS = [['today', 'Dita', '3'], ['calendar_month', 'Java'], ['schedule', 'Orari'], ['person', 'Profili']];
+
+  // ---------- after screens ----------
+  function home() {
+    return status() +
+      '<div class="topbar"><span></span><div class="iconbtn" aria-label="Njoftimet">' + ms('notifications') + '<span class="dot"></span></div></div>' +
+      '<div class="content">' +
+      '<div class="lt">Çfarë bari po kërkon?</div>' +
+      '<div class="loc">Afër qendrës së Mitrovicës ' + ms('chevron_right') + '</div>' +
+      '<div class="search" style="margin-top:14px">' + ms('search') + 'Emri i barit</div>' +
+      '<div class="hero" style="margin-top:16px;padding:14px 16px">' +
+        '<div style="display:flex;gap:12px;align-items:center">' + thumb('Paracetamol') +
+        '<div style="flex:1;min-width:0"><div class="rt">Paracetamol 500 mg</div><div class="rm">Gati te Barnatorja Qendra</div></div>' +
+        '<div style="text-align:right"><div class="narrow" style="font-size:30px;line-height:32px;letter-spacing:2px">4763</div><div style="font-size:13px;color:var(--mut)">deri 12:17</div></div></div>' +
+        '<div class="bar" style="margin-top:12px"><i style="width:93%"></i></div></div>' +
+      '<div class="section">Kërkuar së fundi</div>' +
+      '<div class="group">' +
+        row(thumb('Paracetamol'), 'Paracetamol 500 mg', '5 barnatore afër e kanë') +
+        row(thumb('Ventolin', 'inh'), 'Ventolin 100 mcg', '2 barnatore afër e kanë') +
+        row(thumb('Ibuprofen'), 'Ibuprofen 400 mg', '4 barnatore afër e kanë') +
+      '</div>' +
+      '<div class="section">Kujdestare tani <small>deri 08:00</small></div>' +
+      '<div class="group">' +
+        callRow('Barnatorja Qendra', '0,3 km · hapur deri 22:00') +
+        callRow('Barnatorja Tavnik', '2,0 km · hapur 24 orë') +
+      '</div></div>' + tabbar(PATIENT_TABS, 0);
+  }
+  function row(lead, t, m, trail) {
+    return '<div class="row ins">' + lead + '<div class="main"><div class="rt">' + t + '</div><div class="rm">' + m + '</div></div>' + (trail || ms('chevron_right', 'chev')) + '</div>';
+  }
+  function callRow(t, m) {
+    return '<div class="row"><div class="main"><div class="rt">' + t + '</div><div class="rm">' + m + '</div></div><span class="txtbtn">' + ms('call') + 'Telefono</span></div>';
+  }
+
+  function stockState(s) {
+    if (s === 'ok') return '<div class="st ok">' + ms('check_circle', 'fill') + 'Ka në stok</div>';
+    if (s === 'low') return '<div class="st low">' + ms('error') + 'Pak të mbetura</div>';
+    return '<div class="st out">' + ms('cancel') + "S'ka sot</div>";
+  }
+  function pharmRow(name, meta, s) {
+    var trail = s === 'out' ? ms('chevron_right', 'chev') : '<span class="btn small softgreen">Rezervo</span>';
+    return '<div class="row" style="min-height:84px"><div class="main"><div class="rt">' + name + '</div><div class="rm">' + meta + '</div>' + stockState(s) + '</div>' + trail + '</div>';
+  }
+  function medicine() {
+    return status() +
+      '<div class="topbar"><span class="navlink">' + ms('arrow_back_ios_new') + ' Kërko</span>' +
+      '<div class="seg" style="grid-template-columns:1fr 1fr;width:150px"><span class="on">Lista</span><span>Harta</span></div></div>' +
+      '<div class="content">' +
+      '<div style="display:flex;gap:18px;align-items:center;margin-top:10px">' + bigPack('Paracetamol', '500 mg', '20 tableta', 116, false) +
+        '<div><div class="t2">Paracetamol</div><div class="sub" style="font-size:17px;margin-top:4px">500 mg, 20 tableta</div><div class="sub" style="margin-top:2px">Pa recetë</div>' +
+        '<div class="txtbtn" style="margin-top:10px">Rreth barit ' + ms('chevron_right') + '</div></div></div>' +
+      '<div style="margin:24px 0 8px"><div style="font-size:20px;font-weight:600;line-height:25px">5 barnatore afër e kanë</div><div style="font-size:15px;color:var(--mut);margin-top:2px">Përditësuar para 12 min</div></div>' +
+      '<div class="group">' +
+        pharmRow('Barnatorja Qendra', '0,3 km · hapur deri 22:00', 'ok') +
+        pharmRow('Barnatorja Ibri', '0,9 km · hapur deri 20:00', 'ok') +
+        pharmRow('Barnatorja Shëndeti', '1,3 km · hapur deri 21:00', 'low') +
+        pharmRow('Barnatorja Tavnik', '2,0 km · hapur 24 orë', 'ok') +
+        pharmRow('Barnatorja Afërdita', '2,6 km · hapur deri 19:00', 'out') +
+      '</div><div class="foot">Vetëm barnatore të verifikuara. Stokun e përditëson vetë barnatorja.</div></div>';
+  }
+
+  function reserve() {
+    return medicine() + '<div class="scrim"></div>' +
+      '<div class="sheet" role="dialog" aria-label="Rezervo">' +
+      '<div class="grab"></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;height:32px"><span class="navlink">Anulo</span><span></span></div>' +
+      '<div style="display:flex;gap:14px;align-items:center;margin:8px 0 20px">' + bigPack('Paracetamol', '500 mg', '20 tableta', 60, false) +
+        '<div><div style="font-size:24px;line-height:29px;font-weight:700">Rezervo Paracetamol 500 mg</div><div class="sub" style="margin-top:4px">Barnatorja Qendra, Rr. Mbretëresha Teutë 12</div></div></div>' +
+      '<div class="group">' +
+        '<div class="row"><div class="main"><div class="rt">Sasia</div><div class="rm">20 tableta në kuti</div></div><div class="stepper">' + ms('remove') + '<b class="narrow">1</b>' + ms('add') + '</div></div>' +
+        '<div class="row" style="flex-direction:column;align-items:stretch;gap:10px"><div class="rt">Për kë?</div><div class="seg" style="grid-template-columns:1fr 1fr"><span class="on">Për mua</span><span>Për dikë tjetër</span></div></div>' +
+      '</div>' +
+      '<div class="btn green big" style="margin-top:20px">Dërgo rezervimin</div>' +
+      '<div class="foot" style="font-size:15px;line-height:21px;color:var(--sec);margin-top:12px">Barnatorja e konfirmon zakonisht brenda 10 minutave. Pas konfirmimit, bari të pret 2 orë.</div>' +
+      '</div>';
+  }
+
+  function ticket() {
+    return status() +
+      '<div class="topbar"><span class="navlink">' + ms('close') + ' Mbyll</span><div class="iconbtn" aria-label="Ndaj">' + ms('ios_share') + '</div></div>' +
+      '<div class="content">' +
+      '<div class="t2" style="margin-top:6px">Bari të pret</div>' +
+      '<div class="sub" style="margin-top:4px">Konfirmuar nga Barnatorja Qendra në 10:21</div>' +
+      '<div class="hero slip ticket-anim">' +
+        '<div style="display:flex;gap:12px;align-items:center;padding:16px">' + thumb('Paracetamol') +
+          '<div><div class="rt">Paracetamol 500 mg</div><div class="rm">1 kuti, 20 tableta</div></div></div>' +
+        '<div class="stamp">E REZERVUAR</div>' +
+        '<div class="perf"></div>' +
+        '<div style="padding:18px 20px 20px">' +
+          '<div class="sub">Trego këtë kod në banak</div>' +
+          '<div class="code narrow" aria-label="Kodi 4 7 6 3"><span>4</span><span>7</span><span>6</span><span>3</span></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px"><span class="rt">Mbahet deri 12:17</span><span style="font-size:15px;color:var(--mut)">edhe 1 orë 56 min</span></div>' +
+          '<div class="bar"><i style="width:97%"></i></div>' +
+        '</div></div>' +
+      '<div class="group" style="margin-top:24px">' +
+        '<div class="row"><div class="main"><div class="rt">Barnatorja Qendra</div><div class="rm">Rr. Mbretëresha Teutë 12 · 0,3 km</div></div><span class="txtbtn">' + ms('directions') + 'Udhëzime</span></div>' +
+        '<div class="row"><div class="main"><div class="rt">Hapur deri 22:00</div><div class="rm">Pyet farmacistin për çdo gjë</div></div><span class="txtbtn">' + ms('call') + 'Telefono</span></div>' +
+      '</div>' +
+      '<div class="group" style="margin-top:24px"><div class="row" style="min-height:52px"><span style="color:var(--red);font-size:17px">Anulo rezervimin</span></div></div>' +
+      '</div>';
+  }
+
+  function doctorRow(ini, name, rating, spec, meta, day, times, more) {
+    return '<div class="row drow ins" style="--inset:80px"><div class="avatar">' + ini + '</div><div class="main">' +
+      '<div style="display:flex;justify-content:space-between;gap:8px"><div class="rt">' + name + '</div><span style="font-size:15px;color:var(--sec);white-space:nowrap">' + rating + ' ' + ms('star', 'fill').replace('class="ms', 'style="font-size:15px;vertical-align:-2px" class="ms') + '</span></div>' +
+      '<div class="rm">' + spec + '</div><div class="rm">' + meta + '</div>' +
+      '<div class="slots"><span class="lbl">' + day + '</span>' + times.map(function (t) { return '<span class="slot">' + t + '</span>'; }).join('') + '<span class="more">+' + more + '</span></div>' +
+      '</div></div>';
+  }
+  function doctors() {
+    return status() + '<div style="height:44px"></div>' +
+      '<div class="content">' +
+      '<div class="lt">Mjekët</div>' +
+      '<div class="loc">Afër qendrës së Mitrovicës ' + ms('chevron_right') + '</div>' +
+      '<div class="search" style="margin-top:14px">' + ms('search') + 'Specializimi ose emri</div>' +
+      '<div class="filters"><span class="on">Të gjithë</span><span>Mjek familjar</span><span>Kardiolog</span><span>Pediatër</span><span>Dermatolog</span></div>' +
+      '<div class="group" style="margin-top:20px">' +
+        doctorRow('AK', 'Dr. Arta Krasniqi', '4,8', 'Mjeke familjare, Ordinanca Krasniqi', '0,5 km · Vizita 15 €', 'Sot', ['11:00', '12:00', '13:00'], 5) +
+        doctorRow('BH', 'Dr. Blerim Hoxha', '4,7', 'Kardiolog, Klinika Zemra', '1,0 km · Vizita 30 €', 'Sot', ['11:00', '12:00', '12:30'], 3) +
+        doctorRow('VB', 'Dr. Vjosa Berisha', '4,9', 'Pediatre, Pediatria Fëmija', '1,6 km · Vizita 20 €', 'Nesër', ['09:00', '09:30', '10:00'], 8) +
+      '</div><div class="foot">Fotot shfaqen kur mjeku e ngarkon vetë. Deri atëherë, inicialet.</div></div>' + tabbar(PATIENT_TABS, 1);
+  }
+
+  function request(name, shape, sub, ago, meta, warn) {
+    return '<div class="group" style="margin-bottom:12px"><div class="row ins" style="align-items:flex-start;padding-top:14px">' + thumb(name, shape) +
+      '<div class="main"><div style="display:flex;justify-content:space-between"><div class="rt">' + name + '</div><span style="font-size:15px;color:var(--mut)">' + ago + '</span></div>' +
+      '<div class="rm">' + sub + '</div><div class="rm">' + meta + '</div>' +
+      (warn ? '<div class="warn">' + ms('error') + warn + '</div>' : '') + '</div></div>' +
+      '<div class="pair"><span class="btn green big">E kemi</span><span class="btn tonal big">Nuk e kemi</span></div></div>';
+  }
+  function sot() {
+    return status() +
+      '<div class="topbar"><span></span><div class="iconbtn" aria-label="Njoftimet">' + ms('notifications') + '<span class="dot"></span></div></div>' +
+      '<div class="content">' +
+      '<div class="lt">Barnatorja Qendra</div>' +
+      '<div class="sub"><span style="color:var(--greenText);font-weight:600">Kujdestare sot</span> · hapur deri 22:00</div>' +
+      '<div class="summary"><b>2</b> kërkesa të reja · <b>1</b> për ta konfirmuar · <b>3</b> pa stok</div>' +
+      '<div class="section">Kërkesa të reja <small>2</small></div>' +
+      request('Insulinë Lantus', 'pen', '100 IU/ml, stilolaps', '35 min', 'Me recetë · 2,4 km larg', 'Në sistem: 0. Shiko raftin.') +
+      request('Euthyrox', 'box', '50 mcg, 100 tableta', '7 min', 'Me recetë · 1,2 km larg', '') +
+      '<div class="section" style="margin-top:20px">Për ta konfirmuar <small>1</small></div>' +
+      '<div class="group">' + row(thumb('Ibuprofen'), 'Ibuprofen 400 mg', 'Liridon K., për vete · 12 min', '') + '</div>' +
+      '</div>' + tabbar(PHARM_TABS, 0);
+  }
+
+  function stockRow(name, shape, meta, n, state) {
+    var st = state === 'low' ? ' · <span class="low" style="font-weight:600">Pak</span>' : state === 'out' ? ' · <span class="out" style="font-weight:600">Pa stok</span>' : state === 'req' ? ' · <span class="out" style="font-weight:600">Kërkohet</span>' : '';
+    return '<div class="row ins srow">' + thumb(name, shape) + '<div class="main"><div class="rt">' + name + '</div><div class="rm" style="margin-top:0">' + meta + st + '</div></div>' +
+      '<div class="stepper">' + ms('remove') + '<b class="narrow">' + n + '</b>' + ms('add') + '</div></div>';
+  }
+  function stock() {
+    return status() +
+      '<div class="topbar"><span></span><div style="display:flex;gap:8px;align-items:center"><div class="iconbtn" aria-label="Historia">' + ms('history') + '</div>' +
+      '<span class="txtbtn" style="font-size:17px;background:var(--raised);height:40px;padding:0 14px;border-radius:999px">' + ms('local_shipping') + 'Pranim</span></div></div>' +
+      '<div class="content">' +
+      '<div class="lt">Stoku</div>' +
+      '<div class="search sm" style="margin-top:8px">' + ms('search') + 'Kërko barin</div>' +
+      '<div class="seg" style="grid-template-columns:1fr .8fr 1fr 1.15fr;margin:12px 0">' +
+        '<span class="on">Të gjitha</span><span>Pak 1</span><span>Pa stok 3</span><span>Kërkohen 2</span></div>' +
+      '<div class="group">' +
+        stockRow('Paracetamol', 'box', '500 mg', 40) +
+        stockRow('Ibuprofen', 'box', '400 mg', 25) +
+        stockRow('Amoksicilinë', 'box', '500 mg', 6) +
+        stockRow('Augmentin', 'box', '1 g', 0, 'out') +
+        stockRow('Ventolin', 'inh', '100 mcg', 2, 'low') +
+        stockRow('Euthyrox', 'box', '50 mcg', 0, 'req') +
+        stockRow('Insulinë Lantus', 'pen', '100 IU/ml', 0, 'req') +
+        stockRow('Aspirin', 'box', '100 mg', 18) +
+        stockRow('Loratadinë', 'box', '10 mg', 14) +
+      '</div></div>' + tabbar(PHARM_TABS, 1);
+  }
+
+  function doctorDay() {
+    var days = [['Hën', 7, 1, 1], ['Mar', 8, 0, 1], ['Mër', 9, 0, 1], ['Enj', 10, 0, 1], ['Pre', 11, 0, 1], ['Sht', 12, 0, 0], ['Die', 13, 0, 0]];
+    return status() +
+      '<div class="topbar"><span></span><div class="iconbtn" aria-label="Njoftimet">' + ms('notifications') + '<span class="dot"></span></div></div>' +
+      '<div class="content">' +
+      '<div class="lt" style="font-size:32px">E hënë, 7 dhjetor</div>' +
+      '<div class="week">' + days.map(function (d) {
+        return '<div class="d' + (d[2] ? ' on' : '') + '"><small>' + d[0] + '</small><b>' + d[1] + '</b><i class="' + (d[3] ? '' : 'none') + '"></i></div>';
+      }).join('') + '</div>' +
+      '<div class="sub" style="margin-top:12px">5 termine · 2 të kryera · 1 e lirë</div>' +
+      '<div class="tl">' +
+        '<div class="tlrow"><span class="tm narrow">08:30</span><div class="done">' + ms('check_circle') + '<div><b>Besa L.</b><br>Kontroll i tensionit</div></div></div>' +
+        '<div class="tlrow"><span class="tm narrow">09:00</span><div class="done">' + ms('check_circle') + '<div><b>Driton S.</b><br>Kollë që 10 ditë</div></div></div>' +
+        '<div class="tlrow"><span class="tm narrow" style="color:var(--blueText)">10:00</span><div class="hero cur">' +
+          '<div style="display:flex;justify-content:space-between"><span style="color:var(--blueText);font-weight:600;font-size:15px">Tani</span><span style="color:var(--mut);font-size:15px">30 min</span></div>' +
+          '<div style="font-size:20px;line-height:25px;font-weight:600;margin-top:2px">Teuta H.</div><div class="rm">Analiza e gjakut, rezultatet</div>' +
+          '<div class="pair"><span class="btn blue">Erdhi</span><span class="btn tonal">Nuk erdhi</span></div></div></div>' +
+        '<div class="now"><span class="narrow">10:17</span><i></i></div>' +
+        '<div class="tlrow"><span class="tm narrow">11:00</span><div class="free"><span>E lirë 11:00–11:30</span><b>Blloko</b></div></div>' +
+        '<div class="tlrow"><span class="tm narrow">11:30</span><div class="blk"><b>Ardit V.</b><span>Dhimbje fyti</span></div></div>' +
+        '<div class="tlrow"><span class="tm narrow">12:30</span><div class="blk"><b>Lule G.</b><span>Recetë për terapinë e rregullt</span></div></div>' +
+      '</div></div>' + tabbar(DOC_TABS, 0, 'doc');
+  }
+
+  var SCREENS = [
+    { id: 'home', title: '1 · Pacienti: Barnat (kreu)', shot: '04-patient-home', render: home,
+      changes: ['Kutia blu me këshillë dhe çipat "Paracetamol · Ibuprofen · Aspirin" dalin; në vend të tyre "Kërkuar së fundi" me paketimet e vogla.',
+        'Rezervimi aktiv del si shirit me kodin 4763 menjëherë nën kërkim: objekti i vetëm i pasur i ekranit.',
+        'Kujdestaret janë rreshta me "Telefono" si tekst, jo dy kapsula me kornizë.'] },
+    { id: 'medicine', title: '2 · Faqja e barit', shot: '02-medicine', render: medicine,
+      changes: ['Paketimi i vizatuar (MedicinePack) në vend të kartës me vijë anësore; emri me shkronja të zakonshme.',
+        'Barnatoret si rreshta: 5 në ekran në vend të 2,5. Adresa dhe telefoni kalojnë në faqen e barnatores.',
+        '"E verifikuar" në çdo kartë bëhet një rregull i vetëm poshtë listës.'] },
+    { id: 'reserve', title: '3 · Fleta e rezervimit', shot: '05-reserve-sheet', render: reserve,
+      changes: ['Lart shihet çfarë po rezervon (paketimi + barnatorja).',
+        'Sasia me hapës, "Për kë?" si kontroll i segmentuar nativ.',
+        'Kutia gri me orë bëhet shënim i thjeshtë nën buton; "Anulo" lart majtas si në iOS.'] },
+    { id: 'ticket', title: '4 · Bileta (kodi i marrjes)', shot: '06-ticket', render: ticket, anim: true,
+      changes: ['Një objekt i vetëm: fleta me paketim, vulë dhe kod 72 px. "Para" tregon gjendjen në pritje (e vetmja që arriti kapja); "pas" tregon gjendjen e konfirmuar.',
+        'Barnatorja si rreshta përmbledhës me "Udhëzime" dhe "Telefono" në të djathtë, pa kartë të dytë.',
+        'Anulimi si rresht i kuq në grupin e vet, si në iOS.'] },
+    { id: 'doctors', title: '5 · Lista e mjekëve', shot: '07-doctors', render: doctors,
+      changes: ['Inicialet në rreth neutral (foto kur mjeku e ngarkon), jo në katror blu.',
+        'Oraret si blloqe të mbushura blu të lehtë, jo kapsula me kornizë; "Sot" ose "Nesër" para tyre.',
+        'Një listë e vetme me vija, jo tri karta; filtrat me qoshe 12, jo kapsula.'] },
+    { id: 'sot', title: '6 · Barnatorja: Sot', shot: '10-pharmacy-sot', render: sot,
+      changes: ['Pa vija anësore dhe pa etiketën "Recetë": "Me recetë" është tekst. Portokallia mbetet vetëm për "Shiko raftin".',
+        '"E kemi" e mbushur + "Nuk e kemi" tonale, 56 px, 12 larg.',
+        'Në errësirë jeshilja është më e qetë (#3DB27A), pa shkëlqim.'] },
+    { id: 'stock', title: '7 · Barnatorja: Stoku', shot: '11-pharmacy-stock', render: stock,
+      changes: ['8 barna në ekran në vend të 5: rreshta 56 px me paketim të vogël.',
+        '"Pranim malli" kalon lart djathtas si buton i vogël; filtrat në kontroll të segmentuar.',
+        'Hapësi është një kontroll i vetëm "− 40 +"; numri hap tastierën si sot.'] },
+    { id: 'doctorday', title: '8 · Mjeku: Dita', shot: '13-doctor-day', render: doctorDay, doc: true,
+      changes: ['Shiriti i javës si në kalendar: shkronja + numër, dita e zgjedhur në rreth blu.',
+        'Vizitat e kryera zbehen; vizita e tanishme është e vetmja kartë.',
+        'Vizitat e ardhshme si blloqe blu të lehtë pa kornizë; vija e kuqe "tani" dhe boshllëqet e lira mbeten.'] }
+  ];
+
+  function figure(label, cls, inner) {
+    return '<figure><figcaption><b class="' + cls + '">' + label.split(' ')[0] + '</b>' + label.split(' ').slice(1).join(' ') + '</figcaption><div class="frame">' + inner + '</div></figure>';
+  }
+  var rows = document.getElementById('rows');
+  var html = '';
+  SCREENS.forEach(function (s) {
+    html += '<section class="screen-row" id="' + s.id + '"><h2>' + s.title + '</h2><ul class="changes">' +
+      s.changes.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul><div class="phones">' +
+      figure('Para · drita', 'tag-before', '<img src="shots/light-' + s.shot + '.jpg" alt="Para, drita: ' + s.title + '">') +
+      figure('Pas · drita', 'tag-after', '<div class="scaler"><div class="app t-light" data-screen="' + s.id + '">' + s.render() + '</div></div>') +
+      figure('Para · errësira', 'tag-before', '<img src="shots/dark-' + s.shot + '.jpg" alt="Para, errësira: ' + s.title + '">') +
+      figure('Pas · errësira', 'tag-after', '<div class="scaler"><div class="app t-dark" data-screen="' + s.id + '">' + s.render() + '</div></div>') +
+      '</div></section>';
+  });
+  rows.innerHTML = html;
+
+  // ---------- motion ----------
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var motionOn = !reduced;
+  var btn = document.getElementById('motion');
+  function setLabel() { btn.textContent = motionOn ? 'Lëvizjet: fik' : 'Lëvizjet: ndiz'; }
+  function replay() {
+    if (!motionOn) return;
+    document.querySelectorAll('.app[data-screen="ticket"]').forEach(function (el) {
+      el.classList.remove('anim');
+      void el.offsetWidth;
+      el.classList.add('anim');
+    });
+  }
+  btn.addEventListener('click', function () { motionOn = !motionOn; setLabel(); if (motionOn) replay(); });
+  document.getElementById('replay').addEventListener('click', function () {
+    if (!motionOn) { motionOn = true; setLabel(); }
+    replay();
+  });
+  setLabel();
+  if (motionOn) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) { if (e.isIntersecting) { replay(); io.disconnect(); } });
+    });
+    io.observe(document.getElementById('ticket'));
+  }
+})();
+</script>
+</body>
+</html>
