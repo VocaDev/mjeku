@@ -1,10 +1,10 @@
 # Propozimi 002: plani i plotë deri te Mjeku 1.0
 
-**Statusi:** Për diskutim. Vlen pasi ta miratojmë të dy.
+**Statusi:** Hata u përgjigj më 25 dhjetor 2026. Vlen kur bashkohet ky PR.
 **Nga:** Genti · **Për:** Hata · **Data:** 25 dhjetor 2026
 **Qëllimi:** Mjeku 1.0 i përfunduar brenda janarit 2027: një aplikacion, një backend, një plan.
 
-**Si ta lexosh:** pikat 1–2 janë vendimi, pikat 3–6 janë gjithçka që duhet ndërtuar, pika 7 është radha me pronarët, pika 10 janë pyetjet për ty.
+**Si ta lexosh:** pikat 1–2 janë vendimi, pikat 3–6 janë gjithçka që duhet ndërtuar, pika 7 është radha me pronarët, pika 10 janë vendimet pas përgjigjeve të Hatës.
 
 ## 1. Vendimi
 
@@ -78,7 +78,7 @@ Publikimi në App Store dhe Google Play është hap i veçantë, sepse nuk varet
 | Pranimi i mallit me barkod | Ekrani | Genti |
 | Ndryshimi ±1 i stokut pa e mbishkruar tjetrin | Ekrani | Genti |
 | Ndezja e kujdestarisë, telefoni dhe orari | Ekrani | Genti |
-| Skadimi i rezervimit që s'konfirmohet | E re | Hata |
+| Skadimi i rezervimit që s'konfirmohet, pas 60 minutash, me njoftim dhe barnatoren tjetër më afër | E re | Hata |
 
 ### 3.3 Mjeku
 
@@ -110,14 +110,16 @@ Publikimi në App Store dhe Google Play është hap i veçantë, sepse nuk varet
 | Konfirmimi i email-it | Ekrani | Hata |
 | Fjalëkalimi i ri nga linku në email | Ekrani | Hata |
 | Ngarkimi i licencës dhe ridorëzimi pas refuzimit | Ekrani + e re | Hata |
-| Ndryshimi i emrit dhe i telefonit | E re | Hata |
+| Ndryshimi i emrit dhe i telefonit | E re | Genti |
 | Fshirja e llogarisë | Ekrani | Hata |
 
 ### 3.6 Si i ndërtojmë pesë funksionet nga v16
 
 **QR për marrjen e barit.** Pacienti e hap te `patient/reservation/[id].tsx` pas konfirmimit, barnatorja e skanon te `pharmacy/handover.tsx`. Kodi me 4 shifra mbetet si rrugë e dytë. Gati: `pickupQrPayload`, `parsePickupQr`, `handOverReservation`. Burimi: `web/live/phone.js`.
 
-**Raporti i vizitës.** Tabela `visit_reports`, e lidhur me `appointments`: ankesa, vlerësimi, plani, matjet. E lexojnë vetëm pacienti dhe mjeku i asaj vizite, dhe çdo lexim nga mjeku shënohet te `audit_logs`. Nisim me pak specializime. Në ekran shkruan që nuk është dokument zyrtar. Burimi: `web/live/reports.js`, `web/demo/specialties.js`.
+**Raporti i vizitës.** Tabela `visit_reports`, e lidhur me `appointments`: ankesa, vlerësimi, plani, matjet. E lexojnë vetëm pacienti dhe mjeku i asaj vizite, dhe çdo lexim nga mjeku shënohet te `audit_logs`. Nisim me pak specializime (mjekësi familjare dhe pediatri), pa kode diagnoze. Nuk hapet për përdorues të vërtetë para kontrollit ligjor (pika 6.3). Në ekran shkruan që nuk është dokument zyrtar. Burimi: `web/live/reports.js`, `web/demo/specialties.js`.
+
+**Testet e v16** (`mjeku-v16/test/v16.test.js`, `flow.test.js`) i përdorim si listë rastesh për testet SQL, kur bartim një funksion.
 
 **Lista e pritjes.** Tabela `waitlist` dhe një trigger kur anulohet një termin. Njoftimi shkon te të gjithë në listë, termini i takon atij që e rezervon i pari. Burimi: `wait16` te `server/v16.js`.
 
@@ -138,6 +140,8 @@ Drejtimi është "Banaku": i qetë, i saktë, me barin në qendër. Pamjet para 
 - Çdo ekran ka katër gjendje: po ngarkohet, bosh, gabim, pa internet. Asnjë ekran i zbrazët pa shpjegim.
 - Leja për vendndodhje, kamerë dhe njoftime kërkohet vetëm kur përdoruesi e prek funksionin.
 - Punon me tekst 130%, me lexues ekrani dhe me lëvizjet e fikura.
+
+**Nga v16 marrim edhe:** "Në fokus", një rresht në krye të ballinës me veprimin e radhës për atë rol, dhe numrat e shpejtë të barnatores e të mjekut si rreshta me vlerë djathtas. Skanimi vendoset në krye të ekranit, jo si buton qendror, sepse shiriti native i poshtëm nuk e mbështet.
 
 **Radha e ekraneve** (Genti)
 
@@ -161,8 +165,8 @@ Ekranet e reja të pikës 3 ndërtohen drejtpërdrejt me komponentët e kartës 
 
 | Puna | Pse | Pronari |
 |---|---|---|
-| Projekti Supabase, me Gentin si bashkëpunëtor | Pa të, asgjë nuk është e vërtetë | Hata |
-| Kufi për provat e kodit të marrjes | Sot barnatorja mund të provojë kode pa kufi | Hata |
+| Migrimet te projekti Supabase | Projekti u krijua më 25 dhjetor (Frankfurt), databaza është ende bosh | Hata |
+| Kufi për provat e kodit të marrjes | Sot barnatorja mund të provojë kode pa kufi. Për rezervimet dhe kërkesat kufiri ekziston: 5 të hapura, 10 në orë | Hata |
 | Tabelat e reja të pikës 3, me RLS dhe teste SQL | Raporti, pritja, barnat nga mjeku | Hata |
 | Edge Function që dërgon push | Njoftimet kur aplikacioni është i mbyllur | Hata |
 | SMTP për email-et e llogarisë, para konfirmimit dhe fjalëkalimit të ri | Email-i i Supabase është vetëm për testim | Hata |
@@ -181,14 +185,15 @@ Ekranet e reja të pikës 3 ndërtohen drejtpërdrejt me komponentët e kartës 
 2. **Tekstet e barnave (Genti gjen farmacistin).** I lexon një farmacist para përdoruesve të vërtetë.
 3. **Të dhënat shëndetësore (Hata).** Raporti i vizitës kërkon pëlqim të qartë, qasje të kufizuar dhe afat ruajtjeje. E kontrollojmë me ligjin e Kosovës për mbrojtjen e të dhënave personale.
 4. **Privatësia dhe kushtet (Genti i shkruan, Hata i kontrollon).** Të lexueshme në aplikacion dhe në një faqe publike, bashkë me formularin për fshirjen e llogarisë.
-5. **Repoja është publike (të dy).** Pa sekrete, pa të dhëna të njerëzve të vërtetë, pa fjalëkalime të provës.
+5. **Repoja është publike (të dy).** Pa sekrete, pa të dhëna të njerëzve të vërtetë, pa fjalëkalime të provës. GitGuardian bëhet kontroll i detyrueshëm pasi t'i mbyllim alarmet e rreme.
+6. **Demoja e v16 (Hata).** Mbetet aktive gjatë bartjes. Pas 6 janarit mbyllen shërbimi në Render dhe databaza në Neon.
 
 ## 7. Radha dhe ndarja e punës
 
 | Faza | Hata | Genti | Mbaron kur |
 |---|---|---|---|
-| 0. Marrëveshja | Përgjigjet te pika 10 | Bashkimi i #11, hapja e issue-ve | Ky PR bashkohet |
-| 1. Themeli | Projekti Supabase, kufiri i kodit, skadimi i pakonfirmuar | Karta 1, klienti Supabase | Hyrja punon me Supabase |
+| 0. Marrëveshja | Përgjigjet (u kryen) | Bashkimi i #11, hapja e issue-ve | Ky PR bashkohet |
+| 1. Themeli | Migrimet te Supabase, kufiri i kodit, skadimi i pakonfirmuar | Karta 1, klienti Supabase | Hyrja punon me Supabase |
 | 2. Ekranet | SMTP, llogaria (3.5), bllokimi i orarit, licenca | Kartat 2–9 | Çdo ekran ka dizajnin e ri |
 | 3. Funksionet | Raporti, barnat nga mjeku, lista e pritjes, ndryshimi dhe anulimi i terminit | QR, barkodi, faqja e barnatores, kujtesat, rreshtat e tjerë të Gentit te pika 3 | Pika 3 është e gjitha "Gati" |
 | 4. Bota reale | Push, kopja rezervë, pëlqimi | Gabimet, pa internet, katalogu, privatësia | Punon pa të dhëna demo |
@@ -223,16 +228,16 @@ Pastaj të dy bëjmë një pilot të vogël me disa njerëz jashtë ekipit dhe, 
 - **Google** kërkon edhe deklaratën për aplikacionet shëndetësore dhe një [link publik për fshirjen e llogarisë](https://support.google.com/googleplay/android-developer/answer/13327111).
 - **Mungojnë ende:** identifikuesit e aplikacionit te `app.json`, projekti EAS, pamjet dhe tekstet për dyqanet.
 
-## 10. Pyetjet për Hatën
+## 10. Vendimet pas përgjigjeve të Hatës (25 dhjetor 2026)
 
-1. A pajtohesh me një aplikacion në Expo dhe një backend në Supabase, me v16 si referencë?
-2. A e hapim raportin e vizitës tani, edhe pse Propozimi 001 thotë "pa diagnoza në MVP"?
-3. A pajtohesh me ndarjen te pikat 3 dhe 7, apo do të ndryshosh diçka?
-4. A e ke krijuar projektin Supabase?
-5. Pas sa kohe skadon një rezervim që barnatorja s'e konfirmon? Te PR #10 propozove 30–60 minuta.
-6. A të pëlqen dizajni i ri? Çfarë do të merrje nga pamja e v16?
-7. Kush mund ta publikojë aplikacionin: një biznes, apo e pyesim universitetin?
-8. A mungon diçka që për ty është e rëndësishme?
+1. **Një aplikacion në Expo, një backend në Supabase.** Hata pajtohet. PR #15 mbyllet pa u bashkuar.
+2. **Raporti i vizitës hyn në 1.0,** i kufizuar siç shkruhet te 3.6. Kontrollin ligjor e merr Hata.
+3. **Ndarja e punës** mbetet sipas funksioneve. Push-in e bëjmë bashkë: Hata funksionin në Supabase, Genti regjistrimin e pajisjes dhe hapjen e ekranit.
+4. **Projekti Supabase** u krijua nga Hata, në Frankfurt.
+5. **Rezervimi i pakonfirmuar** skadon pas 60 minutash. Ai nuk mban kuti, pra stoku nuk ndryshon.
+6. **Dizajni "Banaku"** u pranua, me shtesat nga v16 te pika 4.
+7. **Publikuesi** është ende i hapur: pyesim universitetin dhe shohim nëse ndonjë barnatore ose klinikë partnere do ta publikonte.
+8. **Shtesat:** pajisjet e kyçura pas 1.0, kufiri i kodit në fazën 1, GitGuardian i detyrueshëm pas alarmeve të rreme.
 
 ## 11. Rregullat që të mos ndahemi prapë
 
@@ -247,6 +252,6 @@ Pastaj të dy bëjmë një pilot të vogël me disa njerëz jashtë ekipit dhe, 
 
 ROADMAP.md me 170 use cases mbetet vizioni i plotë. Këto nuk hyjnë në 1.0:
 
-- **Më vonë:** mesazhet, shërbimet dhe harta e mjekëve, ndarja e dosjes me mjekun, çmimet e barnave, llogaritë familjare, radha live, widget-et, hyrja biometrike, serbishtja dhe anglishtja. Nga v16 edhe: dosja shëndetësore, ditari, detyrat mes profesionistëve, seritë dhe skadimi i stokut, shpenzimet, diktimi, historiku i hyrjeve dhe raporti në PDF.
+- **Më vonë:** mesazhet, shërbimet dhe harta e mjekëve, ndarja e dosjes me mjekun, çmimet e barnave, llogaritë familjare, radha live, widget-et, hyrja biometrike, serbishtja dhe anglishtja. Nga v16 edhe: lista e pajisjeve të kyçura, dosja shëndetësore, ditari, detyrat mes profesionistëve, seritë dhe skadimi i stokut, shpenzimet, diktimi, historiku i hyrjeve dhe raporti në PDF.
 - **Vetëm me këshillë mjekësore dhe ligjore:** SOS dhe Medical ID, sugjerimet me AI, leximi i recetës, video-konsultat, receta elektronike, vulat dhe nënshkrimet, faturat, transferimet mes barnatoreve.
 - **Nuk i marrim nga v16:** matjet nga ora demo, sepse ruhen pa shenjë që janë demo, dhe kontrollin e alergjive, sepse mund të japë siguri të rreme.
