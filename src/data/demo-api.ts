@@ -1,6 +1,6 @@
 // Async adapter for the in-memory demo.
 import { TEST_USERS, normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
-import { accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
+import { MEDICINE_SEARCH_LIMIT, accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
 import type {
   AccountProblem,
   ActionResult,
@@ -79,7 +79,7 @@ async function getMedicine(id: string): Promise<Medicine | null> {
 async function searchMedicines(query: string): Promise<MedicineHit[]> {
   const s = demo.getState();
   return demo
-    .searchMedicines(s, query)
+    .searchMedicines(s, query, MEDICINE_SEARCH_LIMIT)
     .map((m) => ({ ...m, pharmacyCount: demo.pharmaciesWith(s, m.id).length }));
 }
 

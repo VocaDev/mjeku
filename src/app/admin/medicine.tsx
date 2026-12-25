@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Field } from '@/components/Field';
 import { showToast } from '@/components/Toast';
 import { Body, Button, Card, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
-import { addMedicine, getMedicine, removeMedicine, updateMedicine, type Medicine } from '@/data/api';
+import { addMedicine, getMedicine, removeMedicine, rxStatus, updateMedicine, type Medicine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { makeStyles, sys, touch, type, useColors } from '@/theme';
@@ -172,6 +172,10 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
           <Switch value={rx} thumbColor="#FFFFFF" {...WEB_THUMB} trackColor={{ true: c.green, false: c.line }} ios_backgroundColor={c.line} />
         </View>
       </Pressable>
+
+      {medicine && rxStatus(medicine) === 'unknown' ? (
+        <Notice tone="warn" text="Statusi i recetës nuk dihet: pacientët shohin “Pyet farmacistin”. Nëse jepet pa recetë, fike çelësin dhe ruaje." />
+      ) : null}
 
       {error ? <Notice tone="error" text={error} /> : null}
       <Button

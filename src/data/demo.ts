@@ -1,5 +1,5 @@
 // In-memory demo data + rules shared by all roles.
-// Everything here is fictional demo data. It resets on reload.
+// Everything here is fictional demo data, except the medicines in ./catalogue (the official list). It resets on reload.
 import { dayLabel, hhmm, km, shortName } from '../lib/format';
 import { distanceKm } from '../lib/location';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
@@ -14,6 +14,7 @@ import type {
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
+import { CATALOGUE } from './catalogue';
 import { MEDICINE_INFO } from './medicine-info';
 import { createPersonalLists } from './personal-lists';
 
@@ -42,7 +43,10 @@ const HOUR = 60 * MIN;
 
 const at = (dayOffset: number, h: number, m = 0) => startOfDay() + dayOffset * 24 * HOUR + h * HOUR + m * MIN;
 
-const medicines: Medicine[] = ([
+/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
+const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
+
+const demoMedicines: Medicine[] = ([
   { id: 'm1', name: 'Paracetamol', strength: '500 mg', form: '20 tableta', rx: false, aliases: ['panadol', 'ethe', 'temperaturë'] },
   { id: 'm2', name: 'Ibuprofen', strength: '400 mg', form: '30 tableta', rx: false, aliases: ['brufen', 'nurofen'] },
   { id: 'm3', name: 'Amoksicilinë', strength: '500 mg', form: '16 kapsula', rx: true, aliases: ['amoxicillin', 'antibiotik'] },
@@ -54,6 +58,10 @@ const medicines: Medicine[] = ([
   { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: false, aliases: ['stomak', 'acid'] },
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
 ] satisfies Medicine[]).map((m) => ({ ...m, ...MEDICINE_INFO[m.id] }));
+
+/** The official list's medicines that the demo adds to its own ten (ids "k1", "k2", ...). */
+const listed = CATALOGUE.filter((m) => !demoMedicines.some((own) => medicineKey(own) === medicineKey(m)));
+const medicines: Medicine[] = [...demoMedicines, ...listed];
 
 type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
 const verified = <T extends object>(list: Verified<T>[]) =>
@@ -83,6 +91,14 @@ const stock: State['stock'] = {
   ph4: { m1: 60, m2: 31, m3: 9, m4: 2, m5: 1, m6: 0, m7: 3, m8: 20, m9: 10, m10: 0 },
   ph5: { m1: 15, m2: 12, m3: 0, m4: 0, m5: 0, m6: 0, m7: 7, m8: 0, m9: 4, m10: 0 },
 };
+
+// The listed medicines: the first pharmacy (the test account's) has all of them, each other one a part.
+listed.forEach((medicine, index) => {
+  stock.ph1[medicine.id] = 4 + ((index * 7) % 23);
+  ['ph2', 'ph3', 'ph4', 'ph5'].forEach((pharmacy, k) => {
+    if ((index + k * 3) % (k + 2) === 0) stock[pharmacy][medicine.id] = 1 + ((index * (k + 3)) % 17);
+  });
+});
 
 const now = Date.now();
 
@@ -208,10 +224,38 @@ const pickupCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
 // ---------- queries (pure) ----------
 
-export function searchMedicines(s: State, query: string): Medicine[] {
+const searchWords = new WeakMap<Medicine, { name: string; words: string[] }>();
+
+/** The medicine's words without capitals and accents, worked out once. */
+function wordsOf(m: Medicine) {
+  let found = searchWords.get(m);
+  if (!found) {
+    found = { name: fold(m.name), words: [...(m.substances ?? []), ...m.aliases].map(fold) };
+    searchWords.set(m, found);
+  }
+  return found;
+}
+
+/**
+ * The same order as `search_medicines` in the database: names that start with the words, then substances or other
+ * names that do, then the rest. Within each, medicines a pharmacy has come first.
+ */
+export function searchMedicines(s: State, query: string, limit = Infinity): Medicine[] {
   const q = fold(query.trim());
   if (!q) return [];
-  return s.medicines.filter((m) => [m.name, ...m.aliases].some((n) => fold(n).includes(q)));
+  const found: { medicine: Medicine; place: number; stocked: boolean; name: string }[] = [];
+  for (const medicine of s.medicines) {
+    const { name, words } = wordsOf(medicine);
+    const place = name.startsWith(q) ? 0
+      : words.some((word) => word.startsWith(q)) ? 1
+        : name.includes(q) ? 2
+          : words.some((word) => word.includes(q)) ? 3 : -1;
+    if (place < 0) continue;
+    const stocked = Object.values(s.stock).some((shelf) => (shelf[medicine.id] ?? 0) > 0);
+    found.push({ medicine, place, stocked, name });
+  }
+  found.sort((a, b) => a.place - b.place || Number(b.stocked) - Number(a.stocked) || a.name.localeCompare(b.name));
+  return found.slice(0, limit).map((hit) => hit.medicine);
 }
 
 /** Boxes held for confirmed reservations. They are on the shelf, but not free for other patients. */
@@ -698,9 +742,6 @@ export function decideVerification(
   return true;
 }
 
-/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
-const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
-
 export function addMedicine(input: MedicineInput): MedicineWrite {
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
   const medicine: Medicine = { ...input, id: uid('m') };
@@ -714,6 +755,8 @@ export function updateMedicine(id: string, input: MedicineInput): MedicineWrite 
   if (!old) return { ok: false, reason: 'not-found' };
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
   const medicine: Medicine = { ...old, ...input, id };
+  // Switching "Me recetë" off states the status, as the database does.
+  if (!medicine.rx) delete medicine.rxKnown;
   if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
     return { ok: false, reason: 'duplicate' };
   }

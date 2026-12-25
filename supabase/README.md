@@ -10,6 +10,9 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 7. `20261223000100_medicine_info.sql`
 8. `20261223000200_saved_medicines.sql`
 9. `20261223000300_stock_alerts.sql`
+10. `20261225000100_catalogue.sql`
+
+Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 

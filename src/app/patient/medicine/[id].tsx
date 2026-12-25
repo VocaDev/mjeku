@@ -10,7 +10,7 @@ import { PulseRings, SlideIn } from '@/components/motion';
 import { SaveButton } from '@/components/SaveButton';
 import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
 import { BigNumber, Button, Card, Divider, Empty, ErrorState, Icon, MedLabel, Muted, Notice, Pill, Screen, SectionTitle, Segmented, Skeleton, StockPill } from '@/components/ui';
-import { broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, type PharmacyAvailability } from '@/data/api';
+import { broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, rxStatus, type PharmacyAvailability } from '@/data/api';
 import { km, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm, sortByDistance, type Coords } from '@/lib/location';
@@ -150,9 +150,12 @@ function MedicineDetails({ id }: { id: string }) {
           <Empty title="Bari nuk u gjet" text="Kthehu te kërkimi për të gjetur një bar." actionLabel="Kërko një bar" onAction={home} />
         ) : (
           <>
-            <MedLabel name={med.name} strength={med.strength} form={med.form} rx={med.rx} otc large
+            <MedLabel name={med.name} strength={med.strength} form={med.form}
+              rx={rxStatus(med) === 'yes'} otc={rxStatus(med) === 'no'} large
               stripe={list.length ? c.green : c.amber}
-              note="Prekë për më shumë të dhëna për barin"
+              note={rxStatus(med) === 'unknown'
+                ? 'Recetë: pyet farmacistin. Prekë për më shumë për barin'
+                : 'Prekë për më shumë të dhëna për barin'}
               onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id, from: 'medicine' } })} />
             <SaveButton medId={id} name={med.name} saved={saved.ids.has(id)} variant="button" />
             <LocationNote />

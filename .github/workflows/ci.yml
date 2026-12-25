@@ -69,6 +69,21 @@ jobs:
             echo "::endgroup::"
           done
 
+      # The real catalogue loads into the seeded database, a second run changes nothing, and search stays quick.
+      - name: Katalogu zyrtar, dy herë
+        run: |
+          db="supabase_db_$(sed -n 's/^project_id = "\(.*\)"/\1/p' supabase/config.toml)"
+          run() { docker exec -i "$db" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -At "$@"; }
+          echo "Hera e parë:  $(run < supabase/catalogue/medicines.sql)"
+          second="$(run < supabase/catalogue/medicines.sql)"
+          echo "Hera e dytë:  $second"
+          echo "$second" | grep -q '"added": 0, "updated": 0,'
+          echo "Barna: $(run -c 'select count(*) from public.medicines')"
+          for words in a par amoksi ibuprofen; do
+            echo "search_medicines('$words'):"
+            run -c "explain (analyze, costs off) select public.search_medicines('$words')" | grep 'Execution Time'
+          done
+
       - name: Ndalo databazën
         if: always()
         run: supabase stop --no-backup
