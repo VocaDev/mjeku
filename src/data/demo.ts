@@ -549,6 +549,24 @@ export function setAppointmentStatus(id: string, status: Exclude<AppointmentStat
   return true;
 }
 
+/** The doctor cancels an appointment that has not started yet. The slot is free again and the patient gets the reason. */
+export function cancelAppointmentByDoctor(id: string, reason: string, now = Date.now()): boolean {
+  const text = reason.trim();
+  if (!text || text.length > 120) throw new Error('invalid reason');
+  const a = byId(state.appointments, id);
+  const doctor = a && byId(state.doctors, a.doctorId);
+  if (!a || !doctor || a.status !== 'booked' || a.start <= now) return false;
+  setState((s) => ({
+    ...s,
+    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status: 'cancelled' as const } : x)),
+  }));
+  if (a.patientId) {
+    notify(a.patientId, 'appointment', 'Mjeku e anuloi terminin',
+      `${doctor.name}, ${dayLabel(a.start)} në ${hhmm(a.start)}. Arsyeja: ${text}`, `/patient/doctor/${doctor.id}`);
+  }
+  return true;
+}
+
 // ---------- accounts ----------
 
 /** Accounts created in this session. The test accounts live in src/config/test-users.ts. */

@@ -153,6 +153,10 @@ Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: 
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm pacienti i vet, vetëm nga `booked`. Orari lirohet.
 
+**`cancelAppointmentByDoctor(id, reason)`** · issue #27
+Merr: id dhe arsyen, 1–120 shenja. Kthen: `'ok'` ose `'not-allowed'`; arsyeja e pavlefshme është gabim.
+Rregulla: vetëm mjeku i vet, vetëm nga `booked` dhe para se të nisë termini. Orari lirohet dhe pacienti e merr arsyen.
+
 **`setAppointmentStatus(id, status)`** · MVP 13
 Merr: id dhe `'arrived'`, `'noshow'` ose `'done'`. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`. Asnjë kalim tjetër.
@@ -266,6 +270,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `answerRequest` "E kemi" (herën e parë) | pacienti | "E kemi!" |
 | `bookAppointment` | mjeku dhe pacienti | "Termin i ri" / "Termini u caktua" |
 | `cancelAppointment` | mjeku | "Termini u anulua" |
+| `cancelAppointmentByDoctor` | pacienti | "Mjeku e anuloi terminin", me orën dhe arsyen; hap mjekun për të zgjedhur orë tjetër |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 
