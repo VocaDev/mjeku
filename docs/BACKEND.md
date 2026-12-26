@@ -136,8 +136,10 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 3. `20261130000300_functions.sql`
 4. `20261130000400_jobs_realtime_storage.sql`
 5. `20261130000500_signup_location.sql`
+6. `20261217000100_review_fixes.sql`
+7. `20261226001000_push_delivery.sql`
 
-Në projektin joprodhues, ekzekuto tërë `supabase/tests/rules_and_rls.sql` në SQL Editor si operatori që aplikoi migrimet. Prova krijon vetë të dhënat e saj. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
+Në projektin joprodhues, ekzekuto tërë `supabase/tests/rules_and_rls.sql` dhe pastaj `supabase/tests/push_delivery.sql` në SQL Editor si operatori që aplikoi migrimet. Secila provë krijon vetë të dhënat e saj. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
 
 ## 5. Auth
 
@@ -225,10 +227,56 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 ## 10. Para përdoruesve realë
 
 - Përfundo ekranet te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), sidomos rikuperimin, konfirmimin e email-it, licencat, fshirjen e llogarisë dhe trajtimin e `DataError`. Provo hyrjen, rikthimin e sesionit dhe ndërrimin e llogarive në staging.
-- Ndërto Edge Function që dërgon push dhe vendos SMTP të posaçëm. Cron-i krijon kujtesa brenda aplikacionit.
+- Konfiguro push-in (pjesa 11) dhe vendos SMTP të posaçëm.
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.
 - Rezervimet `pending` s’kanë skadim automatik, njësoj si demo. Rregullin e vendosin Genti dhe Hata. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
 - Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 
+## 11. Push në telefon
+
+Çdo rresht i ri te `notifications` dërgohet edhe në telefonat e marrësit, pa kod shtesë te veçoria që e krijon:
+
+1. Cron-i `mjeku-send-push` (çdo 15 sekonda) krijon një dërgesë për çdo telefon te `app_private.push_deliveries` dhe thërret Edge Function-in `send-push` vetëm kur ka punë.
+2. Funksioni i merr dërgesat, ua dërgon Expo-s deri në 100 për kërkesë dhe ruan përgjigjen.
+3. Pas 15 minutash lexon dëftesat e Expo-s, që tregojnë nëse Apple ose Google e pranoi mesazhin.
+
+**Rregullat**
+
+- Push-i mban titullin, ekranin ku të çon dhe tekstin “Hape aplikacionin për hollësitë.”. Emri i barit, pacienti dhe kodi mbeten në aplikacion, sepse push-i kalon përmes Expo-s dhe Apple ose Google dhe shfaqet në ekranin e kyçur. Prandaj edhe **titulli** i një njoftimi të ri nuk duhet të përmbajë të dhëna personale.
+- Nuk dërgohet kur njoftimi është lexuar, kur telefoni ka kaluar te një llogari tjetër ose kur ka kaluar koha: 30 minuta për kujtesën e marrjes, 2 orë për rezervimet, kërkesat dhe orën e liruar te mjeku, 24 orë për të tjerat.
+- Kur Expo nuk përgjigjet ose kthen 429 a 5xx, provohet gjithsej 5 herë, me pauza nga 30 sekonda deri në 4 minuta. Token-i i një telefoni ku aplikacioni është hequr fshihet vetë.
+- Ndezja e push-it nuk dërgon njoftime më të vjetra se një orë.
+
+**Ndezja**
+
+1. Zgjidh një vlerë të rastit me të paktën 32 shenja si sekret. Mos e ruaj në repo.
+2. Vendose te funksioni dhe publikoje:
+   ```sh
+   supabase secrets set PUSH_SECRET=<SEKRETI>
+   supabase functions deploy send-push --no-verify-jwt
+   ```
+   `--no-verify-jwt` duhet në çdo publikim, sepse cron-i hyn me sekretin e vet dhe jo me sesion. Funksioni refuzon çdo thirrje pa të.
+3. Ruaje të njëjtin sekret dhe adresën në Vault, nga SQL Editor:
+   ```sql
+   select vault.create_secret('https://<PROJECT_REF>.supabase.co/functions/v1/send-push', 'mjeku_push_url');
+   select vault.create_secret('<SEKRETI>', 'mjeku_push_secret');
+   ```
+   Pa këto dy vlera nuk dërgohet asgjë. Për ta ndalur push-in, fshiji nga `vault.secrets`.
+4. Nëse te Expo aktivizohet “Enhanced Security for Push Notifications”, shto edhe `supabase secrets set EXPO_ACCESS_TOKEN=<TOKEN>`.
+
+**Kontrolli**
+
+```sql
+select status, error, count(*) from app_private.push_deliveries
+where created_at > now() - interval '1 day' group by 1, 2 order by 3 desc;
+
+select id, status_code, content, error_msg from net._http_response order by id desc limit 10;
+```
+
+`accepted` do të thotë që Apple ose Google e pranoi. `sent` pret dëftesën. `skipped` nuk ia vlente më të dërgohej. `failed` me `InvalidCredentials` ose `MismatchSenderId` kërkon rregullimin e kredencialeve te Expo.
+
+**Pjesa e aplikacionit** (regjistrimi i token-it dhe hapja e ekranit nga prekja) është te PR #17. Kanali Android `stock` duhet të ketë të njëjtin emër në aplikacion dhe te `push.ts`; përndryshe telefoni nuk e shfaq njoftimin. Token-i kërkon projekt EAS dhe kredencialet e Apple e Google te Expo.
+
+Logjika e dërgimit provohet pa Supabase me `node --test supabase/functions/send-push/push.test.ts`.
