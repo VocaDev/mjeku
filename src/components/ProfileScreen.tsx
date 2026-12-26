@@ -66,6 +66,10 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
         onPress={() => void leave()}
         icon={<Icon ios="rectangle.portrait.and.arrow.right" md="logout" color={c.red} size={20} />}
       />
+      {user.role !== 'admin' ? (
+        <Button label="Fshije llogarinë" variant="link" small disabled={busy} style={st.remove}
+          onPress={() => router.push('/delete-account')} />
+      ) : null}
       <Muted style={st.note}>
         Të dhënat janë demo dhe rikthehen kur rihapet aplikacioni.
       </Muted>
@@ -81,5 +85,6 @@ const useStyles = makeStyles((c) =>
     initial: { ...sys.heavy, fontSize: 28 },
     name: { ...type.section, color: c.ink },
     note: { textAlign: 'center' },
+    remove: { alignSelf: 'center' },
   }),
 );

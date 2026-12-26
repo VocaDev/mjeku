@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import {
   DATA_SOURCE,
+  deleteAccount as apiDeleteAccount,
   onSessionChange,
   register as apiRegister,
   registerDoctor as apiRegisterDoctor,
@@ -9,6 +10,7 @@ import {
   restoreSession,
   signIn as apiSignIn,
   signOut as apiSignOut,
+  type ActionResult,
   type Credentials,
   type RegisterDoctorInput,
   type RegisterInput,
@@ -32,6 +34,8 @@ type AuthState = {
   /** Registers a doctor with the licence and signs them in; the profile stays "Në verifikim" until an admin approves it. */
   registerDoctor: (input: RegisterDoctorInput) => Promise<RegisterProviderResult>;
   signOut: () => Promise<void>;
+  /** Deletes the signed-in account for good. On 'ok' the session is over. */
+  deleteAccount: () => Promise<ActionResult>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
@@ -104,6 +108,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (usesSupabase) authIntent.current++;
         await apiSignOut();
         if (!usesSupabase) applySession(null);
+      },
+      deleteAccount: async () => {
+        if (usesSupabase) authIntent.current++;
+        const outcome = await apiDeleteAccount();
+        if (!usesSupabase && outcome === 'ok') applySession(null);
+        return outcome;
       },
     }),
     [user, lastUser, applySession, runSignIn],
