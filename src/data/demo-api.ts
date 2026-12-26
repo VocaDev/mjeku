@@ -1,6 +1,6 @@
 // Async adapter for the in-memory demo.
 import { TEST_USERS, normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
-import { accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
+import { STOCK_SEARCH_LIMIT, accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
 import type {
   AccountProblem,
   ActionResult,
@@ -259,16 +259,21 @@ async function getPharmacySummary(pharmacyId: string): Promise<PharmacySummary> 
   return {
     newRequests: verified ? s.requests.filter((r) => r.status === 'open' && !r.answers[pharmacyId]).length : 0,
     toConfirm: s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.status === 'pending').length,
-    outOfStock: s.medicines.filter((m) => (s.stock[pharmacyId]?.[m.id] ?? 0) === 0).length,
+    outOfStock: s.medicines.filter((m) => demo.inStockList(s, pharmacyId, m.id) && !s.stock[pharmacyId]?.[m.id]).length,
   };
 }
 
 // ---------- stock ----------
 
-/** The pharmacy's stock, one line per medicine. With `query`, only the medicines that match it. */
+/**
+ * The pharmacy's own stock list: what it has reported (also when it has run out) and what patients ask for now.
+ * With `query`, up to 50 medicines of the whole catalogue, so that a new one can be found and added.
+ */
 async function getStock(pharmacyId: string, query = ''): Promise<StockLine[]> {
   const s = demo.getState();
-  const medicines = query.trim() ? demo.searchMedicines(s, query) : s.medicines;
+  const medicines = query.trim()
+    ? demo.searchStock(s, pharmacyId, query).slice(0, STOCK_SEARCH_LIMIT)
+    : s.medicines.filter((m) => demo.inStockList(s, pharmacyId, m.id));
   return medicines.map((medicine) => ({
     medicine,
     updatedAt: demo.stockUpdatedAt(s, pharmacyId, medicine.id),

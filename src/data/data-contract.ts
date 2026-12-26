@@ -457,6 +457,9 @@ export class DataError extends Error {
 }
 
 const HOUR = 60 * 60_000;
+/** The most medicines one stock search returns (the database does the same). */
+export const STOCK_SEARCH_LIMIT = 50;
+
 /** How long a confirmed reservation holds the box. */
 export const HOLD_MS = 2 * HOUR;
 
@@ -491,6 +494,7 @@ export interface DataSource {
   listPharmacyRequests(pharmacyId: string): Promise<PharmacyRequest[]>;
   getPatientSummary(patientId: string): Promise<PatientSummary>;
   getPharmacySummary(pharmacyId: string): Promise<PharmacySummary>;
+  /** Without words: the pharmacy's own stock list. With words: up to `STOCK_SEARCH_LIMIT` medicines of the whole catalogue. */
   getStock(pharmacyId: string, query?: string): Promise<StockLine[]>;
   setStock(pharmacyId: string, medId: string, qty: number, by?: string): Promise<number>;
   listStockHistory(pharmacyId: string, medId?: string): Promise<StockMovementDetail[]>;

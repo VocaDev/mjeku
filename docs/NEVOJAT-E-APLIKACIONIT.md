@@ -108,13 +108,13 @@ Rregulla: Realtime, që kërkesa e re shfaqet menjëherë.
 Kthen: `activeReservations` (`pending` + `confirmed`), `readyReservations` (`confirmed`), `replies` (përgjigjet "E kemi" te kërkesat e hapura). Mjafton një thirrje e lehtë, jo lista e plotë.
 
 **`getPharmacySummary(pharmacyId)`** · MVP 10, 11, 12
-Kthen: `newRequests` (kërkesa të hapura pa përgjigje nga ajo), `toConfirm` (rezervime `pending`), `outOfStock` (barna me stok 0).
+Kthen: `newRequests` (kërkesa të hapura pa përgjigje nga ajo), `toConfirm` (rezervime `pending`), `outOfStock` (barna të stokut të vet me 0 copë).
 
 ## Stoku
 
 **`getStock(pharmacyId, query?)`** · MVP 12
-Merr: barnatoren dhe, nëse do, tekst kërkimi. Kthen: një rresht për çdo bar: `qty` (në raft), `held` (e mbajtur për rezervime `confirmed`) dhe `demand` (kërkesa të hapura për atë bar).
-Rregulla: vetëm barnatorja e vet. Barnat pa rresht stoku shfaqen me `qty` 0.
+Merr: barnatoren dhe, nëse do, tekst kërkimi. Kthen: pa tekst, stokun e barnatores (barnat që i ka shtuar, edhe kur kanë mbaruar, dhe ato që pacientët po ia kërkojnë tani); me tekst, deri në 50 barna nga i gjithë katalogu, që të shtohet një bar i ri. Çdo rresht ka `qty` (në raft), `held` (e mbajtur për rezervime `confirmed`) dhe `demand` (kërkesa të hapura për atë bar).
+Rregulla: vetëm barnatorja e vet. Bari që nuk është shtuar ende del vetëm te kërkimi, me `qty` 0. Rezervimi i një pacienti nuk e shton barin në stok.
 
 **`setStock(pharmacyId, medId, qty)`** · MVP 12
 Merr: barnatoren, barin, sasinë e re. Kthen: sasinë që u ruajt.
