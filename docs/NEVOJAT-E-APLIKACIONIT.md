@@ -153,6 +153,10 @@ Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: 
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm pacienti i vet, vetëm nga `booked`. Orari lirohet.
 
+**`joinWaitlist(doctorId)`, `leaveWaitlist(doctorId)`, `isOnWaitlist(doctorId)`, `countWaitlist(doctorId)`** · issue #25
+Merr: mjekun, plus pacienti nga sesioni. Kthen: `'ok'` ose `'not-allowed'` për dy të parat, pastaj po/jo dhe numrin.
+Rregulla: në listë hyn vetëm pacienti dhe vetëm te mjeku i verifikuar, një herë për mjek. Hyrja vlen 30 ditë; hyrja e dytë e zgjat. Kur lirohet një orë që mund të caktohet (anulim nga cilado palë, zhvendosje ose fshirje llogarie), njoftohen të gjithë në listë, një herë për orë, përveç pacientit që e liroi. Orën e merr ai që e cakton i pari, dhe caktimi e heq nga lista. Mjeku sheh vetëm numrin, jo emrat.
+
 **`setAppointmentStatus(id, status)`** · MVP 13
 Merr: id dhe `'arrived'`, `'noshow'` ose `'done'`. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`. Asnjë kalim tjetër.
@@ -266,6 +270,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `answerRequest` "E kemi" (herën e parë) | pacienti | "E kemi!" |
 | `bookAppointment` | mjeku dhe pacienti | "Termin i ri" / "Termini u caktua" |
 | `cancelAppointment` | mjeku | "Termini u anulua" |
+| lirohet një orë | të gjithë në listën e pritjes së mjekut | "U lirua një orë", me ditën dhe orën |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 
