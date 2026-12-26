@@ -10,7 +10,7 @@ import { Field } from '@/components/Field';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import { Body, Button, Card, Chip, Empty, ErrorState, Icon, Muted, Notice, Pill, Screen, Skeleton, Title } from '@/components/ui';
 import {
-  approveVerification, getVerification, listVerifications, rejectVerification, setProfileLocation, validCoordinates,
+  approveVerification, getVerification, listVerifications, rejectVerification, restoreProvider, setProfileLocation, suspendProvider, validCoordinates,
   type VerificationKind,
 } from '@/data/api';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
@@ -18,6 +18,7 @@ import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
+const SUSPEND_REASONS = ['Licenca ka skaduar', 'Licenca u tërhoq', 'Ankesa nga pacientët'];
 const REASONS = ['Licenca ka skaduar', 'Emri nuk përputhet', 'Dokumenti nuk lexohet'];
 
 const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 'doctor';
@@ -159,6 +160,42 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
     leave();
   };
 
+  const suspend = () => {
+    const why = reason.trim();
+    if (!why) return;
+    haptic.warning();
+    showToast({
+      message: `${item.name} u pezullua`,
+      pendingKeys: [key],
+      commit: async () => {
+        try {
+          if ((await suspendProvider(item.kind, item.id, why)) === 'ok') return;
+        } catch {
+          // The profile comes back to the list below.
+        }
+        return `${item.name} nuk u pezullua. Hape profilin dhe provo përsëri.`;
+      },
+    });
+    leave();
+  };
+
+  const restore = () => {
+    haptic.success();
+    showToast({
+      message: `${item.name} u rikthye`,
+      pendingKeys: [key],
+      commit: async () => {
+        try {
+          if ((await restoreProvider(item.kind, item.id)) === 'ok') return;
+        } catch {
+          // The profile comes back to the list below.
+        }
+        return `${item.name} nuk u rikthye. Hape profilin dhe provo përsëri.`;
+      },
+    });
+    leave();
+  };
+
   const check = (label: string, on: boolean, set: (v: boolean) => void) => (
     <Pressable
       onPress={() => {
@@ -272,15 +309,45 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
           )}
         </>
       ) : (
+        <>
         <Card>
           <Pill
-            label={item.status === 'verified' ? 'Miratuar' : 'Refuzuar'}
+            label={item.status === 'verified' ? 'Miratuar' : item.status === 'suspended' ? 'Pezulluar' : 'Refuzuar'}
             color={item.status === 'verified' ? c.greenText : c.red}
             bg={item.status === 'verified' ? c.greenSoft : c.redSoft}
           />
           {item.decidedAt ? <Muted>{dayLabel(item.decidedAt)}, {hhmm(item.decidedAt)}</Muted> : null}
           {item.note ? <Body>Arsyeja: {item.note}</Body> : null}
         </Card>
+        {item.status === 'suspended' ? (
+          <>
+            <Button label="Riktheje profilin" variant="green" onPress={restore} />
+            <Muted style={{ textAlign: 'center' }}>
+              {isPharmacy ? 'Rezervimet' : 'Terminet'} që u anuluan nuk kthehen.
+            </Muted>
+          </>
+        ) : item.status !== 'verified' ? null : rejecting ? (
+          <Card style={st.reject}>
+            <Body style={{ ...sys.bold }}>Pse e pezullon?</Body>
+            <Muted>
+              {isPharmacy
+                ? 'Barnatorja nuk shfaqet më te pacientët. Rezervimet e hapura anulohen dhe pacientët njoftohen.'
+                : 'Mjeku nuk shfaqet më te pacientët. Terminet e ardhshme anulohen dhe pacientët njoftohen.'}
+              {' '}Arsyen e sheh vetëm pronari i profilit.
+            </Muted>
+            <View style={st.chips}>
+              {SUSPEND_REASONS.map((r) => (
+                <Chip key={r} label={r} active={reason === r} color={c.red} onPress={() => setReason(r)} />
+              ))}
+            </View>
+            <Field label="Ose shkruaje vetë" value={reason} onChangeText={setReason} placeholder="Arsyeja" maxLength={500} returnKeyType="done" />
+            <Button label="Konfirmo pezullimin" variant="danger" disabled={!reason.trim()} onPress={suspend} />
+            <Button label="Anulo" variant="link" small onPress={() => setRejecting(false)} />
+          </Card>
+        ) : (
+          <Button label="Pezullo profilin" variant="danger" onPress={() => setRejecting(true)} style={st.refuse} />
+        )}
+        </>
       )}
     </Screen>
   );
