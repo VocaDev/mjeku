@@ -6,7 +6,7 @@ Burimet janë dokumentet në `docs/`, propozimi i dizajnit v2 (§6 dhe §8, “L
 
 | Veçoria | Funksionet | Çfarë i duhet ekranit |
 | --- | --- | --- |
-| Dorëzim me QR | `pickupQrPayload`, `parsePickupQr`, `findReservationByCode`, `handOverReservation(id, code)` | Trego QR te `patient/reservation/[id].tsx`. Skano dhe dërgo kodin te `pharmacy/handover.tsx`. Sot ka hyrje me 4 shifra. |
+| Dorëzim me QR | `pickupQrPayload`, `parsePickupQr`, `getReservation`, `handOverReservation(id, code)` | Trego QR te `patient/reservation/[id].tsx`. Te `pharmacy/handover.tsx` skano, trego rezervimin me `getReservation(id)` dhe dërgo `code` nga `parsePickupQr`. Sot ka hyrje me 4 shifra. |
 | Barkod dhe “Pranim malli” | `findMedicineByBarcode`, `addMedicineBarcode`, `adjustStock` | Shto skanimin dhe rrjedhën skano → sasia → barkodi tjetër te `pharmacy/(tabs)/stock/index.tsx`. Lidh barkodet me katalogun te `admin/medicine.tsx`. |
 | Të preferuarat | `listFavorites`, `setFavorite` | Shto ruajtjen te `patient/medicine/[id].tsx` dhe `patient/doctor/[id].tsx`, listën te `patient/(tabs)/profile/index.tsx` dhe kontrollin për barnatoren te faqja e saj e re. |
 | Kërkimet e fundit | `listRecentSearches`, `addRecentSearch`, `clearRecentSearches` | Lidhi te `patient/(tabs)/(home)/index.tsx`. |

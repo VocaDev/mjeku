@@ -125,6 +125,10 @@ function usePharmacyState() {
             if (result === 'no-stock') {
               return "Konfirmimi dështoi. Kontrollo raftin dhe ndrysho stokun.";
             }
+            if (result === 'too-many-attempts') return 'Nuk u dorëzua: shumë prova të gabuara. Provo pas 15 minutash.';
+            if (result === 'code-blocked') {
+              return 'Nuk u dorëzua: kodi u bllokua pas 5 provave të gabuara. Pacienti mund ta anulojë dhe ta rezervojë përsëri.';
+            }
             return retry;
           } catch {
             haptic.error();

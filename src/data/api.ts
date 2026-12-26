@@ -116,6 +116,7 @@ export type {
   Reservation,
   ReservationStatus,
   ActionResult,
+  HandOverResult,
   ApproveResult,
   MedicineHit,
   PharmacyAvailability,
