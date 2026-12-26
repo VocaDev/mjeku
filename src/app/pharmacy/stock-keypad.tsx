@@ -6,16 +6,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SlideIn } from '@/components/motion';
 import { ChangePill, closePharmacyScreen, heldMinimum, PharmacyKeypad, PharmacyMedicine, usePharmacyWork } from '@/components/PharmacyActions';
 import { BigNumber, Button, Chip, Empty, ErrorState, Muted, Notice, Skeleton, Title } from '@/components/ui';
-import type { StockLine } from '@/data/api';
+import { getMedicine, getStock, type StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { palettes, radius, useColors } from '@/theme';
 
 export default function StockKeypad() {
   const c = useColors();
   const insets = useSafeAreaInsets();
   const { medId, mode } = useLocalSearchParams<{ medId?: string; mode?: string }>();
-  const { stock } = usePharmacyWork();
-  const line = stock.data?.find(({ medicine }) => medicine.id === medId);
+  const { phId, stock } = usePharmacyWork();
+  const own = stock.data?.find(({ medicine }) => medicine.id === medId);
+  // A medicine the pharmacy has not added yet is not in its stock list: read it from the catalogue.
+  const isNew = !!stock.data && !own;
+  const found = useQuery(async () => {
+    if (!isNew) return undefined;
+    const medicine = medId ? await getMedicine(medId) : null;
+    return medicine ? (await getStock(phId, medicine.name)).find((l) => l.medicine.id === medId) ?? null : null;
+  }, [phId, medId, isNew]);
+  const line = own ?? found.data;
   const close = () => closePharmacyScreen('/pharmacy/stock');
   const web = Platform.OS === 'web';
   const content = (
@@ -24,8 +33,8 @@ export default function StockKeypad() {
       {web && <View aria-hidden style={[styles.handle, { backgroundColor: c.line }]} />}
       {line ? <QuantityForm key={line.medicine.id} line={line} adding={mode === 'add'} close={close} /> : (
         <>
-          {stock.data ? <Empty title="Bari nuk u gjet" text="Kërko barin te Stoku." actionLabel="Hap stokun" onAction={close} />
-            : stock.error ? <ErrorState onRetry={() => void stock.refresh()} /> : <Skeleton />}
+          {found.data === null ? <Empty title="Bari nuk u gjet" text="Kërko barin te Stoku." actionLabel="Hap stokun" onAction={close} />
+            : stock.error || found.error ? <ErrorState onRetry={() => { void stock.refresh(); void found.refresh(); }} /> : <Skeleton />}
           <Button label="Anulo" variant="ghost" small onPress={close} />
         </>
       )}
