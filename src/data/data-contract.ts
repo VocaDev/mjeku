@@ -11,7 +11,7 @@ export type Medicine = {
 };
 
 /** A pharmacy or doctor profile is public only after the admin has checked the licence (MVP 9, 14). */
-export type VerificationStatus = 'pending' | 'verified' | 'rejected';
+export type VerificationStatus = 'pending' | 'verified' | 'rejected' | 'suspended';
 
 /** The licence a pharmacy or doctor uploaded when registering. The file itself is a demo name; Supabase Storage keeps the real one. */
 export type License = {
@@ -359,7 +359,7 @@ export type VerificationItem = {
   responsible: string;
   submittedAt: number;
   decidedAt?: number;
-  /** Why it was refused. */
+  /** Why it was refused or suspended. */
   note?: string;
   /** Whether the admin has confirmed the map location. Approval waits for it. */
   locationConfirmed: boolean;
@@ -523,6 +523,8 @@ export interface DataSource {
     checks: VerificationChecks,
   ): Promise<ApproveResult>;
   rejectVerification(kind: VerificationKind, id: string, reason: string): Promise<ActionResult>;
+  suspendProvider(kind: VerificationKind, id: string, reason: string): Promise<ActionResult>;
+  restoreProvider(kind: VerificationKind, id: string): Promise<ActionResult>;
   getAdminSummary(): Promise<AdminSummary>;
   addMedicine(input: MedicineInput): Promise<MedicineWrite>;
   updateMedicine(id: string, input: MedicineInput): Promise<MedicineWrite>;

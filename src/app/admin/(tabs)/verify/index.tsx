@@ -19,6 +19,8 @@ const TABS: { label: string; status: VerificationStatus }[] = [
   { label: 'Refuzuar', status: 'rejected' },
 ];
 
+const DECIDED = { pending: 'Dorëzuar', verified: 'Miratuar', rejected: 'Refuzuar', suspended: 'Pezulluar' };
+
 const LATE_MS = 24 * 3_600_000;
 
 export default function Verifications() {
@@ -28,15 +30,17 @@ export default function Verifications() {
   const pendingKeys = usePendingKeys();
   const [tab, setTab] = useState(0);
   const { data, error, refresh } = useQuery(
-    () => Promise.all(TABS.map((t) => listVerifications(t.status))),
+    async () => {
+      const [suspended, ...lists] = await Promise.all([listVerifications('suspended'), ...TABS.map((t) => listVerifications(t.status))]);
+      // Suspended profiles were approved once: they lead that list until they are restored.
+      return lists.map((list, index) => (TABS[index].status === 'verified' ? [...suspended, ...list] : list));
+    },
     [],
   );
   const { refreshing, onRefresh } = useRefresh(refresh);
 
-  // Requests being approved or refused leave the queue at once and show up in their new list when the write is done.
-  const lists = (data ?? []).map((list, index) =>
-    index === 0 ? list.filter((item) => !pendingKeys.has(verificationKey(item.kind, item.id))) : list,
-  );
+  // A profile being decided leaves its list at once and shows up in the new one when the write is done.
+  const lists = (data ?? []).map((list) => list.filter((item) => !pendingKeys.has(verificationKey(item.kind, item.id))));
   const list = lists[tab];
   const status = TABS[tab].status;
 
@@ -78,7 +82,7 @@ export default function Verifications() {
             <Card
               key={`${item.kind}-${item.id}`}
               onPress={() => open(item)}
-              accessibilityLabel={`${item.name}, ${pharmacy ? 'barnatore' : 'mjek'}${late ? ', me vonesë' : ''}`}
+              accessibilityLabel={`${item.name}, ${pharmacy ? 'barnatore' : 'mjek'}${late ? ', me vonesë' : ''}${item.status === 'suspended' ? ', i pezulluar' : ''}`}
               style={st.row}>
               <View style={[st.icon, { backgroundColor: pharmacy ? c.greenSoft : c.blueSoft }]}>
                 <Icon
@@ -94,8 +98,9 @@ export default function Verifications() {
                 <Muted>
                   {item.status === 'pending'
                     ? `Dorëzuar ${timeAgo(item.submittedAt)}`
-                    : `${item.status === 'verified' ? 'Miratuar' : 'Refuzuar'} ${dayLabel(item.decidedAt ?? item.submittedAt)}`}
+                    : `${DECIDED[item.status]} ${dayLabel(item.decidedAt ?? item.submittedAt)}`}
                 </Muted>
+                {item.status === 'suspended' ? <Pill label="Pezulluar" color={c.red} bg={c.redSoft} /> : null}
                 {late ? <Pill label="Me vonesë" color={c.red} bg={c.redSoft} /> : null}
               </View>
               <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} />

@@ -57,6 +57,8 @@ export const {
   getVerification,
   approveVerification,
   rejectVerification,
+  suspendProvider,
+  restoreProvider,
   getAdminSummary,
   addMedicine,
   updateMedicine,

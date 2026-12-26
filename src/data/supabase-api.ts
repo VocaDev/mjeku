@@ -574,6 +574,11 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       if (!reason.trim()) return 'not-allowed';
       return action('reject_verification', { p_kind: kind, p_id: id, p_reason: reason.trim() });
     },
+    async suspendProvider(kind, id, reason) {
+      if (!reason.trim()) return 'not-allowed';
+      return action('suspend_provider', { p_kind: kind, p_id: id, p_reason: reason.trim() });
+    },
+    restoreProvider(kind, id) { return action('restore_provider', { p_kind: kind, p_id: id }); },
     async setProfileLocation(kind, id, lat, lng) {
       if (!validCoordinates(lat, lng)) return 'not-allowed';
       const revision = accountRevision;
