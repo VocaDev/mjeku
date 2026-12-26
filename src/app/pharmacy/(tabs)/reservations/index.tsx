@@ -18,6 +18,7 @@ const statuses: Record<ReservationStatus, string> = {
   rejected: 'E refuzuar',
   cancelled: 'E anuluar',
   expired: 'E skaduar',
+  unanswered: 'Pa përgjigje',
 };
 
 export default function PharmacyReservations() {

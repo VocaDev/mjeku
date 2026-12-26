@@ -11,6 +11,7 @@ const res = (c: Palette): Record<ReservationStatus, Look> => ({
   rejected: { label: 'E refuzuar', color: c.red, bg: c.redSoft },
   cancelled: { label: 'E anuluar', color: c.muted, bg: c.line },
   expired: { label: 'Skadoi', color: c.red, bg: c.redSoft },
+  unanswered: { label: 'Pa përgjigje', color: c.red, bg: c.redSoft },
 });
 
 const appt = (c: Palette): Record<AppointmentStatus, Look> => ({

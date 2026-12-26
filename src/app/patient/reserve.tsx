@@ -6,7 +6,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SlideIn } from '@/components/motion';
 import { Button, Chip, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
-import { getMedicine, getPharmacy, reserve, type User } from '@/data/api';
+import { DataError, getMedicine, getPharmacy, reserve, type User } from '@/data/api';
 import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
@@ -45,7 +45,7 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
   const st = useStyles();
   const [forWhom, setForWhom] = useState<'self' | 'other'>('self');
   const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<string>();
   const sending = useRef(false);
   const details = useQuery(async () => {
     const [med, pharmacy] = await Promise.all([getMedicine(medId), getPharmacy(pharmacyId)]);
@@ -58,7 +58,7 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
     if (!med || !pharmacy || sending.current) return;
     sending.current = true;
     setBusy(true);
-    setFailed(false);
+    setFailed(undefined);
     try {
       const reservation = await reserve({
         medId: med.id,
@@ -69,10 +69,10 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
       });
       haptic.success();
       router.replace({ pathname: '/patient/reservation/[id]', params: { id: reservation.id } });
-    } catch {
+    } catch (error) {
       sending.current = false;
       setBusy(false);
-      setFailed(true);
+      setFailed(error instanceof DataError && error.code === 'pharmacy-closed' ? error.message : 'Rezervimi nuk u dërgua. Provo përsëri.');
     }
   };
 
@@ -105,10 +105,10 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
           <View style={st.info}>
             <Icon ios="clock" md="schedule" color={c.greenText} size={22} />
             <Text style={st.infoText}>
-              Barnatorja e konfirmon zakonisht brenda 10 minutave. Pas konfirmimit, bari të pret <Text style={st.bold}>2 orë</Text>.
+              Përgjigjja vjen brenda 60 minutave. Pas konfirmimit, bari të pret <Text style={st.bold}>2 orë</Text>.
             </Text>
           </View>
-          {failed ? <Notice tone="error" text="Rezervimi nuk u dërgua. Provo përsëri." /> : null}
+          {failed ? <Notice tone="error" text={failed} /> : null}
           <Button label="Dërgo rezervimin" variant="green" disabled={busy} onPress={send} />
         </>
       )}

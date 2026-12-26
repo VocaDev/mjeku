@@ -1,9 +1,10 @@
 // In-memory demo data + rules shared by all roles.
 // Everything here is fictional demo data. It resets on reload.
+import { openStatus } from '../components/hours';
 import { dayLabel, hhmm, shortName } from '../lib/format';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
-  DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
+  ANSWER_MS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
   startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
 } from './data-contract';
 import type {
@@ -265,6 +266,9 @@ export function reserve(input: {
   patientName: string;
   forWhom: 'self' | 'other';
 }): Reservation {
+  // Like the server: hours in another format do not say when the pharmacy is closed.
+  const hours = openStatus(byId(state.pharmacies, input.pharmacyId)?.hours ?? '', new Date());
+  if (hours.known && !hours.open) throw new DataError('pharmacy-closed');
   const reservation: Reservation = {
     ...input,
     id: uid('r'),
@@ -299,6 +303,10 @@ function patchReservation(id: string, from: ReservationStatus[], patch: Partial<
 export function confirmReservation(id: string, now = Date.now()): ConfirmResult {
   const r = byId(state.reservations, id);
   if (!r || r.status !== 'pending') return 'not-pending';
+  if (isUnanswered(r, now)) {
+    expireDue(now);
+    return 'not-pending';
+  }
   if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
   patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
   notify(
@@ -378,19 +386,30 @@ const pharmacyName = (r: Reservation) => byId(state.pharmacies, r.pharmacyId)?.n
 const isDue = (r: Reservation, now: number) =>
   r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
 
-/** Confirmed reservations not picked up in 2 hours expire, and their box is free again. The backend does this with pg_cron. */
+const isUnanswered = (r: Reservation, now: number) => r.status === 'pending' && r.createdAt + ANSWER_MS <= now;
+
+/**
+ * Confirmed reservations not picked up in 2 hours expire, and their box is free again. Pending ones the pharmacy
+ * did not answer in 60 minutes become `unanswered`. The backend does this with pg_cron.
+ */
 export function expireDue(now = Date.now()): number {
   const due = state.reservations.filter((r) => isDue(r, now));
-  if (!due.length) return 0;
+  const unanswered = state.reservations.filter((r) => isUnanswered(r, now));
+  if (!due.length && !unanswered.length) return 0;
   setState((s) => ({
     ...s,
-    reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt } : r)),
+    reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt }
+      : isUnanswered(r, now) ? { ...r, status: 'unanswered', closedAt: r.createdAt + ANSWER_MS } : r)),
   }));
   for (const r of due) {
     notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor brenda 2 orëve; copa u lirua.`, `/patient/reservation/${r.id}`);
     notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi', `${shortName(r.patientName)} nuk e mori ${medName(r)}; copa është e lirë.`, '/pharmacy/reservations');
   }
-  return due.length;
+  for (const r of unanswered) {
+    notify(r.patientId, 'reservation', 'Barnatorja nuk u përgjigj', `${pharmacyName(r)} nuk u përgjigj brenda 60 minutave për ${medName(r)}. Shiko barnatoret e tjera që e kanë.`, `/patient/medicine/${r.medId}`);
+    notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi pa përgjigje', `${shortName(r.patientName)} kërkoi ${medName(r)}, por rezervimi nuk u konfirmua brenda 60 minutave.`, '/pharmacy/reservations');
+  }
+  return due.length + unanswered.length;
 }
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {

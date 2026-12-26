@@ -44,15 +44,16 @@ Merr: id e barnatores. Kthen: emrin, adresën, orarin, telefonin, distancën, `o
 
 ## Rezervimi i barit
 
-Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `expired`. Rregullat 1–6 te seksioni 3 i PROPOZIMI-001.
+Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `expired`, `unanswered`. Rregullat 1–6 te seksioni 3 i PROPOZIMI-001.
 
 **`reserve(input)`** · MVP 3
 Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga sesioni). Kthen: rezervimin e ri (`id`, `code`, `status: 'pending'`, `createdAt`).
 Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
+**Jashtë orarit nuk rezervohet (#22):** kur barnatorja është e mbyllur, hedh `DataError('pharmacy-closed')`. Orari lexohet nga teksti `hours`, me kohën e Kosovës dhe me rregullin e `openStatus` (`08:00–20:00` ose `24 orë`). Teksti në formë tjetër nuk bllokon asgjë. Rezervimi që është tashmë i hapur kthehet si më parë.
 
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`. **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`. **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`. Rezervimi më i vjetër se 60 minuta kthen `'not-pending'` dhe mbyllet si `unanswered`.
 
 **`rejectReservation(id)`** · MVP 11
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
@@ -68,7 +69,7 @@ Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
-Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Në backend e bën `pg_cron` çdo minutë; aplikacioni e thërret çdo 30 sekonda vetëm për të rifreskuar.
+Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Çdo rezervim `pending` më i vjetër se 60 minuta bëhet `unanswered`, `closedAt = createdAt + 60 minuta`, dhe të dyja palët njoftohen. Në backend e bën `pg_cron` çdo minutë; aplikacioni e thërret çdo 30 sekonda vetëm për të rifreskuar.
 
 **`getReservation(id)`** · MVP 3, 8
 Merr: id. Kthen: rezervimin me barin, barnatoren dhe `freeUnits` (copat e lira tani te ajo barnatore), ose `null`.
@@ -419,7 +420,7 @@ Rregulla: Kështu njoftimet e ofruesve lidhen me barnatoren ose mjekun.
 
 **`DATA_SOURCE`** është `'demo'` ose `'supabase'`. Demo mbetet parazgjedhja.
 
-**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `not-signed-in`, `not-allowed`, `network`, `unknown` ose `confirm-email`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
+**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `not-signed-in`, `not-allowed`, `network`, `unknown`, `confirm-email` ose `pharmacy-closed`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
 
 ### Tipat e kontratës
 
