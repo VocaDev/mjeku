@@ -383,7 +383,7 @@ Rregulla: Vetëm mjeku i vet.
 
 **`registerPushToken(token, platform)`**
 Merr: token-in dhe `ios`, `android` ose `web`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: Kërkon sesion dhe mban deri 10 token-ët më të rinj për llogari. Regjistrimi nuk dërgon push.
+Rregulla: Kërkon sesion dhe mban deri 10 token-ët më të rinj për llogari. Njoftimet e reja u dërgohen vetëm token-ëve të Expo-s (`ExponentPushToken[…]`) në `ios` dhe `android`.
 
 **`unregisterPushToken(token)`**
 Merr: token-in e pajisjes. Kthen: `'ok'` ose `'not-allowed'`.

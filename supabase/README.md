@@ -7,7 +7,8 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 4. `20261130000400_jobs_realtime_storage.sql`
 5. `20261130000500_signup_location.sql`
 6. `20261217000100_review_fixes.sql`
-Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
+7. `20261226001000_push_delivery.sql`
+Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql` dhe `tests/push_delivery.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 
 ## Provat lokale dhe CI
