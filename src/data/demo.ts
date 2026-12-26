@@ -3,11 +3,11 @@
 import { dayLabel, hhmm, shortName } from '../lib/format';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
-  DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
+  DataError, HOLD_MS, MIN_PASSWORD_LENGTH, RESCHEDULE_NOTICE_MS, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
   startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
 } from './data-contract';
 import type {
-  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor,
+  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, RescheduleResult, Doctor,
   FavoriteKind, LicenseUpload, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
@@ -505,6 +505,19 @@ export function bookAppointment(input: {
   const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
   notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(input.patientName)}, ${when}.`, '/doctor/week');
   notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${when}.`, '/patient/mine');
+  return { ok: true, appointment };
+}
+
+/** Moves a booked appointment to another free slot of the same doctor. When it can't, the old time stays. */
+export function rescheduleAppointment(id: string, start: number, now = Date.now()): RescheduleResult {
+  const a = byId(state.appointments, id);
+  const doctor = a && byId(state.doctors, a.doctorId);
+  if (!a || !doctor || a.status !== 'booked' || a.start - now < RESCHEDULE_NOTICE_MS) return { ok: false, reason: 'not-allowed' };
+  if (!freeSlots(state, doctor.id, startOfDay(start)).includes(start)) return { ok: false, reason: 'slot-taken' };
+  const appointment: Appointment = { ...a, start, minutes: doctor.workingHours.slotMinutes };
+  setState((s) => ({ ...s, appointments: s.appointments.map((x) => (x.id === id ? appointment : x)) }));
+  const when = (time: number) => `${dayLabel(time)} në ${hhmm(time)}`;
+  notify(doctor.id, 'appointment', 'Termini u zhvendos', `${shortName(a.patientName)}: nga ${when(a.start)}, tani ${when(start)}.`, '/doctor/week');
   return { ok: true, appointment };
 }
 

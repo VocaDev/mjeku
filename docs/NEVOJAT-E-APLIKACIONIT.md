@@ -149,6 +149,10 @@ Rregulla: vetëm mjeku i vet. E vlefshme: gjatësia është një nga 15/20/30/45
 Merr: `doctorId`, `start`, `reason` (deri 120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
 Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut.
 
+**`rescheduleAppointment(id, start)`** · issue #26
+Merr: id dhe orën e re. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason }` me `'slot-taken'` ose `'not-allowed'`.
+Rregulla: vetëm pacienti i vet, vetëm nga `booked`, deri 2 orë para fillimit (`RESCHEDULE_NOTICE_MS`). Ora e re duhet të jetë e lirë sipas `listFreeSlots` të të njëjtit mjek. Ndryshohet i njëjti termin në një transaksion: nëse ora e re është zënë, e vjetra mbetet.
+
 **`cancelAppointment(id)`** · MVP 7
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm pacienti i vet, vetëm nga `booked`. Orari lirohet.
@@ -265,6 +269,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `broadcastRequest` | çdo barnatore e verifikuar afër | "Kërkesë e re" |
 | `answerRequest` "E kemi" (herën e parë) | pacienti | "E kemi!" |
 | `bookAppointment` | mjeku dhe pacienti | "Termin i ri" / "Termini u caktua" |
+| `rescheduleAppointment` | mjeku | "Termini u zhvendos", me orën e vjetër dhe të re |
 | `cancelAppointment` | mjeku | "Termini u anulua" |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |

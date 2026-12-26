@@ -11,6 +11,7 @@ import type {
   AppointmentDetail,
   BookInput,
   BookResult,
+  RescheduleResult,
   BroadcastInput,
   ConfirmResult,
   Credentials,
@@ -329,6 +330,11 @@ async function listFreeSlots(doctorId: string, dayStart: number): Promise<number
 /** Books a free slot. `slot-taken` if somebody booked it first or it is not one of the doctor's free slots: a slot is never booked twice. */
 async function bookAppointment(input: BookInput): Promise<BookResult> {
   return demo.bookAppointment(input);
+}
+
+/** The patient moves an appointment to another free slot of the same doctor. When it can't, the old time stays. */
+async function rescheduleAppointment(id: string, start: number): Promise<RescheduleResult> {
+  return demo.rescheduleAppointment(id, start);
 }
 
 /** The days and hours a doctor works, and how long an appointment lasts. */
@@ -650,6 +656,7 @@ export const demoApi = {
   getDoctor,
   listFreeSlots,
   bookAppointment,
+  rescheduleAppointment,
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,

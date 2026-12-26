@@ -6,11 +6,11 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { bookingDate, bookingLabel, downloadCalendar, ReasonInput } from '@/components/doctors/booking';
+import { bookingDate, bookingLabel, downloadCalendar, moveLabel, ReasonInput, type MoveParams } from '@/components/doctors/booking';
 import { SlideIn } from '@/components/motion';
 import { Button, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
-import { bookAppointment, getDoctor, startOfDay, type Appointment, type User } from '@/data/api';
-import { hhmm, shortName } from '@/lib/format';
+import { bookAppointment, getDoctor, rescheduleAppointment, startOfDay, type Appointment, type User } from '@/data/api';
+import { dayLabel, hhmm, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { makeStyles, palettes } from '@/theme';
@@ -21,14 +21,15 @@ export default function BookSheet() {
   const st = useStyles();
   const reducedMotion = useReducedMotion();
   const patient = usePatient();
-  const { doctorId, start, reason } = useLocalSearchParams<{ doctorId: string; start: string; reason?: string }>();
+  const { doctorId, start, reason, move, from } = useLocalSearchParams<{ doctorId: string; start: string; reason?: string } & MoveParams>();
   const content = patient ? (
     <BookForm
-      key={`${patient.id}:${doctorId}:${start}:${reason ?? ''}`}
+      key={`${patient.id}:${doctorId}:${start}:${reason ?? ''}:${move ?? ''}`}
       user={patient}
       doctorId={doctorId}
       start={Number(start)}
       initialReason={reason}
+      move={move && Number(from) > 0 ? { move, from } : undefined}
     />
   ) : (
     <LoginRequired reason="book" sheet />
@@ -56,11 +57,18 @@ export default function BookSheet() {
   );
 }
 
-function BookForm({ user, doctorId, start, initialReason }: { user: User; doctorId: string; start: number; initialReason?: string }) {
+function BookForm({ user, doctorId, start, initialReason, move }: {
+  user: User;
+  doctorId: string;
+  start: number;
+  initialReason?: string;
+  /** Set when the patient is moving an appointment instead of booking a new one. */
+  move?: MoveParams;
+}) {
   const [reason, setReason] = useState(initialReason?.trim() ?? '');
   const [booked, setBooked] = useState<Appointment | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<'slot-taken' | 'failed' | null>(null);
+  const [error, setError] = useState<'slot-taken' | 'not-allowed' | 'failed' | null>(null);
   const [calendarFailed, setCalendarFailed] = useState(false);
   const submitting = useRef(false);
   const valid = !!doctorId && start > 0 && !Number.isNaN(new Date(start).getTime());
@@ -71,19 +79,19 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
     const note = reason.trim();
     const href = {
       pathname: '/patient/doctor/[id]',
-      params: { id: doctorId, day: String(startOfDay(start)), ...(note ? { reason: note } : {}) },
+      params: { id: doctorId, day: String(startOfDay(start)), ...(note ? { reason: note } : {}), ...move },
     } as const;
     if (router.canDismiss()) router.dismissTo(href);
     else router.replace(href);
   };
 
   const submit = async () => {
-    if (!doctor || submitting.current || error === 'slot-taken') return;
+    if (!doctor || submitting.current || error === 'slot-taken' || error === 'not-allowed') return;
     submitting.current = true;
     setBusy(true);
     setError(null);
     try {
-      const result = await bookAppointment({
+      const result = move?.move ? await rescheduleAppointment(move.move, start) : await bookAppointment({
         doctorId: doctor.id,
         patientId: user.id,
         patientName: shortName(user.name),
@@ -104,6 +112,11 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
     } finally {
       setBusy(false);
     }
+  };
+
+  const showMine = () => {
+    router.dismissAll();
+    router.navigate('/patient/mine');
   };
 
   const saveCalendar = async () => {
@@ -136,20 +149,22 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
         <Skeleton />
       ) : (
         <>
-          <Title>{booked ? 'Termini u caktua' : bookingLabel(start)}</Title>
+          <Title>{booked ? (move ? 'Termini u zhvendos' : 'Termini u caktua') : move ? moveLabel(start) : bookingLabel(start)}</Title>
           <View>
             <Muted>{doctor.name}</Muted>
             <Muted>{doctor.clinic}</Muted>
             <Muted>{bookingDate(start)} · {hhmm(start)}</Muted>
+            {move ? <Muted>Më parë: {dayLabel(Number(move.from))} · {hhmm(Number(move.from))}</Muted> : null}
           </View>
           {booked?.reason || (!booked && initialReason?.trim()) ? (
             <Muted>Arsyeja: {booked?.reason ?? reason}</Muted>
-          ) : !booked ? (
+          ) : !booked && !move ? (
             <ReasonInput value={reason} onChangeText={setReason} disabled={busy} />
           ) : null}
           <Muted>Vizita {doctor.price} €, paguhet në ordinancë.</Muted>
           {booked ? (
             <>
+              {move ? <Muted>Nëse e kishe në kalendar, fshije orën e vjetër.</Muted> : null}
               {calendarFailed && <Notice tone="error" text="Kalendari nuk u hap. Provo përsëri ose shtoje terminin me dorë." />}
               <Button
                 label="Shto në kalendar"
@@ -157,20 +172,22 @@ function BookForm({ user, doctorId, start, initialReason }: { user: User; doctor
                 icon={<Icon ios="calendar.badge.plus" md="event_available" size={20} />}
                 onPress={saveCalendar}
               />
-              <Button label="Shiko terminet e mia" variant="blue" onPress={() => {
-                router.dismissAll();
-                router.navigate('/patient/mine');
-              }} />
+              <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} />
             </>
           ) : error === 'slot-taken' ? (
             <>
               <Notice tone="error" text="Ky orar sapo u zu. Zgjidh një orë tjetër." />
               <Button label="Zgjidh orë tjetër" variant="blue" onPress={chooseAnotherTime} />
             </>
+          ) : error === 'not-allowed' ? (
+            <>
+              <Notice tone="error" text="Ky termin nuk mund të zhvendoset më. Ora ndryshohet deri 2 orë para fillimit." />
+              <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} />
+            </>
           ) : (
             <>
-              {error === 'failed' && <Notice tone="error" text="Termini nuk u caktua. Provo përsëri." />}
-              <Button label={busy ? 'Po caktohet' : bookingLabel(start)} variant="blue" disabled={busy} onPress={submit} />
+              {error === 'failed' && <Notice tone="error" text={move ? 'Termini nuk u zhvendos. Provo përsëri.' : 'Termini nuk u caktua. Provo përsëri.'} />}
+              <Button label={busy ? (move ? 'Po zhvendoset' : 'Po caktohet') : move ? moveLabel(start) : bookingLabel(start)} variant="blue" disabled={busy} onPress={submit} />
             </>
           )}
         </>
