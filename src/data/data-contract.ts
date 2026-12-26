@@ -185,6 +185,11 @@ export type ConfirmResult = 'ok' | 'no-stock' | 'not-pending';
 
 export type BookResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' };
 
+export type RescheduleResult = { ok: true; appointment: Appointment } | { ok: false; reason: 'slot-taken' | 'not-allowed' };
+
+/** A patient can move an appointment until this long before it starts. Later it can only be cancelled. */
+export const RESCHEDULE_NOTICE_MS = 2 * 60 * 60_000;
+
 export type SetHoursResult = { ok: true; outsideHours: number } | { ok: false; reason: 'invalid' | 'not-found' };
 
 export type VerificationKind = 'pharmacy' | 'doctor';
@@ -498,6 +503,7 @@ export interface DataSource {
   getDoctor(id: string): Promise<Doctor | null>;
   listFreeSlots(doctorId: string, dayStart: number): Promise<number[]>;
   bookAppointment(input: BookInput): Promise<BookResult>;
+  rescheduleAppointment(id: string, start: number): Promise<RescheduleResult>;
   getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
   setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;
   cancelAppointment(id: string): Promise<ActionResult>;

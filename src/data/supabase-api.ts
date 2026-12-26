@@ -4,7 +4,7 @@ import {
   validWorkingHours,
 } from './data-contract';
 import type {
-  ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult,
+  ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult, RescheduleResult,
   ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
   MedicineWrite, PatientRequest, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
@@ -406,6 +406,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     bookAppointment({ doctorId, start, reason }) {
       return writeResult<BookResult>('book_appointment', { p_doctor_id: doctorId, p_start: start, p_reason: reason },
         'appointment', ['slot-taken']);
+    },
+    rescheduleAppointment(id, start) {
+      return writeResult<RescheduleResult>('reschedule_appointment', { p_id: id, p_start: start },
+        'appointment', ['slot-taken', 'not-allowed']);
     },
     async getWorkingHours(doctorId) {
       return optionalRow<WorkingHours>(await rpc('get_working_hours', { p_doctor_id: doctorId }));

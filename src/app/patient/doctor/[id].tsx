@@ -4,10 +4,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccountScreen } from '@/auth/gate';
-import { bookingDate, bookingDays, bookingLabel, ReasonInput, SlotGrid } from '@/components/doctors/booking';
-import { Button, Empty, ErrorState, Icon, Muted, Screen, Skeleton, Title } from '@/components/ui';
+import { bookingDate, bookingDays, bookingLabel, moveLabel, ReasonInput, SlotGrid, type MoveParams } from '@/components/doctors/booking';
+import { Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
 import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
-import { km } from '@/lib/format';
+import { dayLabel, hhmm, km } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
@@ -19,16 +19,26 @@ const shortDays = ['Die', 'Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht'];
 const goToDoctors = () => router.replace('/patient/doctors');
 
 export default function DoctorPage() {
-  const { id, day, reason } = useLocalSearchParams<{ id: string; day?: string; reason?: string }>();
-  return <DoctorBooking key={`${id}:${day ?? ''}:${reason ?? ''}`} id={id} initialDay={Number(day)} initialReason={reason} />;
+  const { id, day, reason, move, from } = useLocalSearchParams<{ id: string; day?: string; reason?: string } & MoveParams>();
+  return (
+    <DoctorBooking key={`${id}:${day ?? ''}:${reason ?? ''}:${move ?? ''}`} id={id} initialDay={Number(day)} initialReason={reason}
+      move={move && Number(from) > 0 ? { move, from } : undefined} />
+  );
 }
 
-function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialDay: number; initialReason?: string }) {
+function DoctorBooking({ id, initialDay, initialReason, move }: {
+  id: string;
+  initialDay: number;
+  initialReason?: string;
+  /** Set when the patient is moving an appointment instead of booking a new one. */
+  move?: MoveParams;
+}) {
   const c = useColors();
   const st = useStyles();
   const reducedMotion = useReducedMotion();
   const { coords } = useLocation();
   const openAccountScreen = useAccountScreen();
+  const goBack = () => router.canGoBack() ? router.back() : move ? router.replace('/patient/mine') : goToDoctors();
   const today = startOfDay();
   const days = bookingDays(today);
   const [selectedDay, setSelectedDay] = useState(initialDay);
@@ -75,11 +85,11 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
       <Screen header={false} refreshing={refreshing} onRefresh={refresh}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Kthehu te mjekët"
+          accessibilityLabel={move ? 'Kthehu te terminet e mia' : 'Kthehu te mjekët'}
           style={({ pressed }) => [st.back, pressed && st.pressed]}
-          onPress={() => router.canGoBack() ? router.back() : goToDoctors()}>
+          onPress={goBack}>
           <Icon ios="arrow.backward" md="arrow_back" color={c.ink} size={20} />
-          <Text style={st.controlText} maxFontSizeMultiplier={1.4}>Mjekët</Text>
+          <Text style={st.controlText} maxFontSizeMultiplier={1.4}>{move ? 'Të miat' : 'Mjekët'}</Text>
         </Pressable>
 
         {details.error && doctor === undefined ? (
@@ -114,6 +124,9 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
               />
             </View>
 
+            {move ? (
+              <Notice tone="info" text={`Po ndryshon terminin: ${dayLabel(Number(move.from))}, ${hhmm(Number(move.from))}. Mbetet i yti derisa ta konfirmosh orën e re.`} />
+            ) : null}
             <View style={st.schedule}>
               <Text style={st.heading} accessibilityRole="header" maxFontSizeMultiplier={1.4}>Zgjidh ditën dhe orën</Text>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.days}>
@@ -163,9 +176,9 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
               )}
             </View>
 
-            <ReasonInput value={reason} onChangeText={setReason} />
+            {move ? null : <ReasonInput value={reason} onChangeText={setReason} />}
             <Button
-              label={slot ? bookingLabel(slot) : 'Zgjidh një orë'}
+              label={slot ? (move ? moveLabel(slot) : bookingLabel(slot)) : 'Zgjidh një orë'}
               variant="blue"
               disabled={!slot}
               onPress={() => {
@@ -173,7 +186,7 @@ function DoctorBooking({ id, initialDay, initialReason }: { id: string; initialD
                 const note = reason.trim();
                 openAccountScreen('book', {
                   pathname: '/patient/book',
-                  params: { doctorId: doctor.id, start: String(slot), ...(note ? { reason: note } : {}) },
+                  params: { doctorId: doctor.id, start: String(slot), ...(note ? { reason: note } : {}), ...move },
                 });
               }}
             />
