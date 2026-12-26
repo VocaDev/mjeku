@@ -36,8 +36,18 @@ export default function DoctorLayout() {
             }} />
           ),
         }} />
+        <Stack.Screen name="time-off" options={{
+          title: 'Mbyll kohën',
+          headerBackVisible: false,
+          headerLeft: () => (
+            <Button label="Kthehu" small variant="ghost" onPress={() => {
+              if (router.canGoBack()) router.back();
+              else router.replace('/doctor/hours');
+            }} />
+          ),
+        }} />
       </Stack>
-      <ToastHost bottomOffset={pathname === '/doctor/notifications' ? 0 : tabBarHeight} />
+      <ToastHost bottomOffset={pathname === '/doctor/notifications' || pathname === '/doctor/time-off' ? 0 : tabBarHeight} />
     </View>
   );
 }
