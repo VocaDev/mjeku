@@ -63,8 +63,9 @@ Merr: id dhe `by` (`'patient'` ose `'pharmacy'`, parazgjedhje `'patient'`; aplik
 Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). Bëhet `cancelled`. Nëse ishte `confirmed`, copa mbajtur lirohet. Nuk anulohet pasi është `picked`, `rejected` ose `expired`.
 
 **`handOverReservation(id, code)`** · MVP 11
-Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja. Kthen: `'ok'` ose `'not-allowed'`.
+Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja, ose `code` nga `parsePickupQr`. Kthen: `'ok'`, `'not-allowed'`, `'too-many-attempts'` ose `'code-blocked'`.
 Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Kodi kërkohet gjithmonë, edhe në demo:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Ekrani i dorëzimit e kërkon kodin nga farmacisti kur nuk ka ardhur nga fusha "Dorëzo me kod".
+**Kufijtë e provave (#21):** pas 10 kodeve të gabuara në 15 minuta, barnatorja merr `'too-many-attempts'` për 15 minuta, edhe te `findReservationByCode`. Pas 5 kodeve të gabuara për të njëjtin rezervim, ai kthen `'code-blocked'` dhe pacienti njoftohet një herë. Numërohen vetëm kodet me 4 shifra që nuk përputhen. QR-ja nuk bllokohet.
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
@@ -331,15 +332,15 @@ Rregulla: Vetëm farmacisti pronar. Telefoni deri 40 shenja dhe orari deri 120.
 
 **`findReservationByCode(pharmacyId, code)`**
 Merr: barnatoren dhe kodin 4-shifror. Kthen: rezervimin ose `null`.
-Rregulla: Vetëm barnatorja pronare dhe e verifikuar, për rezervim të konfirmuar që ende s’ka skaduar.
+Rregulla: Vetëm barnatorja pronare dhe e verifikuar, për rezervim të konfirmuar që ende s’ka skaduar. Pas 10 kodeve të gabuara në 15 minuta hedh `DataError('too-many-attempts')`.
 
 **`pickupQrPayload(reservation)`**
-Merr: `id` dhe `code`. Kthen: tekstin `mjeku:pickup:<id>:<code>`.
-Rregulla: Ekrani duhet ta shfaqë vetëm për rezervim të konfirmuar.
+Merr: `id` dhe `pickupToken`. Kthen: tekstin `mjeku:pickup:<id>:<pickupToken>`, ose `null` kur mungon.
+Rregulla: `pickupToken` e merr vetëm pacienti, pas konfirmimit. QR-ja nuk e mban kodin 4-shifror, sepse serveri s’do ta dallonte skanimin nga shkrimi dhe kufiri i provave do të anashkalohej.
 
 **`parsePickupQr(text)`**
 Merr: tekstin e skanuar. Kthen: `{ id, code }` ose `null`.
-Rregulla: Kontrollon formatin dhe 4 shifrat. Dorëzimin e autorizon serveri.
+Rregulla: Kontrollon formatin. `code` është çelësi i gjatë i QR-së: dërgoje te `handOverReservation(id, code)`, jo te `findReservationByCode`. Dorëzimin e autorizon serveri.
 
 **`findMedicineByBarcode(barcode)`**
 Merr: barkodin si tekst. Kthen: barin përkatës ose `null`.
@@ -419,8 +420,8 @@ Rregulla: Kështu njoftimet e ofruesve lidhen me barnatoren ose mjekun.
 
 **`DATA_SOURCE`** është `'demo'` ose `'supabase'`. Demo mbetet parazgjedhja.
 
-**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `not-signed-in`, `not-allowed`, `network`, `unknown` ose `confirm-email`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
+**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `too-many-attempts`, `not-signed-in`, `not-allowed`, `network`, `unknown` ose `confirm-email`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
 
 ### Tipat e kontratës
 
-Tipat e tjerë që eksporton `api.ts` për hyrjet, rezultatet dhe listat janë `Appointment`, `AppointmentStatus`, `BookResult`, `ConfirmResult`, `License`, `MedRequest`, `Medicine`, `DayHours`, `MedicineInput`, `MedicineWrite`, `RemoveMedicineResult`, `SetHoursResult`, `StockMovement`, `StockReason`, `AppNotification`, `NotificationKind`, `VerificationKind`, `WorkingHours`, `Reservation`, `ReservationStatus`, `ActionResult`, `MedicineHit`, `PharmacyAvailability`, `ReserveInput`, `ReservationDetail`, `BroadcastInput`, `PatientRequest`, `PharmacyRequest`, `PatientSummary`, `PharmacySummary`, `StockLine`, `StockMovementDetail`, `DoctorListing`, `AppointmentDetail`, `BookInput`, `Credentials`, `SignInResult`, `RegisterInput`, `RegisterResult`, `RegisterProviderResult`, `RegisterPharmacyInput`, `RegisterDoctorInput`, `PasswordResetResult`, `VerificationItem`, `VerificationChecks`, `AdminSummary`, `PharmacyMedicineAvailability`, `PharmacyContact`, `FavoriteKind`, `Favorite`, `TimeOff`, `AddTimeOffResult`, `PushPlatform`, `UpdatePasswordResult`, `LicenseUpload`, `UploadLicenseResult`, `DataSource`, `Role`, `NewsItem`, `NewsScope`.
+Tipat e tjerë që eksporton `api.ts` për hyrjet, rezultatet dhe listat janë `Appointment`, `AppointmentStatus`, `BookResult`, `ConfirmResult`, `License`, `MedRequest`, `Medicine`, `DayHours`, `MedicineInput`, `MedicineWrite`, `RemoveMedicineResult`, `SetHoursResult`, `StockMovement`, `StockReason`, `AppNotification`, `NotificationKind`, `VerificationKind`, `WorkingHours`, `Reservation`, `ReservationStatus`, `ActionResult`, `HandOverResult`, `MedicineHit`, `PharmacyAvailability`, `ReserveInput`, `ReservationDetail`, `BroadcastInput`, `PatientRequest`, `PharmacyRequest`, `PatientSummary`, `PharmacySummary`, `StockLine`, `StockMovementDetail`, `DoctorListing`, `AppointmentDetail`, `BookInput`, `Credentials`, `SignInResult`, `RegisterInput`, `RegisterResult`, `RegisterProviderResult`, `RegisterPharmacyInput`, `RegisterDoctorInput`, `PasswordResetResult`, `VerificationItem`, `VerificationChecks`, `AdminSummary`, `PharmacyMedicineAvailability`, `PharmacyContact`, `FavoriteKind`, `Favorite`, `TimeOff`, `AddTimeOffResult`, `PushPlatform`, `UpdatePasswordResult`, `LicenseUpload`, `UploadLicenseResult`, `DataSource`, `Role`, `NewsItem`, `NewsScope`.

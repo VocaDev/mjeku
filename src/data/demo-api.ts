@@ -4,6 +4,7 @@ import { accountFieldProblem, isOpenReservation, startOfDay } from './data-contr
 import type {
   AccountProblem,
   ActionResult,
+  HandOverResult,
   ApproveResult,
   AdminSummary,
   AppNotification,
@@ -109,7 +110,7 @@ async function getPharmacy(id: string): Promise<Pharmacy | null> {
  */
 function forViewer(r: Reservation): Reservation {
   const own = activeAccount?.role === 'patient' && activeAccount.id === r.patientId;
-  return own && r.confirmedAt !== undefined ? r : { ...r, code: '' };
+  return own && r.confirmedAt !== undefined ? r : { ...r, code: '', pickupToken: undefined };
 }
 
 function detail(s: demo.State, r: Reservation): ReservationDetail | null {
@@ -145,8 +146,8 @@ async function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patie
 }
 
 /** Handover at the counter, with the code: only a confirmed reservation, and the box leaves the stock for good. */
-async function handOverReservation(id: string, code: string): Promise<ActionResult> {
-  return result(demo.handOver(id, Date.now(), code));
+async function handOverReservation(id: string, code: string): Promise<HandOverResult> {
+  return demo.handOver(id, Date.now(), code);
 }
 
 /**

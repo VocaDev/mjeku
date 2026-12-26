@@ -5,7 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { closePharmacyScreen, PharmacyKeypad, PharmacyLabel, PharmacyMedicine, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { BigNumber, Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
-import { findReservationByCode, type ReservationDetail } from '@/data/api';
+import { DataError, findReservationByCode, type ReservationDetail } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';
@@ -26,13 +26,16 @@ export default function Handover() {
   const entered = code.length === 4;
 
   // The pharmacy never receives a pickup code: the server looks the typed code up among this pharmacy's confirmed reservations.
-  const [lookup, setLookup] = useState<{ code: string; found: ReservationDetail | null; failed: boolean }>();
+  const [lookup, setLookup] = useState<{ code: string; found: ReservationDetail | null; failure?: string }>();
   useEffect(() => {
     if (code.length !== 4) return;
     let live = true;
     findReservationByCode(phId, code).then(
-      (found) => { if (live) setLookup({ code, found, failed: false }); },
-      () => { if (live) setLookup({ code, found: null, failed: true }); },
+      (found) => { if (live) setLookup({ code, found }); },
+      (reason: unknown) => {
+        if (live) setLookup({ code, found: null, failure: reason instanceof DataError && reason.code === 'too-many-attempts'
+          ? reason.message : 'Kodi s’u kontrollua. Kontrollo internetin dhe provo përsëri.' });
+      },
     );
     return () => { live = false; };
   }, [code, phId]);
@@ -44,7 +47,7 @@ export default function Handover() {
     && !pending.has(reservationKey(found.id));
   const match = usable && (!id || found.id === id) ? found : undefined;
   const error = !settled || match ? undefined
-    : answer?.failed ? 'Kodi s’u kontrollua. Kontrollo internetin dhe provo përsëri.'
+    : answer?.failure ? answer.failure
       : usable && id && found.id !== id ? 'Ky kod nuk i përket këtij rezervimi.'
         : 'Asnjë rezervim i konfirmuar me këtë kod.';
 
