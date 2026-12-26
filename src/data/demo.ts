@@ -27,6 +27,8 @@ export type State = {
   reservations: Reservation[];
   requests: MedRequest[];
   appointments: Appointment[];
+  /** Patients waiting for a slot of a doctor who has none. */
+  waitlist: { doctorId: string; patientId: string; createdAt: number }[];
   /** Every stock change, newest first. */
   stockHistory: StockMovement[];
   /** Every notification, newest first. */
@@ -157,6 +159,7 @@ const seed: State = {
     { id: 'n-s5', recipientId: ADMIN_RECIPIENT, kind: 'verification', title: 'Verifikim i ri', body: 'Barnatorja Ura pret verifikim.', at: now - 5 * HOUR, read: false, route: '/admin/verify' },
     { id: 'n-s6', recipientId: 'u-patient', kind: 'info', title: 'Mirë se erdhe në Mjeku', body: 'Këtu shfaqen njoftimet për rezervimet, kërkesat dhe terminet e tua.', at: now - HOUR, read: false },
   ],
+  waitlist: [],
   appointments: [
     { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: slotsAgo(3), reason: 'Kontroll i tensionit', status: 'done' },
     { id: 'a-s2', doctorId: 'd1', patientId: 'p-x6', patientName: 'Driton S.', start: slotsAgo(2), reason: 'Kollë që 10 ditë', status: 'done' },
@@ -175,7 +178,9 @@ let state: State = seed;
 const listeners = new Set<() => void>();
 
 function setState(update: (s: State) => State) {
+  const before = state.appointments;
   state = update(state);
+  if (state.appointments !== before) updateWaitlist(before);
   listeners.forEach((l) => l());
 }
 
@@ -547,6 +552,51 @@ export function setAppointmentStatus(id: string, status: Exclude<AppointmentStat
     notify(a.doctorId, 'appointment', 'Termini u anulua', `${shortName(a.patientName)} e anuloi terminin e ${dayLabel(a.start)} në ${hhmm(a.start)}.`, '/doctor/week');
   }
   return true;
+}
+
+// ---------- waiting list ----------
+
+const WAITLIST_MS = 30 * 24 * HOUR;
+
+export function waiting(doctorId: string, now = Date.now()) {
+  return state.waitlist.filter((w) => w.doctorId === doctorId && w.createdAt > now - WAITLIST_MS);
+}
+
+export function joinWaitlist(doctorId: string, patientId: string, now = Date.now()): boolean {
+  if (byId(state.doctors, doctorId)?.verification !== 'verified') return false;
+  leaveWaitlist(doctorId, patientId);
+  setState((s) => ({ ...s, waitlist: [...s.waitlist, { doctorId, patientId, createdAt: now }] }));
+  return true;
+}
+
+export function leaveWaitlist(doctorId: string, patientId: string) {
+  setState((s) => ({ ...s, waitlist: s.waitlist.filter((w) => w.doctorId !== doctorId || w.patientId !== patientId) }));
+}
+
+/**
+ * Runs after every change to the appointments, like the trigger in the database, so each way to release a slot counts.
+ * Booking takes the patient off that doctor's list. A released slot that can be booked is announced to everybody on it.
+ */
+function updateWaitlist(before: Appointment[]) {
+  const old = new Map(before.map((a) => [a.id, a]));
+  for (const a of state.appointments) {
+    const was = old.get(a.id);
+    if (!was) {
+      leaveWaitlist(a.doctorId, a.patientId);
+      continue;
+    }
+    if (was.status === 'cancelled' || (a.status !== 'cancelled' && a.start === was.start)) continue;
+    const doctor = byId(state.doctors, was.doctorId);
+    const end = was.start + (was.minutes ?? 30) * MIN;
+    const slot = freeSlots(state, was.doctorId, startOfDay(was.start))
+      .find((t) => t < end && was.start < t + (doctor?.workingHours.slotMinutes ?? 30) * MIN);
+    if (!doctor || doctor.verification !== 'verified' || slot === undefined) continue;
+    for (const { patientId } of waiting(doctor.id)) {
+      if (patientId === was.patientId) continue;
+      notify(patientId, 'appointment', 'U lirua një orë',
+        `${doctor.name}, ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctor.id}`);
+    }
+  }
 }
 
 // ---------- accounts ----------
@@ -959,6 +1009,7 @@ export function deleteAccount(account?: Account): ActionResult {
         ...(cancel ? { status: 'cancelled' } : {}),
       };
     }),
+    waitlist: s.waitlist.filter((w) => w.patientId !== id && w.doctorId !== linkedId),
     notifications: s.notifications.filter((n) => n.recipientId !== id && n.recipientId !== linkedId),
   }));
   return 'ok';
