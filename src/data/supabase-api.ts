@@ -102,7 +102,7 @@ function isNetwork(error: unknown, status?: number): boolean {
 
 function failure(error: SupabaseErrorLike, status?: number): DataError {
   if (isNetwork(error, status)) return new DataError('network');
-  if (error.code === 'P0001' && error.message === 'limit-reached') return new DataError('limit-reached');
+  if (error.code === 'P0001' && (error.message === 'limit-reached' || error.message === 'pharmacy-closed')) return new DataError(error.message);
   if (error.message === 'not-signed-in' || status === 401 || error.status === 401 ||
       hasErrorCode(error, 'session_not_found', 'PGRST301', 'PGRST303') || error.name === 'AuthSessionMissingError') {
     return new DataError('not-signed-in');

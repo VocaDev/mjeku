@@ -27,6 +27,8 @@ function closedCopy(r: Reservation, pharmacy: string) {
       return { title: 'Nuk e kanë më', text: `${pharmacy} nuk mundi ta konfirmojë. Kërkoje në një barnatore tjetër afër.` };
     case 'expired':
       return { title: 'Rezervimi skadoi', text: 'Bari nuk u mor brenda 2 orëve, prandaj u lirua për të tjerët.' };
+    case 'unanswered':
+      return { title: 'Pa përgjigje', text: `${pharmacy} nuk u përgjigj brenda 60 minutave. Kërkoje në një barnatore tjetër afër.` };
     default:
       return { title: 'E anulove', text: `Rezervimi u anulua në ${hhmm(r.closedAt ?? r.createdAt)}.` };
   }
@@ -200,10 +202,10 @@ function ReservationDetails({ id, patientId }: { id: string; patientId: string }
             )
           ) : (
             <Button
-              label={r.status === 'expired' ? 'Rezervo përsëri' : r.status === 'rejected' ? 'Kërko barnatore tjetër' : 'Kërko një bar'}
+              label={r.status === 'expired' ? 'Rezervo përsëri' : r.status === 'rejected' || r.status === 'unanswered' ? 'Kërko barnatore tjetër' : 'Kërko një bar'}
               variant="green"
               onPress={() => {
-                if (r.status === 'expired' || r.status === 'rejected') {
+                if (r.status === 'expired' || r.status === 'rejected' || r.status === 'unanswered') {
                   router.replace({ pathname: '/patient/medicine/[id]', params: { id: r.medicine.id } });
                 } else home();
               }}

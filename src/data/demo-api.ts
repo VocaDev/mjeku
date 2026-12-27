@@ -152,6 +152,7 @@ async function handOverReservation(id: string, code: string): Promise<HandOverRe
 
 /**
  * Confirmed reservations not picked up within 2 hours become `expired` and their box is free again.
+ * Pending ones without an answer within 60 minutes become `unanswered`.
  * Returns how many expired. The backend does this with pg_cron, so with Supabase this call only refreshes.
  * `now` is only for tests.
  */

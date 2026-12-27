@@ -2,7 +2,7 @@
 
 ## 1. Çfarë kemi
 
-`src/data/api.ts` zgjedh mes `demo-api.ts` dhe `supabase-api.ts`. Demo është parazgjedhja. `src/auth/AuthContext.tsx` rikthen dhe ndjek sesionin në modalitetin Supabase. Në `supabase/` ka shtatë migrime, të dhëna demo dhe prova për rregullat dhe RLS.
+`src/data/api.ts` zgjedh mes `demo-api.ts` dhe `supabase-api.ts`. Demo është parazgjedhja. `src/auth/AuthContext.tsx` rikthen dhe ndjek sesionin në modalitetin Supabase. Në `supabase/` ka migrimet, të dhëna demo dhe prova për rregullat dhe RLS.
 
 Migrimet, seed-i dhe `supabase/tests/rules_and_rls.sql` ekzekutohen në CI për çdo PR, në një databazë të re Supabase (shih `supabase/README.md`). Modaliteti Supabase i aplikacionit ende s’është provuar kundër një projekti real, prandaj provoje së pari në staging.
 
@@ -234,6 +234,6 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.
-- Rezervimet `pending` s’kanë skadim automatik, njësoj si demo. Rregullin e vendosin Genti dhe Hata. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
+- Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
 - Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 
