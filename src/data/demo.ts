@@ -24,6 +24,9 @@ import { createPersonalLists } from './personal-lists';
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
 export const ADMIN_RECIPIENT = 'u-admin';
 
+/** `sentTo`: the pharmacies that got the request, like `request_targets` in the database. */
+export type DemoRequest = MedRequest & { sentTo: string[] };
+
 export type State = {
   medicines: Medicine[];
   pharmacies: Pharmacy[];
@@ -31,7 +34,7 @@ export type State = {
   /** pharmacyId -> medId -> boxes in stock */
   stock: Record<string, Record<string, number>>;
   reservations: Reservation[];
-  requests: MedRequest[];
+  requests: DemoRequest[];
   appointments: Appointment[];
   /** Patients waiting for a slot of a doctor who has none. */
   waitlist: { doctorId: string; patientId: string; createdAt: number }[];
@@ -45,6 +48,9 @@ export type State = {
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+/** The five verified pharmacies of the seed. */
+const NEARBY = ['ph1', 'ph2', 'ph3', 'ph4', 'ph5'];
+const pickupToken = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
 const at = (dayOffset: number, h: number, m = 0) => startOfDay() + dayOffset * 24 * HOUR + h * HOUR + m * MIN;
 
@@ -60,7 +66,7 @@ const demoMedicines: Medicine[] = ([
   { id: 'm6', name: 'Euthyrox', strength: '50 mcg', form: '100 tableta', rx: true, aliases: ['levotiroksinë', 'tiroide'] },
   { id: 'm7', name: 'Concor', strength: '5 mg', form: '30 tableta', rx: true, aliases: ['bisoprolol', 'tension'] },
   { id: 'm8', name: 'Aspirin', strength: '100 mg', form: '30 tableta', rx: false, aliases: ['acetilsalicilik'] },
-  { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: false, aliases: ['stomak', 'acid'] },
+  { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: true, aliases: ['stomak', 'acid'] },
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
 ] satisfies Medicine[]).map((m) => ({ ...m, ...MEDICINE_INFO[m.id] }));
 
@@ -157,13 +163,13 @@ const seed: State = {
   stock,
   reservations: [
     { id: 'r-s1', code: '3815', medId: 'm2', pharmacyId: 'ph1', patientId: 'p-x1', patientName: 'Liridon K.', forWhom: 'self', status: 'pending', createdAt: now - 12 * MIN },
-    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'confirmed', createdAt: now - 50 * MIN, confirmedAt: now - 48 * MIN, expiresAt: now - 48 * MIN + HOLD_MS },
+    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'confirmed', pickupToken: pickupToken(), createdAt: now - 50 * MIN, confirmedAt: now - 48 * MIN, expiresAt: now - 48 * MIN + HOLD_MS },
     // Expires 5 minutes after the app opens, to show the expiry.
-    { id: 'r-s3', code: '2741', medId: 'm1', pharmacyId: 'ph1', patientId: 'p-x13', patientName: 'Besim R.', forWhom: 'self', status: 'confirmed', createdAt: now - 117 * MIN, confirmedAt: now - 115 * MIN, expiresAt: now - 115 * MIN + HOLD_MS },
+    { id: 'r-s3', code: '2741', medId: 'm1', pharmacyId: 'ph1', patientId: 'p-x13', patientName: 'Besim R.', forWhom: 'self', status: 'confirmed', pickupToken: pickupToken(), createdAt: now - 117 * MIN, confirmedAt: now - 115 * MIN, expiresAt: now - 115 * MIN + HOLD_MS },
   ],
   requests: [
-    { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open' },
-    { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open' },
+    { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open', sentTo: NEARBY },
+    { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open', sentTo: NEARBY },
   ],
   stockHistory: [
     { id: 'sm-s1', pharmacyId: 'ph1', medId: 'm4', before: 3, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 3 * HOUR },
@@ -198,11 +204,11 @@ const seed: State = {
 let state: State = seed;
 const listeners = new Set<() => void>();
 
-function setState(update: (s: State) => State) {
+function setState(update: (s: State) => State, announceSlots = true) {
   const before = state;
   state = update(state);
   announceArrivals(before, state);
-  if (state.appointments !== before.appointments) updateWaitlist(before.appointments);
+  if (state.appointments !== before.appointments) updateWaitlist(before.appointments, announceSlots);
   listeners.forEach((l) => l());
 }
 
@@ -228,7 +234,6 @@ function notify(recipientId: string, kind: NotificationKind, title: string, body
 }
 
 const pickupCode = () => String(1000 + Math.floor(Math.random() * 9000));
-const pickupToken = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
 // Wrong pickup codes, with the server's limits: 10 per pharmacy within 15 minutes and 5 per reservation.
 const CODE_WINDOW = 15 * MIN;
@@ -277,9 +282,14 @@ export function searchMedicines(s: State, query: string, limit = Infinity): Medi
   return found.slice(0, limit).map((hit) => hit.medicine);
 }
 
-/** In the pharmacy's stock list: reported by it (also at 0), or asked for by patients now. */
+/** The open requests that were sent to this pharmacy. One that is verified later does not get the older ones. */
+export function requestsTo(s: State, pharmacyId: string) {
+  return s.requests.filter((r) => r.status === 'open' && r.sentTo.includes(pharmacyId));
+}
+
+/** In the pharmacy's stock list: reported by it (also at 0), or asked of it by patients now. */
 export function inStockList(s: State, pharmacyId: string, medId: string) {
-  return s.stock[pharmacyId]?.[medId] !== undefined || s.requests.some((r) => r.status === 'open' && r.medId === medId);
+  return s.stock[pharmacyId]?.[medId] !== undefined || requestsTo(s, pharmacyId).some((r) => r.medId === medId);
 }
 
 /** The stock search, in the database's order: the exact name, the pharmacy's own medicines, then names that start so. */
@@ -560,8 +570,10 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
     (r) => r.medId === input.medId && r.patientId === input.patientId && r.status === 'open',
   );
   if (existing) return existing;
-  const request: MedRequest = {
+  const sentTo = state.pharmacies.filter((p) => p.verification === 'verified').map((p) => p.id);
+  const request: DemoRequest = {
     ...input,
+    sentTo,
     id: uid('q'),
     km: 0.8,
     createdAt: Date.now(),
@@ -570,8 +582,8 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
   };
   setState((s) => ({ ...s, requests: [request, ...s.requests] }));
   const med = byId(state.medicines, input.medId);
-  for (const p of state.pharmacies.filter((x) => x.verification === 'verified')) {
-    notify(p.id, 'request', 'Kërkesë e re', `${shortName(input.patientName)} po kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`, '/pharmacy');
+  for (const pharmacyId of sentTo) {
+    notify(pharmacyId, 'request', 'Kërkesë e re', `${shortName(input.patientName)} po kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`, '/pharmacy');
   }
   return request;
 }
@@ -580,9 +592,9 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
   if (!open || open.status !== 'open' || isOldRequest(open, Date.now())) return false;
-  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return false;
+  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified' || !open.sentTo.includes(pharmacyId)) return false;
   if (answer === 'has') hasAt.set(requestId + ':' + pharmacyId, Date.now());
-  const others = state.pharmacies.filter((p) => p.verification === 'verified' && p.id !== pharmacyId);
+  const others = state.pharmacies.filter((p) => p.verification === 'verified' && open.sentTo.includes(p.id) && p.id !== pharmacyId);
   if (answer === 'no' && !noneNotified.has(requestId) && others.every((p) => open.answers[p.id] === 'no')) {
     noneNotified.add(requestId);
     notify(open.patientId, 'request', "Asnjëra s'e ka", `Barnatoret afër nuk e kanë ${byId(state.medicines, open.medId)?.name ?? 'barin'}. Kërkesa mbetet e hapur deri në ${hhmm(open.createdAt + REQUEST_MS)}. Të njoftojmë nëse e gjen ndonjëra.`, '/patient/mine');
@@ -742,7 +754,7 @@ export function cancelAppointmentByDoctor(id: string, reason: string, now = Date
   setState((s) => ({
     ...s,
     appointments: s.appointments.map((x) => (x.id === id ? { ...x, status: 'cancelled' as const } : x)),
-  }));
+  }), false);
   if (a.patientId) {
     notify(a.patientId, 'appointment', 'Mjeku e anuloi terminin',
       `${doctor.name}, ${dayLabel(a.start)} në ${hhmm(a.start)}. Arsyeja: ${text}`, `/patient/doctor/${doctor.id}`);
@@ -771,9 +783,10 @@ export function leaveWaitlist(doctorId: string, patientId: string) {
 
 /**
  * Runs after every change to the appointments, like the trigger in the database, so each way to release a slot counts.
- * Booking takes the patient off that doctor's list. A released slot that can be booked is announced to everybody on it.
+ * Booking takes the patient off that doctor's list. A released slot that can be booked is announced to everybody on it,
+ * unless the doctor cancelled: then the doctor is not there at that hour.
  */
-function updateWaitlist(before: Appointment[]) {
+function updateWaitlist(before: Appointment[], announce: boolean) {
   const old = new Map(before.map((a) => [a.id, a]));
   for (const a of state.appointments) {
     const was = old.get(a.id);
@@ -781,7 +794,7 @@ function updateWaitlist(before: Appointment[]) {
       leaveWaitlist(a.doctorId, a.patientId);
       continue;
     }
-    if (was.status === 'cancelled' || (a.status !== 'cancelled' && a.start === was.start)) continue;
+    if (!announce || was.status === 'cancelled' || (a.status !== 'cancelled' && a.start === was.start)) continue;
     const doctor = byId(state.doctors, was.doctorId);
     const end = was.start + (was.minutes ?? 30) * MIN;
     const slot = freeSlots(state, was.doctorId, startOfDay(was.start))
@@ -998,8 +1011,8 @@ export function updateMedicine(id: string, input: MedicineInput): MedicineWrite 
   if (!old) return { ok: false, reason: 'not-found' };
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
   const medicine: Medicine = { ...old, ...input, id };
-  // Switching "Me recetë" off states the status, as the database does.
-  if (!medicine.rx) delete medicine.rxKnown;
+  // Switching "Me recetë" off states the status, and so does confirming it, as in the database.
+  if (!medicine.rx || input.rxKnown) delete medicine.rxKnown;
   if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
     return { ok: false, reason: 'duplicate' };
   }

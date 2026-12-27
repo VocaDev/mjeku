@@ -48,6 +48,9 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 19. `20261226000900_suspend_provider.sql`
 20. `20261226001000_push_delivery.sql`
 21. `20261227000100_reservation_rules.sql`
+22. `20261228000100_waitlist_doctor_cancel.sql`
+
+Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
 Në projektin joprodhues, ekzekuto secilin skedar te `supabase/tests/` në SQL Editor si operatori që aplikoi migrimet. Secila provë krijon vetë të dhënat e saj, përveç `catalogue.sql`, që kërkon `supabase/seed.sql`. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
 
@@ -168,7 +171,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
    supabase secrets set PUSH_SECRET=<SEKRETI>
    supabase functions deploy send-push --no-verify-jwt
    ```
-   `--no-verify-jwt` duhet në çdo publikim, sepse cron-i hyn me sekretin e vet dhe jo me sesion. Funksioni refuzon çdo thirrje pa të.
+   `--no-verify-jwt` duhet sepse cron-i hyn me sekretin e vet dhe jo me sesion; `supabase/config.toml` e ka tashmë (`verify_jwt = false`), që të mos harrohet. Funksioni refuzon çdo thirrje pa të.
 3. Ruaje të njëjtin sekret dhe adresën në Vault, nga SQL Editor:
    ```sql
    select vault.create_secret('https://<PROJECT_REF>.supabase.co/functions/v1/send-push', 'mjeku_push_url');

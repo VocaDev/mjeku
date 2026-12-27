@@ -229,8 +229,7 @@ async function listPatientRequests(patientId: string): Promise<PatientRequest[]>
 async function listPharmacyRequests(pharmacyId: string): Promise<PharmacyRequest[]> {
   const s = demo.getState();
   if (demo.byId(s.pharmacies, pharmacyId)?.verification !== 'verified') return [];
-  return s.requests
-    .filter((r) => r.status === 'open')
+  return demo.requestsTo(s, pharmacyId)
     .flatMap((r) => {
       const medicine = demo.byId(s.medicines, r.medId);
       if (!medicine) return [];
@@ -267,7 +266,7 @@ async function getPharmacySummary(pharmacyId: string): Promise<PharmacySummary> 
   const s = demo.getState();
   const verified = demo.byId(s.pharmacies, pharmacyId)?.verification === 'verified';
   return {
-    newRequests: verified ? s.requests.filter((r) => r.status === 'open' && !r.answers[pharmacyId]).length : 0,
+    newRequests: verified ? demo.requestsTo(s, pharmacyId).filter((r) => !r.answers[pharmacyId]).length : 0,
     toConfirm: s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.status === 'pending').length,
     outOfStock: s.medicines.filter((m) => demo.inStockList(s, pharmacyId, m.id) && !s.stock[pharmacyId]?.[m.id]).length,
   };
@@ -289,7 +288,7 @@ async function getStock(pharmacyId: string, query = ''): Promise<StockLine[]> {
     updatedAt: demo.stockUpdatedAt(s, pharmacyId, medicine.id),
     qty: s.stock[pharmacyId]?.[medicine.id] ?? 0,
     held: demo.heldCount(s, pharmacyId, medicine.id),
-    demand: s.requests.filter((r) => r.status === 'open' && r.medId === medicine.id).length,
+    demand: demo.requestsTo(s, pharmacyId).filter((r) => r.medId === medicine.id).length,
   }));
 }
 

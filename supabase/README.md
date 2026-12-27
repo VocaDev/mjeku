@@ -22,6 +22,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 19. `20261226000900_suspend_provider.sql`
 20. `20261226001000_push_delivery.sql`
 21. `20261227000100_reservation_rules.sql`
+22. `20261228000100_waitlist_doctor_cancel.sql`
 
 Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.

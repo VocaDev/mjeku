@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 const demo = await import('../src/data/demo.ts');
-const { DataError } = await import('../src/data/data-contract.ts');
+const { DataError, rxStatus } = await import('../src/data/data-contract.ts');
 const { openStatus } = await import('../src/components/hours.ts');
 
 const MIN = 60_000;
@@ -85,4 +85,51 @@ test('the names suggested on the home screen find a medicine without its id', ()
   for (const name of ['Paracetamol', 'Ibuprofen', 'Aspirin']) {
     assert.ok(demo.searchMedicines(demo.getState(), name)[0]?.name.startsWith(name), name);
   }
+});
+
+test('the waiting list hears about an hour the patient gives up, not one the doctor cancels', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const DAY = 24 * 60 * MIN;
+  const today = new Date().setHours(0, 0, 0, 0);
+  const slots = Array.from({ length: 14 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, new Date(today + (i + 1) * DAY + DAY / 2).setHours(0, 0, 0, 0))).flat();
+  const book = (start) => {
+    const booked = demo.bookAppointment({ doctorId: doctor.id, patientId: 't-visit', patientName: 'Provë Prova', start, reason: '' });
+    assert.ok(booked.ok);
+    return booked.appointment.id;
+  };
+  const told = () => demo.getState().notifications.filter((n) => n.recipientId === 't-waits' && n.title === 'U lirua një orë').length;
+  const [byDoctor, byPatient] = [book(slots[0]), book(slots[1])];
+  assert.equal(demo.joinWaitlist(doctor.id, 't-waits'), true);
+  assert.equal(demo.cancelAppointmentByDoctor(byDoctor, 'Jam në trajnim'), true);
+  assert.equal(told(), 0);
+  assert.equal(demo.setAppointmentStatus(byPatient, 'cancelled'), true);
+  assert.equal(told(), 1);
+});
+
+test('a request reaches only the pharmacies it was sent to', () => {
+  const med = demo.getState().medicines.at(-1).id;
+  const { id } = demo.broadcastRequest({ medId: med, patientId: 't-request', patientName: 'Provë Prova' });
+  const later = demo.getState().pharmacies.find((p) => p.verification === 'pending' && p.license).id;
+  assert.equal(demo.decideVerification('pharmacy', later, 'verified'), true);
+  assert.equal(demo.inStockList(demo.getState(), first.id, med), true);
+  assert.equal(demo.inStockList(demo.getState(), later, med), false);
+  assert.equal(demo.answerRequest(id, later, 'has'), false);
+  assert.equal(demo.answerRequest(id, first.id, 'has'), true);
+});
+
+test('every confirmed reservation of the demo has a QR ticket', () => {
+  const confirmed = demo.getState().reservations.filter((r) => r.status === 'confirmed');
+  assert.ok(confirmed.some((r) => r.id === 'r-s2'));
+  for (const r of confirmed) assert.match(r.pickupToken, /^[0-9a-f]{32}$/, r.id);
+});
+
+test('the admin can confirm an unknown prescription, and saving alone does not', () => {
+  const { id, rxKnown, ...medicine } = demo.getState().medicines.find((m) => m.rxKnown === false);
+  const input = { name: medicine.name, strength: medicine.strength, form: medicine.form, rx: true, aliases: [] };
+  const status = () => rxStatus(demo.getState().medicines.find((m) => m.id === id));
+  assert.equal(rxKnown, false);
+  assert.equal(demo.updateMedicine(id, input).ok, true);
+  assert.equal(status(), 'unknown');
+  assert.equal(demo.updateMedicine(id, { ...input, rxKnown: true }).ok, true);
+  assert.equal(status(), 'yes');
 });
