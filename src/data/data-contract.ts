@@ -130,6 +130,8 @@ export type Reservation = {
    * The pharmacy learns it from the patient at the counter and looks the reservation up with findReservationByCode.
    */
   code: string;
+  /** What the QR carries instead of the code: long and random, so scanning has no attempt limit. Same visibility as `code`. */
+  pickupToken?: string;
   medId: string;
   pharmacyId: string;
   patientId: string;
@@ -222,6 +224,12 @@ export type MedicineWrite =
 export type RemoveMedicineResult = 'ok' | 'not-found' | 'in-use';
 
 export type ActionResult = 'ok' | 'not-allowed';
+
+/**
+ * `too-many-attempts`: 10 wrong codes at this pharmacy, typed codes wait 15 minutes.
+ * `code-blocked`: 5 wrong codes for this reservation, it no longer accepts a typed code. The QR works in both cases.
+ */
+export type HandOverResult = ActionResult | 'too-many-attempts' | 'code-blocked';
 
 export type MedicineHit = Medicine & {
   /** How many pharmacies have at least one free box. */
@@ -434,7 +442,7 @@ export type PushPlatform = 'ios' | 'android' | 'web';
 export type UpdatePasswordResult = ActionResult | 'weak-password';
 export type LicenseUpload = { name: string; mimeType: string; data: ArrayBuffer | Blob };
 export type UploadLicenseResult = ActionResult | 'invalid-file';
-export type DataErrorCode = 'limit-reached' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email';
+export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email';
 
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -448,12 +456,14 @@ export function accountFieldProblem(name: string, email: string, password: strin
 
 export const recipientOf = (user: User): string => user.linkedId ?? user.id;
 
-export function pickupQrPayload({ id, code }: Pick<Reservation, 'id' | 'code'>): string {
-  return `mjeku:pickup:${id}:${code}`;
+/** The text of the QR, or null when this person may not show it (not the patient, or not confirmed yet). */
+export function pickupQrPayload({ id, pickupToken }: Pick<Reservation, 'id' | 'pickupToken'>): string | null {
+  return pickupToken ? `mjeku:pickup:${id}:${pickupToken}` : null;
 }
 
+/** `code` is the token from the QR. Pass it to handOverReservation as it is. */
 export function parsePickupQr(text: string): { id: string; code: string } | null {
-  const match = /^mjeku:pickup:([a-zA-Z0-9][a-zA-Z0-9-]{0,127}):([0-9]{4})(?![\s\S])/.exec(text);
+  const match = /^mjeku:pickup:([a-zA-Z0-9][a-zA-Z0-9-]{0,127}):([0-9a-f]{32})(?![\s\S])/.exec(text);
   return match ? { id: match[1], code: match[2] } : null;
 }
 
@@ -480,6 +490,7 @@ export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u
 
 const errorMessages: Record<DataErrorCode, string> = {
   'limit-reached': 'Ke arritur kufirin. Provo përsëri më vonë.',
+  'too-many-attempts': 'Shumë prova të gabuara. Provo pas 15 minutash.',
   'not-signed-in': 'Hyr në llogari për të vazhduar.',
   'not-allowed': 'Ky veprim nuk lejohet.',
   network: 'Nuk pati lidhje me serverin. Kontrollo internetin dhe provo përsëri.',
@@ -516,8 +527,8 @@ export interface DataSource {
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;
   cancelReservation(id: string, by?: 'patient' | 'pharmacy'): Promise<ActionResult>;
-  /** Hands a reservation over only with the pickup code the patient told the pharmacist; a wrong code gives 'not-allowed'. */
-  handOverReservation(id: string, code: string): Promise<ActionResult>;
+  /** Hands a reservation over only with the 4-digit code the patient told the pharmacist, or the `code` from parsePickupQr. */
+  handOverReservation(id: string, code: string): Promise<HandOverResult>;
   expireReservations(now?: number): Promise<number>;
   getReservation(id: string): Promise<ReservationDetail | null>;
   listPatientReservations(patientId: string): Promise<ReservationDetail[]>;
@@ -574,6 +585,7 @@ export interface DataSource {
   adjustStock(pharmacyId: string, medId: string, delta: number, by?: string): Promise<number>;
   setOnDuty(pharmacyId: string, onDuty: boolean): Promise<ActionResult>;
   updatePharmacyContact(pharmacyId: string, contact: PharmacyContact): Promise<ActionResult>;
+  /** Null when no confirmed reservation has this code. Throws DataError 'too-many-attempts' after 10 wrong codes in 15 minutes. */
   findReservationByCode(pharmacyId: string, code: string): Promise<ReservationDetail | null>;
   findMedicineByBarcode(barcode: string): Promise<Medicine | null>;
   addMedicineBarcode(medicineId: string, barcode: string): Promise<ActionResult>;

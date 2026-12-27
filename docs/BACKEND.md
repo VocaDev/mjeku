@@ -2,7 +2,7 @@
 
 ## 1. Çfarë kemi
 
-`src/data/api.ts` zgjedh mes `demo-api.ts` dhe `supabase-api.ts`. Demo është parazgjedhja. `src/auth/AuthContext.tsx` rikthen dhe ndjek sesionin në modalitetin Supabase. Në `supabase/` ka pesë migrime, të dhëna demo dhe një provë për rregullat dhe RLS.
+`src/data/api.ts` zgjedh mes `demo-api.ts` dhe `supabase-api.ts`. Demo është parazgjedhja. `src/auth/AuthContext.tsx` rikthen dhe ndjek sesionin në modalitetin Supabase. Në `supabase/` ka shtatë migrime, të dhëna demo dhe prova për rregullat dhe RLS.
 
 Migrimet, seed-i dhe `supabase/tests/rules_and_rls.sql` ekzekutohen në CI për çdo PR, në një databazë të re Supabase (shih `supabase/README.md`). Modaliteti Supabase i aplikacionit ende s’është provuar kundër një projekti real, prandaj provoje së pari në staging.
 
@@ -191,11 +191,11 @@ select app_private.link_demo_account('admin@mjeku.test', 'admin');
 ```sql
 select jobid, jobname, schedule, active
 from cron.job
-where jobname in ('mjeku-expire-reservations', 'mjeku-send-reminders');
+where jobname in ('mjeku-expire-reservations', 'mjeku-send-reminders', 'mjeku-clean-pickup-attempts');
 
 select j.jobname, r.status, r.start_time, r.return_message
 from cron.job_run_details r join cron.job j using (jobid)
-where j.jobname in ('mjeku-expire-reservations', 'mjeku-send-reminders')
+where j.jobname in ('mjeku-expire-reservations', 'mjeku-send-reminders', 'mjeku-clean-pickup-attempts')
 order by r.start_time desc limit 10;
 
 select pubinsert, pubupdate, pubdelete, pubtruncate
@@ -208,7 +208,7 @@ select id, public, file_size_limit, allowed_mime_types
 from storage.buckets where id = 'licenses';
 ```
 
-Të dyja punët e cron-it duhet të jenë aktive çdo minutë dhe ekzekutimet të dalin `succeeded`. Në Realtime kërko `reservations`, `medicine_requests`, `request_targets`, `notifications`, `appointments`. Cilësimi `INSERT/UPDATE` vlen për tërë publikimin `supabase_realtime`. Bucket-i `licenses` duhet të jetë privat, deri në 5 MiB për skedar, me JPEG, PNG dhe PDF. Provo leximin si pronar, admin dhe një përdorues tjetër.
+Dy punët e para të cron-it duhet të jenë aktive çdo minutë, `mjeku-clean-pickup-attempts` çdo orë, dhe ekzekutimet të dalin `succeeded`. Në Realtime kërko `reservations`, `medicine_requests`, `request_targets`, `notifications`, `appointments`. Cilësimi `INSERT/UPDATE` vlen për tërë publikimin `supabase_realtime`. Bucket-i `licenses` duhet të jetë privat, deri në 5 MiB për skedar, me JPEG, PNG dhe PDF. Provo leximin si pronar, admin dhe një përdorues tjetër.
 
 `set_profile_location` kërkon admin të kyçur me sesion, prandaj s’mund ta thërrasësh drejtpërdrejt nga SQL Editor dhe ende s’ka ekran që e thërret. Si operator në SQL Editor, zgjidh tabelën e duhur dhe zëvendëso koordinatat e verifikuara dhe UUID-në e profilit të ofruesit. Gjatësia gjeografike vjen e para te `st_makepoint`.
 

@@ -8,8 +8,9 @@ import {
   isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
 } from './data-contract';
 import type {
-  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor,
-  FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
+  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult,
+  Doctor, FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput,
+  MedicineWrite, NotificationKind, Pharmacy, HandOverResult,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
 } from './data-contract';
@@ -205,6 +206,18 @@ function notify(recipientId: string, kind: NotificationKind, title: string, body
 }
 
 const pickupCode = () => String(1000 + Math.floor(Math.random() * 9000));
+const pickupToken = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+
+// Wrong pickup codes, with the server's limits: 10 per pharmacy within 15 minutes and 5 per reservation.
+const CODE_WINDOW = 15 * MIN;
+const wrongCodes: { pharmacyId: string; reservationId?: string; at: number }[] = [];
+
+/** Attempts are not recorded while blocked, so the newest one is the attempt that started the 15 minutes. */
+function codesBlocked(pharmacyId: string, now: number): boolean {
+  const times = wrongCodes.filter((a) => a.pharmacyId === pharmacyId).map((a) => a.at);
+  const latest = Math.max(...times);
+  return latest > now - CODE_WINDOW && times.filter((at) => at > latest - CODE_WINDOW).length >= 10;
+}
 
 // ---------- queries (pure) ----------
 
@@ -304,7 +317,7 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
   const r = byId(state.reservations, id);
   if (!r || r.status !== 'pending') return 'not-pending';
   if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
-  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
+  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS, pickupToken: pickupToken() });
   notify(
     r.patientId,
     'reservation',
@@ -341,13 +354,27 @@ export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'pati
   return true;
 }
 
-/** Handover with the code: the held box leaves the stock for good. */
-export function handOver(id: string, now: number, code: string): boolean {
+/** Handover with the typed code or the QR token: the held box leaves the stock for good. */
+export function handOver(id: string, now: number, code: string): HandOverResult {
   const r = byId(state.reservations, id);
-  if (!r || r.status !== 'confirmed') return false;
-  if ((r.code !== code.trim() || (r.expiresAt ?? 0) <= now ||
-    (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1 ||
-    byId(state.pharmacies, r.pharmacyId)?.verification !== 'verified')) return false;
+  const entered = code.trim();
+  if (!r || r.status !== 'confirmed' || byId(state.pharmacies, r.pharmacyId)?.verification !== 'verified') return 'not-allowed';
+  if (entered !== r.pickupToken) {
+    if (!/^[0-9]{4}$/.test(entered)) return 'not-allowed';
+    const wrong = wrongCodes.filter((a) => a.reservationId === id).length;
+    if (wrong >= 5) return 'code-blocked';
+    if (codesBlocked(r.pharmacyId, now)) return 'too-many-attempts';
+    if (entered !== r.code) {
+      if ((r.expiresAt ?? 0) <= now) return 'not-allowed';
+      wrongCodes.push({ pharmacyId: r.pharmacyId, reservationId: id, at: now });
+      if (wrong === 4) {
+        notify(r.patientId, 'reservation', 'Kodi u bllokua',
+          'Dikush provoi kodin tënd 5 herë gabim. Mund ta anulosh rezervimin dhe ta bësh përsëri.', `/patient/reservation/${id}`);
+      }
+      return 'not-allowed';
+    }
+  }
+  if ((r.expiresAt ?? 0) <= now || (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1) return 'not-allowed';
   setState((s) => {
     const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
     const after = Math.max(0, qty - 1);
@@ -361,7 +388,7 @@ export function handOver(id: string, now: number, code: string): boolean {
     );
   });
   notify(r.patientId, 'reservation', 'Bari u dorëzua', `${medName(r)} u mor te ${pharmacyName(r)}.`, `/patient/reservation/${r.id}`);
-  return true;
+  return 'ok';
 }
 
 /** Adds a row to the stock history when the quantity really changed. */
@@ -809,9 +836,12 @@ export function findReservationByCode(pharmacyId: string, code: string): Reserva
   const trimmed = code.trim();
   if (!/^[0-9]{4}$/.test(trimmed) || byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return;
   const cutoff = Date.now();
-  return state.reservations.find((r) =>
+  if (codesBlocked(pharmacyId, cutoff)) throw new DataError('too-many-attempts');
+  const found = state.reservations.find((r) =>
     r.pharmacyId === pharmacyId && r.code === trimmed && r.status === 'confirmed' && (r.expiresAt ?? 0) > cutoff,
   );
+  if (!found) wrongCodes.push({ pharmacyId, at: cutoff });
+  return found;
 }
 
 const barcodes = new Map<string, string>();

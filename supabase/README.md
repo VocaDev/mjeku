@@ -10,6 +10,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 7. `20261223000100_medicine_info.sql`
 8. `20261223000200_saved_medicines.sql`
 9. `20261223000300_stock_alerts.sql`
+10. `20261226000100_pickup_code_limits.sql`
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 

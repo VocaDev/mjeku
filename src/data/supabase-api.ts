@@ -126,6 +126,7 @@ const ZERO_ADMIN: AdminSummary = {
   pendingPharmacies: 0, pendingDoctors: 0, activePharmacies: 0, activeDoctors: 0, openRequests: 0, medicines: 0,
 };
 const ACTIONS = ['ok', 'not-allowed'] as const;
+const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
 const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
 const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
@@ -325,7 +326,7 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       // The server only hands a reservation over with its pickup code, so without one there is nothing to ask.
       const pickupCode = code.trim();
       if (!pickupCode) return 'not-allowed';
-      return action('hand_over_reservation', { p_id: id, p_code: pickupCode });
+      return writeChoice('hand_over_reservation', { p_id: id, p_code: pickupCode }, HANDOVERS);
     },
     async getReservation(id) {
       const row = optionalRow<ReservationDetail>(await privateRead('get_reservation', { p_id: id }));
@@ -340,9 +341,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       ).map(reservationDetail);
     },
     async findReservationByCode(pharmacyId, code) {
-      const row = optionalRow<ReservationDetail>(
+      const row = optionalRow<ReservationDetail & { reason?: string }>(
         await privateRead('find_reservation_by_code', { p_pharmacy_id: pharmacyId, p_code: code }),
       );
+      if (row?.reason === 'too-many-attempts') throw new DataError('too-many-attempts');
       return row ? reservationDetail(row) : null;
     },
 
