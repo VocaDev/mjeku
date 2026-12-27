@@ -2,7 +2,7 @@
 import { Platform, Pressable, StyleSheet } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
-import { useColors } from '@/theme';
+import { radius, useColors } from '@/theme';
 
 export const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -20,7 +20,7 @@ export function usePressScale() {
   };
 }
 
-/** The iOS row highlight: there at once, gone in 150 ms. Android draws its own ripple instead. */
+/** The iOS row highlight: there at once, gone in 150 ms, a little wider than the row. Android draws its own ripple instead. */
 export function useRowHighlight() {
   const reduced = useReducedMotion();
   const opacity = useSharedValue(0);
@@ -36,6 +36,10 @@ export function RowHighlight({ opacity }: { opacity: ReturnType<typeof useRowHig
   const style = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   if (Platform.OS === 'android') return null;
   return (
-    <Animated.View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, { backgroundColor: c.raised }, style]} />
+    <Animated.View pointerEvents="none" aria-hidden style={[styles.highlight, { backgroundColor: c.raised }, style]} />
   );
 }
+
+const styles = StyleSheet.create({
+  highlight: { position: 'absolute', top: 0, bottom: 0, left: -12, right: -12, borderRadius: radius.rowButton, borderCurve: 'continuous' },
+});

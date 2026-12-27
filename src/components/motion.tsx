@@ -34,18 +34,6 @@ function useEntrance(duration: number, delay = 0) {
   return progress;
 }
 
-export function StampIn({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const progress = useEntrance(420);
-  const entry = useAnimatedStyle(() => {
-    const remaining = 1 - progress.get();
-    return {
-      opacity: 1 - remaining,
-      transform: [{ translateY: -12 * remaining }, { scale: 1 + 0.8 * remaining }, { rotate: `${6 * remaining}deg` }],
-    };
-  });
-  return <Animated.View style={[styles.stamp, style, entry]}>{children}</Animated.View>;
-}
-
 export function TickNumber({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
   const reduced = useReducedMotion();
   const c = useColors();
@@ -80,31 +68,38 @@ function RollingNumber({ value, previous, style }: {
   );
 }
 
-export function RiseDigits({ text, style, delay = 0 }: {
+/** The pickup code, digit by digit, once. */
+export function RiseDigits({ text, style, delay = 0, maxFontSizeMultiplier }: {
   text: string;
   style?: StyleProp<TextStyle>;
   delay?: number;
+  maxFontSizeMultiplier?: number;
 }) {
   const reduced = useReducedMotion();
   const c = useColors();
   const textStyle = [type.bigNumber, { color: c.ink }, style];
-  if (reduced) return <Text style={textStyle}>{text}</Text>;
+  if (reduced) return <Text style={textStyle} maxFontSizeMultiplier={maxFontSizeMultiplier}>{text}</Text>;
   return (
     <View accessible accessibilityLabel={text} style={styles.digits}>
       {Array.from(text, (digit, i) => (
-        <RisingDigit key={i} digit={digit} delay={delay + i * 40} style={textStyle} />
+        <RisingDigit key={i} digit={digit} delay={delay + i * 40} style={textStyle} maxFontSizeMultiplier={maxFontSizeMultiplier} />
       ))}
     </View>
   );
 }
 
-function RisingDigit({ digit, delay, style }: { digit: string; delay: number; style: StyleProp<TextStyle> }) {
+function RisingDigit({ digit, delay, style, maxFontSizeMultiplier }: {
+  digit: string;
+  delay: number;
+  style: StyleProp<TextStyle>;
+  maxFontSizeMultiplier?: number;
+}) {
   const progress = useEntrance(320, delay);
   const entry = useAnimatedStyle(() => ({
     opacity: progress.get(),
     transform: [{ translateY: 12 * (1 - progress.get()) }],
   }));
-  return <Animated.Text aria-hidden style={[style, entry]}>{digit}</Animated.Text>;
+  return <Animated.Text aria-hidden style={[style, entry]} maxFontSizeMultiplier={maxFontSizeMultiplier}>{digit}</Animated.Text>;
 }
 
 const PULSE_CYCLES = 3;
@@ -259,7 +254,6 @@ export function FlashRow({ value, children, style }: {
 }
 
 const styles = StyleSheet.create({
-  stamp: { alignSelf: 'flex-start', maxWidth: '100%' },
   clip: { overflow: 'hidden' },
   previous: { position: 'absolute', top: 0, left: 0, right: 0 },
   digits: { flexDirection: 'row', flexWrap: 'wrap' },

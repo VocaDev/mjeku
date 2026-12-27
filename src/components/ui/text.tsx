@@ -1,14 +1,14 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
-import { makeStyles, space, type } from '@/theme';
+import { makeStyles, space, sys, type } from '@/theme';
 
 type TextProps = { children: ReactNode; style?: StyleProp<TextStyle> };
 
 /** The gap a `Screen` puts between its children. */
 export const SCREEN_GAP = 10;
 
-/** 28 bold: the title of a sheet or a pushed screen. A tab's root uses `TopTitle` (nav.tsx) instead. */
+/** 30 semibold: the title of a sheet or a pushed screen. A tab's root uses `TopTitle` (nav.tsx) instead. */
 export function Title({ children, style }: TextProps) {
   const st = useStyles();
   return (
@@ -24,13 +24,13 @@ export function Body({ children, style }: TextProps) {
   return <Text style={[st.body, style]}>{children}</Text>;
 }
 
-/** 15 regular in `secondary`: one line of facts, at most two joined by "·". */
+/** 15 regular in `secondary`: one line of facts, joined by a comma: "900 m, hapur deri 20:00". */
 export function Meta({ children, style }: TextProps) {
   const st = useStyles();
   return <Text style={[st.meta, style]}>{children}</Text>;
 }
 
-/** 13 regular in `muted`: a note under a group. */
+/** 14 regular in `muted`: a note under a group. */
 export function Footnote({ children, style }: TextProps) {
   const st = useStyles();
   return <Text style={[st.footnote, style]}>{children}</Text>;
@@ -55,7 +55,7 @@ export function SectionHeading({ children, count, right }: {
 }
 
 /**
- * A section title straight in a `Screen`: 32 above, 8 below. Prefer `Section`, which also holds the group and its
+ * A section title straight in a `Screen`: 32 above, 4 below. Prefer `Section`, which also holds the group and its
  * footnote; use this one when the rows under it are virtualized (a FlatList).
  */
 export function SectionTitle(props: { children: ReactNode; count?: number | string; right?: ReactNode }) {
@@ -80,8 +80,8 @@ const useStyles = makeStyles((c) =>
       justifyContent: 'space-between',
       columnGap: space[12],
     },
-    sectionSpace: { marginTop: space[32] - SCREEN_GAP, marginBottom: space[8] - SCREEN_GAP },
+    sectionSpace: { marginTop: space[32] - SCREEN_GAP, marginBottom: space[4] - SCREEN_GAP },
     section: { ...type.section, color: c.ink, flexShrink: 1 },
-    count: { ...type.meta, color: c.muted },
+    count: { ...type.meta, ...sys.medium, color: c.secondary },
   }),
 );

@@ -4,7 +4,10 @@ import type { AppointmentStatus, ReservationStatus } from '@/data/api';
 
 type Look = { tone: StatusTone; label: string };
 
-export const RESERVATION_STATUS: Record<ReservationStatus, Look> = {
+/** `unanswered` is new in the backend (nobody confirmed within 60 minutes). Older data never has it. */
+export type AnyReservationStatus = ReservationStatus | 'unanswered';
+
+export const RESERVATION_STATUS: Record<AnyReservationStatus, Look> = {
   pending: { tone: 'low', label: 'Pret konfirmimin' },
   confirmed: { tone: 'ok', label: 'Gati' },
   picked: { tone: 'neutral', label: 'U mor' },
@@ -24,7 +27,7 @@ export const APPOINTMENT_STATUS: Record<AppointmentStatus, Look> = {
 
 const waiting = { ios: 'clock.fill', md: 'schedule' } as const;
 
-export function ReservationStatusText({ status }: { status: ReservationStatus }) {
+export function ReservationStatusText({ status }: { status: AnyReservationStatus }) {
   return <StatusText {...RESERVATION_STATUS[status]} {...(status === 'pending' ? { icon: waiting } : {})} />;
 }
 

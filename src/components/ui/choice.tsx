@@ -72,6 +72,53 @@ export function Segmented({
   );
 }
 
+export type FilterTab<K extends string> = {
+  key: K;
+  /** One or two words: "Të reja", "Gati". */
+  label: string;
+  /** Beside the word, when it helps to choose. */
+  count?: number;
+};
+
+/**
+ * The parts of one list as words with counts, the chosen one underlined: "Të reja 1  Gati 4  Të marra". It goes right
+ * under the title of the screen, and scrolls sideways when it must. For filtering by kind (specialities) use `FilterBar`.
+ */
+export function FilterTabs<K extends string>({ tabs, selected, onSelect, tone = 'green', accessibilityLabel }: {
+  tabs: FilterTab<K>[];
+  selected: K;
+  onSelect: (key: K) => void;
+  tone?: 'green' | 'blue';
+  /** What is being filtered: "Rezervimet". */
+  accessibilityLabel: string;
+}) {
+  const c = useColors();
+  const st = useStyles();
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled"
+      role="tablist" aria-label={accessibilityLabel} style={st.tabs} contentContainerStyle={st.tabsContent}>
+      {tabs.map(({ key, label, count }) => {
+        const on = key === selected;
+        return (
+          <Pressable key={key} accessibilityRole="tab" aria-selected={on}
+            accessibilityLabel={count === undefined ? label : `${label}, ${count}`}
+            onPress={() => {
+              if (on) return;
+              haptic.tick();
+              onSelect(key);
+            }}
+            style={({ pressed }) => [st.tab, pressed && st.pressed]}>
+            <Text style={[type.buttonSmall, { color: on ? c.ink : c.secondary }]} maxFontSizeMultiplier={1.4}>
+              {count === undefined ? label : `${label} ${count}`}
+            </Text>
+            {on ? <View style={[st.tabLine, { backgroundColor: tone === 'blue' ? c.blue : c.green }]} /> : null}
+          </Pressable>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
 /** One filter in a `FilterBar`: grey, and ink when it is on. For more than four options, or names that don't fit a segment. */
 export function FilterButton({ label, active, onPress }: { label: string; active?: boolean; onPress: () => void }) {
   const c = useColors();
@@ -180,7 +227,7 @@ export function dayItem(start: number, today?: number): DayItem {
   return { key: start, weekday: WEEKDAYS[date.getDay()], day: date.getDate(), label: dayLabel(start), today: start === today };
 }
 
-/** Letters and numbers, the chosen day in a filled circle. Up to 7 days fit; more scroll sideways. */
+/** Letters and numbers, the chosen day filled. Up to 7 days fit; more scroll sideways. */
 export function DayStrip<K extends string | number>({ days, selected, onSelect, tone = 'blue', markedLabel = 'ka termine të lira' }: {
   days: DayItem<K>[];
   selected?: K;
@@ -327,6 +374,11 @@ const useStyles = makeStyles((c) =>
     filter: { minHeight: 36, paddingHorizontal: 14, paddingVertical: space[4], justifyContent: 'center', borderRadius: radius.control, borderCurve: 'continuous' },
     filterText: { ...type.meta, ...sys.bold, textAlign: 'center' },
 
+    tabs: { flexGrow: 0, marginHorizontal: -space[20], borderBottomWidth: 1, borderColor: c.hairline },
+    tabsContent: { paddingHorizontal: space[20], gap: 22 },
+    tab: { minHeight: touch.row, justifyContent: 'center' },
+    tabLine: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 3 },
+
     stepper: {
       flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', minHeight: touch.hit,
       backgroundColor: c.raised, borderRadius: radius.control, borderCurve: 'continuous',
@@ -340,17 +392,17 @@ const useStyles = makeStyles((c) =>
     day: { alignItems: 'center', gap: space[4], minHeight: touch.hit, paddingVertical: space[4] },
     dayFluid: { flex: 1 },
     dayFixed: { width: 50 },
-    weekday: { ...type.footnote, color: c.muted },
-    dayCircle: { minWidth: 36, minHeight: 36, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+    weekday: { ...type.footnote, color: c.secondary },
+    dayCircle: { minWidth: 40, minHeight: 40, borderRadius: radius.rowButton, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
     dayNumber: { ...sys.bold, fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'] },
     dot: { width: 5, height: 5, borderRadius: 3 },
 
     slots: { flexDirection: 'row', flexWrap: 'wrap', margin: -space[4] },
     slotCell: { padding: space[4] },
-    slot: { minHeight: touch.hit, alignItems: 'center', justifyContent: 'center', borderRadius: radius.control, borderCurve: 'continuous' },
+    slot: { minHeight: touch.row, alignItems: 'center', justifyContent: 'center', borderRadius: radius.rowButton, borderCurve: 'continuous' },
     slotCompact: { minWidth: 60, paddingHorizontal: space[8] },
-    slotText: { ...type.meta, ...sys.bold, fontVariant: ['tabular-nums'] },
+    slotText: { ...type.buttonSmall, fontVariant: ['tabular-nums'] },
     slotRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
-    slotDay: { ...type.footnote, color: c.muted, minWidth: 36 },
+    slotDay: { ...type.meta, color: c.secondary, minWidth: 40 },
   }),
 );

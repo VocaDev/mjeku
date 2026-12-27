@@ -1,5 +1,6 @@
-// The grouped list: the default way to show anything in Mjeku. `Section` > `Group` > `Row` / `ValueRow` / `SwitchRow`.
-import { Children, createContext, useContext, type ReactNode } from 'react';
+// The list: the default way to show anything in Mjeku. `Section` > `Group` > `Row` / `CountRow` / `ValueRow` / `SwitchRow`.
+// Rows go from one text margin to the other, straight on the page, with a hairline under each. There is no box.
+import { Children, createContext, use, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -14,17 +15,17 @@ import {
 } from 'react-native';
 
 import { haptic } from '@/lib/haptics';
-import { heroShadow, makeStyles, radius, space, sys, touch, type, useColors, useIsDark } from '@/theme';
+import { makeStyles, space, sys, type, useColors } from '@/theme';
 import { Icon } from './icon';
 import { RowHighlight, useRowHighlight } from './press';
 import { Footnote, SCREEN_GAP, SectionHeading } from './text';
 
 // ---------- containers ----------
 
-/** What a group sits on. On a white sheet or hero card the group takes the page colour, so it still shows. */
+/** What the rows lie on: the page, or a sheet, which is a little lighter in the dark. A row that slides away needs it. */
 export const SurfaceContext = createContext<'page' | 'surface'>('page');
 
-/** One block of a screen: optional title, its group (or any content), optional footnote. 32 above it, 8 inside. */
+/** One block of a screen: optional title, its rows (or any content), optional footnote. 32 above it, 4 under the title. */
 export function Section({ title, count, right, footnote, children, style }: {
   title?: string;
   /** A quiet number after the title. */
@@ -44,63 +45,26 @@ export function Section({ title, count, right, footnote, children, style }: {
   );
 }
 
-/**
- * An inset grouped container. Its rows draw the hairlines themselves, so a row may be conditional, or sit inside a
- * `Collapse`, a `SwipeRow` or a fragment, and the lines still come out right.
- */
+/** The rows of one list. It only holds them together: each row draws its own line, so a row may be conditional. */
 export function Group({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   if (!Children.toArray(children).length) return null;
-  return <GroupCell first last style={style}>{children}</GroupCell>;
+  return <View style={style}>{children}</View>;
 }
 
-/** One cell of a group whose rows are virtualized: `renderItem` of a FlatList returns a `GroupCell` with a `Row` in it. */
-export function GroupCell({ first, last, children, style }: {
-  first?: boolean;
-  last?: boolean;
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-}) {
-  const c = useColors();
-  const dark = useIsDark();
-  const onSurface = useContext(SurfaceContext) === 'surface';
-  const line = dark ? 1 : 0;
-  return (
-    <View
-      style={[
-        styles.group,
-        { backgroundColor: onSurface ? c.page : c.surface, borderColor: c.hairline, borderLeftWidth: line, borderRightWidth: line },
-        first && { borderTopLeftRadius: radius.group, borderTopRightRadius: radius.group, borderTopWidth: line },
-        last && { borderBottomLeftRadius: radius.group, borderBottomRightRadius: radius.group, borderBottomWidth: line },
-        style,
-      ]}>
-      {/* Every row draws a line on its top edge; the first one is pushed out of sight here. */}
-      <View style={first && styles.hideFirstLine}>{children}</View>
-    </View>
-  );
-}
-
-/**
- * The one card of a screen: the ticket, the current visit, the admin queue. At most one per screen; everything else is a
- * `Group`. `flush` drops the padding, for content that goes to the edge.
- */
-export function HeroCard({ children, flush, style }: { children: ReactNode; flush?: boolean; style?: StyleProp<ViewStyle> }) {
-  const c = useColors();
-  return (
-    <SurfaceContext value="surface">
-      <View style={[styles.hero, heroShadow(c), { backgroundColor: c.surface }, flush && styles.flush, style]}>{children}</View>
-    </SurfaceContext>
-  );
+/** @deprecated Not needed any more: `renderItem` of a FlatList returns the `Row` itself. */
+export function GroupCell({ children, style }: { first?: boolean; last?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={style}>{children}</View>;
 }
 
 // ---------- rows ----------
 
 export type RowProps = {
   title: ReactNode;
-  /** Under the title, in `secondary`. An array gives one line per item. At most two facts per line. */
+  /** Under the title, in `secondary`. An array gives one line per item. Two facts on a line are joined by a comma. */
   meta?: ReactNode | ReactNode[];
   /** Under the meta: a `StatusText`, or any other short line. */
   status?: ReactNode;
-  /** Before the text: `PackThumb`, `Avatar` or an `Icon`. */
+  /** Before the text: `FormIcon`, `Avatar`, a time (`RowTime`) or an `Icon`. */
   leading?: ReactNode;
   /** At the right, not pressable: a value, a time, a pickup code. Text is styled for you. */
   trailing?: ReactNode;
@@ -117,7 +81,7 @@ export type RowProps = {
   busy?: boolean;
   /** Done or past: the title steps back to `secondary`. */
   quiet?: boolean;
-  /** Tighter padding for the long lists of staff: 56 high with a thumbnail and a stepper. */
+  /** Tighter padding for the long lists of staff: 60 high with a drawing and a stepper. */
   dense?: boolean;
   /** `top` when the text is much taller than the picture beside it. */
   align?: 'center' | 'top';
@@ -140,7 +104,6 @@ export function Row({
     <>
       {leading}
       <View style={[st.text, align === 'top' && st.top]}>
-        <View style={[st.line, dense && st.lineDense]} aria-hidden />
         {isText(title) ? <Text style={[destructive ? st.plainTitle : st.title, { color }]}>{title}</Text> : title}
         {lines.map((line, i) => isText(line) ? <Text key={i} style={st.meta}>{line}</Text> : <View key={i}>{line}</View>)}
         {status ? <View style={st.status}>{status}</View> : null}
@@ -157,15 +120,14 @@ export function Row({
   ) : (
     <View style={shape} accessible={READ_AS_ONE} accessibilityLabel={accessibilityLabel}>{content}</View>
   );
-  if (!action && !footer) return main;
   return (
-    <View>
+    <RowFrame>
       <View style={st.withAction}>
         {main}
         {action ? <View style={st.action}>{action}</View> : null}
       </View>
       {footer ? <View style={st.footer}>{footer}</View> : null}
-    </View>
+    </RowFrame>
   );
 }
 
@@ -186,7 +148,6 @@ export function ValueRow({ label, value, strong, chevron, busy, disabled, onPres
   const content = (
     <>
       <View style={st.text}>
-        <View style={st.line} aria-hidden />
         <View style={st.pair}>
           <Text style={st.label}>{label}</Text>
           {isText(value) ? <Text style={[st.value, strong && st.valueStrong]}>{value}</Text> : value}
@@ -197,12 +158,59 @@ export function ValueRow({ label, value, strong, chevron, busy, disabled, onPres
   );
   if (onPress)
     return (
-      <RowPressable style={st.main} disabled={disabled || busy} busy={busy} onPress={onPress} accessibilityRole="button"
-        accessibilityLabel={spoken} accessibilityHint={accessibilityHint}>
-        {content}
-      </RowPressable>
+      <RowFrame>
+        <RowPressable style={st.main} disabled={disabled || busy} busy={busy} onPress={onPress} accessibilityRole="button"
+          accessibilityLabel={spoken} accessibilityHint={accessibilityHint}>
+          {content}
+        </RowPressable>
+      </RowFrame>
     );
-  return <View style={st.main} accessible={READ_AS_ONE} accessibilityLabel={spoken}>{content}</View>;
+  return (
+    <RowFrame>
+      <View style={st.main} accessible={READ_AS_ONE} accessibilityLabel={spoken}>{content}</View>
+    </RowFrame>
+  );
+}
+
+/**
+ * A number that opens its list: "Gati për marrje 4". The quick numbers of a home screen are these, one under the other,
+ * never boxes side by side.
+ */
+export function CountRow({ label, count, onPress, tone = 'neutral', accessibilityHint }: {
+  /** What is counted: "Gati për marrje", "Pa stok". */
+  label: string;
+  count: number;
+  /** Opens the list, already filtered. */
+  onPress?: () => void;
+  /** `low`: the number asks for something, e.g. medicines without stock. */
+  tone?: 'neutral' | 'low';
+  accessibilityHint?: string;
+}) {
+  const c = useColors();
+  const st = useStyles();
+  const content = (
+    <>
+      <Text style={[st.countLabel, !count && { color: c.secondary }]}>{label}</Text>
+      <Text style={[type.number, { color: !count ? c.secondary : tone === 'low' ? c.amberText : c.ink }]}>{count}</Text>
+      {onPress ? <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} /> : null}
+    </>
+  );
+  return (
+    <RowFrame>
+      {onPress ? (
+        <RowPressable style={st.count} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${count}`}
+          accessibilityHint={accessibilityHint}>
+          {content}
+        </RowPressable>
+      ) : <View style={st.count} accessible={READ_AS_ONE} accessibilityLabel={`${label}: ${count}`}>{content}</View>}
+    </RowFrame>
+  );
+}
+
+/** The hour at the start of a row in the doctor's day, as `leading`, with `align="top"`: "10:30  Ardit M." */
+export function RowTime({ children, quiet }: { children: string; quiet?: boolean }) {
+  const c = useColors();
+  return <Text style={[type.time, styles.time, { color: quiet ? c.secondary : c.ink }]} maxFontSizeMultiplier={1.4}>{children}</Text>;
 }
 
 /** A setting that is on or off, with the platform's own switch. The whole row is the target. */
@@ -218,6 +226,7 @@ export function SwitchRow({ title, meta, value, onChange, disabled, tone = 'gree
   const st = useStyles();
   const track = tone === 'blue' ? c.blue : c.green;
   return (
+    <RowFrame>
     <RowPressable style={[st.main, meta ? st.twoLines : null]} disabled={disabled} accessibilityRole="switch" checked={value}
       accessibilityLabel={title} accessibilityHint={meta}
       onPress={() => {
@@ -225,7 +234,6 @@ export function SwitchRow({ title, meta, value, onChange, disabled, tone = 'gree
         onChange(!value);
       }}>
       <View style={st.text}>
-        <View style={st.line} aria-hidden />
         <Text style={[st.plainTitle, { color: disabled ? c.muted : c.ink }]}>{title}</Text>
         {meta ? <Text style={st.meta}>{meta}</Text> : null}
       </View>
@@ -241,41 +249,7 @@ export function SwitchRow({ title, meta, value, onChange, disabled, tone = 'gree
         </View>
       )}
     </RowPressable>
-  );
-}
-
-/**
- * "Në fokus": one line at the top of a home screen that says what to do next, with the verb at the right. Show it only
- * when there is something to do. One per screen.
- */
-export function FocusRow({ text, detail, actionLabel, onPress, tone = 'green' }: {
-  /** What waits: "3 kërkesa presin përgjigje". */
-  text: string;
-  /** One more fact, e.g. "Më e vjetra para 35 min". */
-  detail?: string;
-  /** The verb: "Përgjigju", "Konfirmo", "Hap". */
-  actionLabel: string;
-  onPress: () => void;
-  tone?: 'green' | 'blue';
-}) {
-  const c = useColors();
-  const st = useStyles();
-  const color = tone === 'blue' ? c.blueText : c.greenText;
-  return (
-    <Group>
-      <Row
-        title={text}
-        meta={detail}
-        onPress={onPress}
-        accessibilityLabel={`Në fokus: ${text}${detail ? `, ${detail}` : ''}. ${actionLabel}`}
-        trailing={
-          <View style={st.focusAction}>
-            <Text style={[st.focusLabel, { color }]} maxFontSizeMultiplier={1.4}>{actionLabel}</Text>
-            <Icon ios="chevron.right" md="chevron_right" size={18} color={color} />
-          </View>
-        }
-      />
-    </Group>
+    </RowFrame>
   );
 }
 
@@ -286,6 +260,13 @@ const READ_AS_ONE = Platform.OS !== 'web';
 
 const isText = (node: ReactNode): node is string | number => typeof node === 'string' || typeof node === 'number';
 
+/** The line under a row, and an opaque ground for when it slides away. */
+function RowFrame({ children }: { children: ReactNode }) {
+  const c = useColors();
+  const ground = use(SurfaceContext) === 'surface' ? c.surface : c.page;
+  return <View style={[styles.frame, { borderColor: c.hairline, backgroundColor: ground }]}>{children}</View>;
+}
+
 function RowEnd({ trailing, chevron, busy }: { trailing?: ReactNode; chevron?: boolean; busy?: boolean }) {
   const c = useColors();
   const st = useStyles();
@@ -293,7 +274,7 @@ function RowEnd({ trailing, chevron, busy }: { trailing?: ReactNode; chevron?: b
     <>
       {isText(trailing) ? <Text style={st.trailing}>{trailing}</Text> : trailing ? <View style={st.trailingBox}>{trailing}</View> : null}
       {busy ? <ActivityIndicator size="small" color={c.secondary} /> : null}
-      {chevron && !busy ? <Icon ios="chevron.right" md="chevron_right" size={18} color={c.muted} /> : null}
+      {chevron && !busy ? <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} /> : null}
     </>
   );
 }
@@ -323,12 +304,10 @@ function RowPressable({ children, style, disabled, busy, checked, onPress, onLon
 }
 
 const styles = StyleSheet.create({
-  sectionBlock: { marginTop: space[32] - SCREEN_GAP, gap: space[8] },
-  footnote: { marginHorizontal: space[4] },
-  group: { overflow: 'hidden', borderCurve: 'continuous' },
-  hideFirstLine: { marginTop: -1 },
-  hero: { borderRadius: radius.group, borderCurve: 'continuous', padding: space[16], gap: space[12] },
-  flush: { padding: 0, gap: 0 },
+  sectionBlock: { marginTop: space[32] - SCREEN_GAP, gap: space[4] },
+  footnote: { marginTop: space[8] },
+  frame: { borderBottomWidth: 1 },
+  time: { minWidth: 52 },
 });
 
 const useStyles = makeStyles((c) =>
@@ -338,37 +317,33 @@ const useStyles = makeStyles((c) =>
       flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: space[12],
+      gap: 14,
       minHeight: 56,
-      paddingHorizontal: space[16],
       paddingVertical: space[12],
     },
-    twoLines: { minHeight: 64 },
-    dense: { minHeight: 56, paddingVertical: space[4] },
+    twoLines: { minHeight: 68 },
+    dense: { minHeight: 60, paddingVertical: 6 },
     alignTop: { alignItems: 'flex-start' },
-    text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 2 },
+    text: { flex: 1, alignSelf: 'stretch', justifyContent: 'center', gap: 1 },
     top: { justifyContent: 'flex-start' },
-    // Starts at the text, like iOS, and runs to the group's edge, which clips it.
-    line: { position: 'absolute', top: -space[12], left: 0, width: 2000, height: 1, backgroundColor: c.hairline },
-    lineDense: { top: -space[4] },
     title: { ...type.rowTitle, color: c.ink },
-    plainTitle: { ...type.body, lineHeight: type.rowTitle.lineHeight, color: c.ink },
+    plainTitle: { ...type.body, ...sys.medium, color: c.ink },
     meta: { ...type.meta, color: c.secondary },
-    status: { marginTop: 2, alignItems: 'flex-start' },
+    status: { marginTop: 1, alignItems: 'flex-start' },
     trailing: { ...type.meta, color: c.secondary, textAlign: 'right', flexShrink: 1, maxWidth: '45%' },
     trailingBox: { flexShrink: 1, maxWidth: '50%', alignItems: 'flex-end' },
     withAction: { flexDirection: 'row', alignItems: 'center' },
-    action: { flexShrink: 0, maxWidth: '55%', paddingEnd: space[16] },
-    footer: { paddingHorizontal: space[16], paddingBottom: space[16] },
-    pair: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space[16], rowGap: 2 },
+    action: { flexShrink: 0, maxWidth: '55%', paddingStart: space[12] },
+    footer: { paddingBottom: space[16] },
+    count: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: 52, paddingVertical: 10 },
+    countLabel: { ...type.body, ...sys.medium, color: c.ink, flex: 1 },
+    pair: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', columnGap: space[16], rowGap: 1 },
     label: { ...type.body, color: c.ink, flexShrink: 1 },
-    value: { ...type.body, color: c.secondary, flexShrink: 1, fontVariant: ['tabular-nums'] },
+    value: { ...type.body, color: c.secondary, flexShrink: 1 },
     valueStrong: { ...sys.bold, color: c.ink },
     track: { width: 50, height: 30, borderRadius: 15, padding: 2 },
     off: { opacity: 0.5 },
     thumb: { width: 26, height: 26, borderRadius: 13, backgroundColor: c.onBlue },
     thumbOn: { marginLeft: 20 },
-    focusAction: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: touch.hit - space[24] },
-    focusLabel: { ...type.meta, ...sys.bold },
   }),
 );

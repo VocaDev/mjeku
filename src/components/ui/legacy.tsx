@@ -1,16 +1,16 @@
-// The v2 components under their old names, so screens that were not rebuilt yet keep working. They already follow the v3
-// rules where they can (no shadow, no stripe, no pill, no outline). Don't use them in new code, and delete each one with
+// The v2 components under their old names, so screens that were not rebuilt yet keep working. They already follow the v4
+// rules where they can (no shadow, no stripe, no pill). Don't use them in new code, and delete each one with
 // its last use. The replacements are in docs/KOMPONENTET.md.
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View, type ColorValue, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
-import { fixed, makeStyles, palettes, radius, space, sys, touch, type, useColors } from '@/theme';
+import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
 import { Button, type ButtonVariant } from './button';
-import { Group, Row } from './group';
+import { FormIcon } from './form-icon';
+import { Row, SurfaceContext } from './group';
 import { Icon, type IconName } from './icon';
-import { PackThumb } from './picture';
 import { AnimatedPressable, usePressScale } from './press';
 import { EmptyState } from './states';
 import { StatusText } from './status-text';
@@ -27,7 +27,7 @@ export function Muted({ children, style }: { children: ReactNode; style?: StyleP
   return <Text style={[st.muted, style]}>{children}</Text>;
 }
 
-/** @deprecated Use `Group` with `Row`s; `HeroCard` for the one hero object of a screen. */
+/** @deprecated Use `Group` with `Row`s; `NowBlock` for the thing to do now. */
 export function Card({
   children,
   footer,
@@ -47,10 +47,12 @@ export function Card({
   const st = useStyles();
   if (!onPress && !onLongPress)
     return (
-      <View style={[st.card, style]}>
-        {children}
-        {footer}
-      </View>
+      <SurfaceContext value="surface">
+        <View style={[st.card, style]}>
+          {children}
+          {footer}
+        </View>
+      </SurfaceContext>
     );
   return (
     <PressableCard
@@ -139,7 +141,7 @@ export function Chip({
   const c = useColors();
   const st = useStyles();
   const tint = color ?? c.ink;
-  const foreground = { [c.ink]: c.page, [c.green]: c.onGreen, [c.blue]: c.onBlue, [c.amber]: c.onAmber, [c.red]: c.onRed }[tint] ?? fixed.white;
+  const foreground = { [c.ink]: c.page, [c.green]: c.onGreen, [c.blue]: c.onBlue, [c.amber]: c.onAmber, [c.red]: c.onRed }[tint] ?? c.surface;
   const { pressStyle, ...pressEvents } = usePressScale();
   return (
     <AnimatedPressable
@@ -158,7 +160,7 @@ export function Chip({
   );
 }
 
-/** @deprecated Use a `Group` of `ValueRow`s with `strong`. */
+/** @deprecated Use a `CountRow`. */
 export function Stat({ value, label, color }: { value: number | string; label: string; color?: string }) {
   const c = useColors();
   const st = useStyles();
@@ -223,7 +225,7 @@ export function Skeleton({ lines = 3 }: { lines?: number }) {
   );
 }
 
-/** @deprecated Use a `Row` with a `PackThumb` in lists, `MedicinePack` at the top of a page. `stripe` and `large` are ignored. */
+/** @deprecated Use a `Row` with a `FormIcon`. `stripe` and `large` are ignored. */
 export function MedLabel({
   name,
   strength,
@@ -252,18 +254,16 @@ export function MedLabel({
 }) {
   const st = useStyles();
   return (
-    <Group>
-      <Row
-        leading={<PackThumb name={name} form={form} />}
+    <Row
+        leading={<FormIcon form={form} />}
         title={`${name} ${strength}`}
-        meta={[rx ? `${form} · Me recetë` : otc ? `${form} · Pa recetë` : form]}
+        meta={[rx ? `${form}, me recetë` : otc ? `${form}, pa recetë` : form]}
         status={note ? <Text style={st.muted}>{note}</Text> : undefined}
         trailing={right}
         action={action}
         onPress={onPress}
         accessibilityLabel={onPress ? `${name} ${strength}` : undefined}
-      />
-    </Group>
+    />
   );
 }
 
@@ -274,7 +274,7 @@ const useStyles = makeStyles((c) =>
       backgroundColor: c.surface,
       borderRadius: radius.group, borderCurve: 'continuous',
       borderWidth: 1,
-      borderColor: c.page === palettes.light.page ? c.surface : c.hairline,
+      borderColor: c.hairline,
       padding: space[16],
       gap: space[8],
     },
@@ -292,7 +292,7 @@ const useStyles = makeStyles((c) =>
       justifyContent: 'center',
     },
     chipText: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1, textAlign: 'center' },
-    stat: { flex: 1, backgroundColor: c.surface, borderRadius: radius.group, borderCurve: 'continuous', padding: space[12] },
+    stat: { flex: 1, backgroundColor: c.surface, borderWidth: 1, borderColor: c.hairline, borderRadius: radius.group, borderCurve: 'continuous', padding: space[12] },
     statValue: { fontSize: 30 },
     listRow: { flexDirection: 'row', alignItems: 'center', gap: space[12], paddingVertical: space[12] },
     rowContent: { flex: 1 },

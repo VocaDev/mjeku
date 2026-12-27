@@ -16,8 +16,7 @@ export function useStackOptions(large = true) {
     headerLargeStyle: { backgroundColor: c.page },
     headerTintColor: c.ink,
     headerTitleStyle: { ...sys.bold, color: c.ink },
-    // No fontSize: the large title keeps the system size (34 pt on iOS).
-    headerLargeTitleStyle: { ...sys.heavy, color: c.ink },
+    headerLargeTitleStyle: { ...sys.bold, fontSize: type.title.fontSize, color: c.ink },
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: c.page },
   };
@@ -73,5 +72,5 @@ export function TopTitle({ title, right, children }: { title: string; right?: Re
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12], minHeight: touch.hit, marginBottom: space[4] },
-  title: { ...type.largeTitle, flex: 1 },
+  title: { ...type.title, flex: 1 },
 });
