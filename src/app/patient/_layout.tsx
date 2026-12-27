@@ -1,15 +1,19 @@
 import { Stack } from 'expo-router';
+import { useContext } from 'react';
 
+import { AccountContext } from '@/auth/account';
 import { useSheetOptions, useStackOptions } from '@/components/nav';
 import { StockAlertBridge } from '@/components/StockAlertBridge';
 
 export default function PatientLayout() {
   const options = useStackOptions(false);
   const sheet = useSheetOptions();
+  const left = useContext(AccountContext);
   return (
     <>
       <StockAlertBridge />
-      <Stack screenOptions={options}>
+      {/* A new key after sign-out: screens that stay open start empty, without what the last person typed. */}
+      <Stack key={left} screenOptions={options}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="medicine/[id]" options={{ title: '' }} />
         <Stack.Screen name="doctor/[id]" options={{ title: '' }} />

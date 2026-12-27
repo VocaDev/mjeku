@@ -33,11 +33,13 @@ export async function askAlertPermission(): Promise<AlertPermissionState> {
 }
 
 const handlers = new Set<(route: string) => void>();
+const open = new Set<Notification>();
 
 export async function showLocalAlert(alert: LocalAlert): Promise<void> {
   if (!supported() || Notification.permission !== 'granted') return;
   try {
     const shown = new Notification(alert.title, { body: alert.body, tag: alert.id });
+    open.add(shown);
     shown.onclick = () => {
       window.focus();
       if (alert.route) handlers.forEach((handler) => handler(alert.route!));
@@ -53,6 +55,11 @@ export function onAlertOpened(handler: (route: string) => void): () => void {
   return () => {
     handlers.delete(handler);
   };
+}
+
+export async function clearShownAlerts(): Promise<void> {
+  open.forEach((shown) => shown.close());
+  open.clear();
 }
 
 export async function remotePushToken(): Promise<{ token: string; platform: PushPlatform } | undefined> {

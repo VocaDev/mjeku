@@ -1,0 +1,148 @@
+// The Supabase layer against a fake client: what each call sends, what it returns and which error code a failure gets.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const { createSupabaseApi } = await import('../src/data/supabase-api.ts');
+const { DataError } = await import('../src/data/data-contract.ts');
+const { attempt, errorMessage, toFailure } = await import('../src/lib/errors.ts');
+const online = await import('../src/lib/online.ts');
+
+const ok = (data) => ({ data, error: null, status: 200 });
+const fail = (error, status = 400) => ({ data: null, error: { message: '', ...error }, status });
+
+/** A client that records every RPC and answers from `answers` (a value, or a function of the parameters). */
+function setup(answers = {}, { signedIn = true } = {}) {
+  const calls = [];
+  const session = signedIn ? { user: { id: 'u1' } } : null;
+  const client = {
+    async rpc(name, params) {
+      calls.push([name, params]);
+      const answer = answers[name];
+      return typeof answer === 'function' ? answer(params) : answer ?? ok(null);
+    },
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signInWithPassword: async () => answers.signIn,
+      signOut: async () => ({ error: null }),
+    },
+  };
+  return { api: createSupabaseApi(() => client), calls };
+}
+
+const rejectsWith = (promise, code) =>
+  assert.rejects(promise, (error) => error instanceof DataError && error.code === code);
+
+const RESERVE = { medId: 'm1', pharmacyId: 'ph1', forWhom: 'self' };
+
+test('server errors become the app codes', async (t) => {
+  const cases = [
+    ['limit-reached', fail({ code: 'P0001', message: 'limit-reached' })],
+    ['not-signed-in', fail({ message: 'JWT expired', code: 'PGRST303' }, 401)],
+    ['not-allowed', fail({ code: '42501', message: 'permission denied' }, 403)],
+    ['network', fail({ message: 'TypeError: Network request failed' }, 0)],
+    ['unknown', fail({ code: 'XX000', message: 'boom' }, 500)],
+  ];
+  for (const [code, answer] of cases) {
+    await t.test(code, async () => {
+      const { api } = setup({ reserve: answer });
+      await rejectsWith(api.reserve(RESERVE), code);
+    });
+  }
+  await t.test('a request that throws', async () => {
+    const { api } = setup({ reserve: () => { throw new TypeError('Failed to fetch'); } });
+    await rejectsWith(api.reserve(RESERVE), 'network');
+  });
+  await t.test('an unconfirmed email at sign-in', async () => {
+    const { api } = setup({ signIn: { data: { session: null }, error: { code: 'email_not_confirmed', message: 'x' } } });
+    await rejectsWith(api.signIn({ email: 'a@b.test', password: 'secret1' }), 'confirm-email');
+  });
+});
+
+test('reservations send the right parameters and pass refusals through', async () => {
+  const row = { id: 'r1', status: 'pending' };
+  const { api, calls } = setup({ reserve: ok(row), confirm_reservation: ok('no-stock'), cancel_reservation: ok('ok'), hand_over_reservation: ok('ok') });
+  assert.deepEqual(await api.reserve(RESERVE), row);
+  assert.deepEqual(calls.at(-1), ['reserve', { p_med_id: 'm1', p_pharmacy_id: 'ph1', p_for_whom: 'self' }]);
+  assert.equal(await api.confirmReservation('r1'), 'no-stock');
+  assert.equal(await api.cancelReservation('r1'), 'ok');
+  const sent = calls.length;
+  assert.equal(await api.handOverReservation('r1', '  '), 'not-allowed');
+  assert.equal(calls.length, sent, 'no code, no request');
+  await api.handOverReservation('r1', ' 1234 ');
+  assert.deepEqual(calls.at(-1), ['hand_over_reservation', { p_id: 'r1', p_code: '1234' }]);
+});
+
+test('a guest is told to sign in without asking the server', async () => {
+  const { api, calls } = setup({}, { signedIn: false });
+  await rejectsWith(api.reserve(RESERVE), 'not-signed-in');
+  await rejectsWith(api.setStock('ph1', 'm1', 2), 'not-signed-in');
+  await rejectsWith(api.cancelAppointment('a1'), 'not-signed-in');
+  assert.deepEqual(await api.listPatientReservations(), []);
+  assert.deepEqual(calls, []);
+});
+
+test('stock writes return the new quantity', async () => {
+  const { api, calls } = setup({
+    set_stock: ok(4),
+    adjust_stock: (params) => ok(params.p_delta === 1 ? 5 : null),
+    get_stock: ok([{ medId: 'm1', qty: 4, updatedAt: null }]),
+  });
+  assert.equal(await api.setStock('ph1', 'm1', 4.9), 4);
+  assert.deepEqual(calls.at(-1), ['set_stock', { p_pharmacy_id: 'ph1', p_med_id: 'm1', p_qty: 4 }]);
+  assert.equal(await api.adjustStock('ph1', 'm1', 1), 5);
+  await rejectsWith(api.adjustStock('ph1', 'm1', -1), 'not-allowed');
+  await rejectsWith(api.adjustStock('ph1', 'm1', 0.5), 'unknown');
+  assert.deepEqual(await api.getStock('ph1'), [{ medId: 'm1', qty: 4 }]);
+});
+
+test('appointment calls map their answers', async () => {
+  const appointment = { id: 'a1', start: 1 };
+  const { api, calls } = setup({
+    book_appointment: (params) => ok(params.p_start === 1 ? { ok: true, appointment } : { ok: false, reason: 'slot-taken' }),
+    list_patient_appointments: ok([{ id: 'a1', doctor: { id: 'd1', latitude: 42.89, longitude: 20.86 } }]),
+    cancel_appointment: ok('not-allowed'),
+    add_time_off: ok({ ok: false, reason: 'has-appointments' }),
+    list_free_slots: ok([1, 'x', 2]),
+  });
+  assert.deepEqual(await api.bookAppointment({ doctorId: 'd1', start: 1, reason: 'r' }), { ok: true, appointment });
+  assert.deepEqual(calls.at(-1), ['book_appointment', { p_doctor_id: 'd1', p_start: 1, p_reason: 'r' }]);
+  assert.deepEqual(await api.bookAppointment({ doctorId: 'd1', start: 2, reason: 'r' }), { ok: false, reason: 'slot-taken' });
+  assert.equal((await api.listPatientAppointments())[0].doctor.id, 'd1');
+  assert.equal(await api.cancelAppointment('a1'), 'not-allowed');
+  assert.deepEqual(await api.addTimeOff('d1', 1, 2), { ok: false, reason: 'has-appointments' });
+  assert.deepEqual(await api.listFreeSlots('d1', 0), [1, 2]);
+});
+
+test('attempt() gives every failed write an Albanian message and never throws', async () => {
+  const limit = await attempt(() => Promise.reject(new DataError('limit-reached')));
+  assert.deepEqual(limit, { ok: false, code: 'limit-reached', message: errorMessage('limit-reached') });
+  assert.equal((await attempt(async () => 'not-allowed')).code, 'not-allowed');
+  assert.equal((await attempt(async () => ({ ok: false, reason: 'not-allowed' }))).code, 'not-allowed');
+  assert.deepEqual(await attempt(async () => 'no-stock'), { ok: true, value: 'no-stock' });
+  assert.deepEqual(toFailure(new Error('relation does not exist')), { code: 'unknown', message: errorMessage('unknown') });
+  for (const code of ['limit-reached', 'not-signed-in', 'not-allowed', 'network', 'unknown', 'confirm-email']) {
+    assert.ok(errorMessage(code).length > 10, code);
+  }
+});
+
+test('a failed request marks the app offline and the next answer brings it back', async () => {
+  const real = globalThis.fetch;
+  let reconnects = 0;
+  const stop = online.onReconnect(() => reconnects++);
+  try {
+    globalThis.fetch = async () => { throw Object.assign(new Error('cancelled'), { name: 'AbortError' }); };
+    await assert.rejects(online.trackedFetch('https://example.test'));
+    assert.equal(online.isOnline(), true);
+    globalThis.fetch = async () => { throw new TypeError('Network request failed'); };
+    await assert.rejects(online.trackedFetch('https://example.test'));
+    assert.equal(online.isOnline(), false);
+    globalThis.fetch = async () => new Response('', { status: 500 });
+    await online.trackedFetch('https://example.test');
+    assert.equal(online.isOnline(), true);
+    assert.equal(reconnects, 1);
+  } finally {
+    globalThis.fetch = real;
+    stop();
+  }
+});

@@ -17,7 +17,7 @@ import type { AlertPermissionState, LocalAlert } from './alertPush.types';
 
 export type { AlertPermission, AlertPermissionState, LocalAlert } from './alertPush.types';
 
-/** The Android channel the notifications go to. The name is what the person sees in the phone's settings. */
+/** The Android channel the notifications go to, for every role. Its name is what the person sees in the settings. */
 const CHANNEL_ID = 'stock';
 
 let ready = false;
@@ -38,8 +38,8 @@ async function setup() {
   if (Platform.OS === 'android') {
     // The channel has to exist before the permission prompt on Android 13 and later.
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Barnat e ruajtura',
-      description: 'Kur një bar i ruajtur ka në stok afër teje.',
+      name: 'Njoftimet',
+      description: 'Rezervimet, kërkesat, terminet dhe barnat e ruajtura.',
       importance: AndroidImportance.DEFAULT,
     });
   }
@@ -99,14 +99,28 @@ export function onAlertOpened(handler: (route: string) => void): () => void {
   // The notification that opened the app from closed counts once, not every time a screen mounts again.
   if (!coldStartHandled) {
     coldStartHandled = true;
-    const first = routeOf(Notifications.getLastNotificationResponse());
-    if (first) handler(first);
+    try {
+      const first = routeOf(Notifications.getLastNotificationResponse());
+      if (first) handler(first);
+    } catch {
+      // Not available on this platform; taps while the app runs still arrive below.
+    }
   }
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
     const route = routeOf(response);
     if (route) handler(route);
   });
   return () => subscription.remove();
+}
+
+/** Removes what the app has put on the phone, so the next person signed in here doesn't read it. */
+export async function clearShownAlerts(): Promise<void> {
+  try {
+    Notifications.clearLastNotificationResponse();
+    await Notifications.dismissAllNotificationsAsync();
+  } catch {
+    // Nothing to clear, or not supported here.
+  }
 }
 
 /** The Expo push token of this phone, or nothing (simulator, no EAS project id, no permission, no network). */
