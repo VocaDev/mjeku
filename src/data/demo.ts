@@ -266,9 +266,10 @@ export function reserve(input: {
   patientName: string;
   forWhom: 'self' | 'other';
 }): Reservation {
-  // Like the server: hours in another format do not say when the pharmacy is closed.
-  const hours = openStatus(byId(state.pharmacies, input.pharmacyId)?.hours ?? '', new Date());
-  if (hours.known && !hours.open) throw new DataError('pharmacy-closed');
+  // Like the server: a pharmacy on duty is open at any hour, and hours in another format do not say when it is closed.
+  const pharmacy = byId(state.pharmacies, input.pharmacyId);
+  const hours = openStatus(pharmacy?.hours ?? '', new Date());
+  if (!pharmacy?.onDuty && hours.known && !hours.open) throw new DataError('pharmacy-closed');
   const reservation: Reservation = {
     ...input,
     id: uid('r'),
