@@ -1,10 +1,9 @@
 // Native navigation chrome: large-title headers, tab stacks and sheet presentation.
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
-import { Title } from '@/components/ui';
-import { space, sys, touch, useColors } from '@/theme';
+import { radius, space, sys, touch, type, useColors } from '@/theme';
 
 /** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. */
 export function useStackOptions(large = true) {
@@ -13,14 +12,14 @@ export function useStackOptions(large = true) {
     headerLargeTitleEnabled: large,
     headerShadowVisible: false,
     headerLargeTitleShadowVisible: false,
-    headerStyle: { backgroundColor: c.paper },
-    headerLargeStyle: { backgroundColor: c.paper },
+    headerStyle: { backgroundColor: c.page },
+    headerLargeStyle: { backgroundColor: c.page },
     headerTintColor: c.ink,
     headerTitleStyle: { ...sys.bold, color: c.ink },
     // No fontSize: the large title keeps the system size (34 pt on iOS).
     headerLargeTitleStyle: { ...sys.heavy, color: c.ink },
     headerBackButtonDisplayMode: 'minimal' as const,
-    contentStyle: { backgroundColor: c.paper },
+    contentStyle: { backgroundColor: c.page },
   };
 }
 
@@ -31,9 +30,9 @@ export function useSheetOptions() {
     presentation: 'formSheet' as const,
     sheetAllowedDetents: 'fitToContents' as const,
     sheetGrabberVisible: true,
-    sheetCornerRadius: 28,
+    sheetCornerRadius: radius.sheet,
     headerShown: false,
-    contentStyle: { backgroundColor: c.card },
+    contentStyle: { backgroundColor: c.surface },
   };
 }
 
@@ -52,6 +51,7 @@ export function LargeTitle({ title, right }: { title: string; right?: ReactNode 
  * the web a large in-page title with the same action on its right. `children` sit right under the title.
  */
 export function TopTitle({ title, right, children }: { title: string; right?: ReactNode; children?: ReactNode }) {
+  const c = useColors();
   if (Platform.OS === 'ios') {
     return (
       <>
@@ -63,9 +63,7 @@ export function TopTitle({ title, right, children }: { title: string; right?: Re
   return (
     <>
       <View style={styles.row}>
-        <View style={styles.title}>
-          <Title>{title}</Title>
-        </View>
+        <Text style={[styles.title, { color: c.ink }]} maxFontSizeMultiplier={1.3} accessibilityRole="header">{title}</Text>
         {right}
       </View>
       {children}
@@ -74,6 +72,6 @@ export function TopTitle({ title, right, children }: { title: string; right?: Re
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12], minHeight: touch.min },
-  title: { flex: 1, flexShrink: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12], minHeight: touch.hit, marginBottom: space[4] },
+  title: { ...type.largeTitle, flex: 1 },
 });
