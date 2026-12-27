@@ -12,6 +12,7 @@ import type {
   AppointmentDetail,
   BookInput,
   BookResult,
+  RescheduleResult,
   BroadcastInput,
   ConfirmResult,
   Credentials,
@@ -338,6 +339,11 @@ async function bookAppointment(input: BookInput): Promise<BookResult> {
   return demo.bookAppointment(input);
 }
 
+/** The patient moves an appointment to another free slot of the same doctor. When it can't, the old time stays. */
+async function rescheduleAppointment(id: string, start: number): Promise<RescheduleResult> {
+  return demo.rescheduleAppointment(id, start);
+}
+
 /** The days and hours a doctor works, and how long an appointment lasts. */
 async function getWorkingHours(doctorId: string): Promise<WorkingHours | null> {
   return demo.byId(demo.getState().doctors, doctorId)?.workingHours ?? null;
@@ -662,6 +668,7 @@ export const demoApi = {
   getDoctor,
   listFreeSlots,
   bookAppointment,
+  rescheduleAppointment,
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,

@@ -38,6 +38,13 @@ export function bookingLabel(start: number) {
   return `Cakto ${dayPhrase(start)}, ${hhmm(start)}`;
 }
 
+export function moveLabel(start: number) {
+  return `Zhvendose ${dayPhrase(start)}, ${hhmm(start)}`;
+}
+
+/** The appointment that is being moved, as route parameters: its id and the time it has now. */
+export type MoveParams = { move?: string; from?: string };
+
 export function SlotGrid({
   slots, selected, onSelect, doctorName,
 }: {

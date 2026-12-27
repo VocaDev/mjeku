@@ -17,8 +17,8 @@ import {
 } from '@/components/ui';
 import {
   cancelAppointment, cancelReservation, closeRequest, isOpenReservation, listPatientAppointments,
-  listPatientRequests, listPatientReservations, type ActionResult, type AppointmentDetail,
-  type PatientRequest, type ReservationDetail,
+  listPatientRequests, listPatientReservations, RESCHEDULE_NOTICE_MS, type ActionResult, type AppointmentDetail,
+  startOfDay, type PatientRequest, type ReservationDetail,
 } from '@/data/api';
 import { dayLabel, hhmm, km, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -78,7 +78,7 @@ function MineList({ patientId }: { patientId: string }) {
             {ready.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
             {pending.map((r) => <ReservationCard key={r.id} reservation={r} onChanged={refresh} />)}
             {activeRequests.map((r) => <RequestCard key={r.id} request={r} coords={coords} onChanged={refresh} />)}
-            {upcoming.map((a) => <AppointmentCard key={a.id} appointment={a} upcoming onChanged={refresh} />)}
+            {upcoming.map((a) => <AppointmentCard key={a.id} appointment={a} upcoming movable={a.start - now >= RESCHEDULE_NOTICE_MS} onChanged={refresh} />)}
             <SavedMedicinesSection items={saved.items} />
             {!hasActive && !saved.items.length ? (
               <>
@@ -222,9 +222,11 @@ function RequestCard({ request: r, coords, onChanged }: {
   );
 }
 
-function AppointmentCard({ appointment: a, upcoming, onChanged }: {
+function AppointmentCard({ appointment: a, upcoming, movable, onChanged }: {
   appointment: AppointmentDetail;
   upcoming?: boolean;
+  /** Still early enough to choose another time. */
+  movable?: boolean;
   onChanged: () => Promise<void>;
 }) {
   const c = useColors();
@@ -262,8 +264,19 @@ function AppointmentCard({ appointment: a, upcoming, onChanged }: {
           ) : null}
           <CancelControls confirm={confirm} label="Anulo terminin" question="Ta anulosh terminin?"
             errorText="Termini nuk u anulua. Provo përsëri."
-            leading={<Button label="Në kalendar" small variant="ghost" style={st.action}
-              icon={<Icon ios="calendar.badge.plus" md="calendar_add_on" size={20} />} onPress={calendar} />} />
+            leading={(
+              <>
+                {movable ? (
+                  <Button label="Ndrysho orën" small variant="ghost" style={st.action}
+                    onPress={() => router.push({
+                      pathname: '/patient/doctor/[id]',
+                      params: { id: a.doctorId, day: String(startOfDay(a.start)), move: a.id, from: String(a.start) },
+                    })} />
+                ) : null}
+                <Button label="Në kalendar" small variant="ghost" style={st.action}
+                  icon={<Icon ios="calendar.badge.plus" md="calendar_add_on" size={20} />} onPress={calendar} />
+              </>
+            )} />
         </>
       ) : undefined}>
       <View style={st.heading}>
