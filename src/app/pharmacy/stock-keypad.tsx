@@ -98,7 +98,7 @@ function QuantityForm({ line, adding, close }: { line: StockLine; adding: boolea
     <>
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
-          <PharmacyMedicine>{line.medicine.name} {line.medicine.strength}</PharmacyMedicine>
+          <PharmacyMedicine medicine={line.medicine} />
           <Muted>Tani: {line.qty} kuti</Muted>
         </View>
         {change !== 0 && <ChangePill change={change} />}

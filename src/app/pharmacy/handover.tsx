@@ -85,7 +85,7 @@ export default function Handover() {
       <Title style={{ textAlign: 'center' }}>Kodi i pacientit</Title>
       {target && !match ? (
         <PharmacyLabel stripe={c.green}>
-          <PharmacyMedicine>{target.medicine.name} {target.medicine.strength}</PharmacyMedicine>
+          <PharmacyMedicine medicine={target.medicine} />
           <Muted>{target.patientName}</Muted>
         </PharmacyLabel>
       ) : null}
@@ -110,7 +110,7 @@ export default function Handover() {
                   </Text>
                 </View>
                 <PharmacyLabel stripe={c.green}>
-                  <PharmacyMedicine>{match.medicine.name} {match.medicine.strength}</PharmacyMedicine>
+                  <PharmacyMedicine medicine={match.medicine} />
                   <Muted>{match.patientName} · rezervuar {hhmm(match.createdAt)}</Muted>
                 </PharmacyLabel>
                 {rxStatus(match.medicine) === 'yes' && <Notice tone="warn" text="Me recetë: kontrolloni recetën para dorëzimit." />}

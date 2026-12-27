@@ -8,7 +8,7 @@ import { useAccountScreen } from '@/auth/gate';
 import { MedicinePack } from '@/components/MedicinePack';
 import { SaveButton } from '@/components/SaveButton';
 import { SheetFrame } from '@/components/SheetFrame';
-import { Button, Divider, Empty, ErrorState, Icon, Muted, Pill, SheetBody, Skeleton, StockPill, Title } from '@/components/ui';
+import { Button, Divider, Empty, ErrorState, formLabel, Icon, Muted, Pill, SheetBody, Skeleton, StockPill, Title } from '@/components/ui';
 import { getMedicine, pharmaciesWithMedicine, rxStatus, setSavedMedicine, type Medicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
@@ -147,7 +147,7 @@ function Facts({ med }: { med: Medicine }) {
   const st = useStyles();
   const rows: [string, string | undefined][] = [
     ['Lënda vepruese', med.substances?.join(' + ')],
-    ['Forma dhe paketimi', med.form],
+    ['Forma dhe paketimi', formLabel(med.form)],
     ['Prodhuesi', med.manufacturer],
     ['Vendi', med.country],
     ['Recetë', { yes: 'Vetëm me recetë', no: 'Pa recetë', unknown: 'Pyet farmacistin' }[rxStatus(med)]],

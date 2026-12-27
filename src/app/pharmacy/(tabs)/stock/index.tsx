@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { TopTitle } from '@/components/nav';
 import { FlashRow, TickNumber } from '@/components/motion';
 import { PharmacyLabel, usePharmacyWork } from '@/components/PharmacyActions';
-import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton } from '@/components/ui';
+import { Button, Chip, Empty, ErrorState, FormIcon, formLabel, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton } from '@/components/ui';
 import { getStock, type StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
@@ -173,8 +173,11 @@ function StockRow({ line, receiving, onEdit, onStep }: {
             accessibilityLabel={receiving ? 'Shto kuti për ' + medicine.name : 'Historiku për ' + medicine.name}
             onPress={receiving ? onEdit : history}
             style={({ pressed }) => [styles.medicineTarget, pressed && { backgroundColor: c.card2 }]}>
-            <Text maxFontSizeMultiplier={1.4} style={[type.medName, { fontSize: 18, color: c.ink }]}>{medicine.name}</Text>
-            <Muted>{medicine.strength}{status && <Text style={{ color: tone }}> · {status}</Text>}</Muted>
+            <FormIcon form={medicine.form} size={36} />
+            <View style={{ flex: 1 }}>
+              <Text maxFontSizeMultiplier={1.4} style={[type.medName, { fontSize: 18, color: c.ink }]}>{medicine.name} {medicine.strength}</Text>
+              <Muted>{formLabel(medicine.form)}{status && <Text style={{ color: tone }}> · {status}</Text>}</Muted>
+            </View>
           </Pressable>
           {receiving ? (
             <Button label="Shto kuti" small variant="ghost" onPress={onEdit} />
@@ -220,5 +223,5 @@ const styles = StyleSheet.create({
   search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, borderCurve: 'continuous', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { ...type.body, flex: 1, minHeight: touch.primary - 3, paddingVertical: 8 },
   webInput: { outlineWidth: 0 },
-  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 112, minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
+  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 156, minHeight: touch.min, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderCurve: 'continuous' },
 });

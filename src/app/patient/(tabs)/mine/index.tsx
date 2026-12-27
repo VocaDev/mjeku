@@ -12,7 +12,7 @@ import { SavedMedicinesSection } from '@/components/SavedMedicines';
 import { AppointmentPill, ReservationPill } from '@/components/status';
 import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
 import {
-  BigNumber, Body, Button, Card, Divider, Empty, ErrorState, Icon, LinkText, MedLabel,
+  BigNumber, Body, Button, Card, Divider, Empty, ErrorState, FormIcon, formLabel, Icon, LinkText, MedLabel,
   Muted, Notice, Pill, Screen, Skeleton,
 } from '@/components/ui';
 import {
@@ -147,7 +147,13 @@ function ReservationCard({ reservation: r, onChanged }: {
           errorText="Rezervimi nuk u anulua. Provo përsëri." />
       ) : undefined}>
       <View style={st.heading}>
-        <Text style={st.medicine} maxFontSizeMultiplier={1.4}>{medicine.name} {medicine.strength}</Text>
+        <View style={st.withForm}>
+          <FormIcon form={medicine.form} />
+          <View style={st.formText}>
+            <Text style={st.medicine} maxFontSizeMultiplier={1.4}>{medicine.name} {medicine.strength}</Text>
+            <Muted>{formLabel(medicine.form)}</Muted>
+          </View>
+        </View>
         <ReservationPill status={r.status} />
       </View>
       <Muted>{pharmacy.name}</Muted>
@@ -358,6 +364,8 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   screen: { flex: 1 },
   striped: { borderLeftWidth: 8, gap: space[4] },
   heading: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: space[8] },
+  withForm: { flexDirection: 'row', alignItems: 'center', gap: space[12], flexShrink: 1 },
+  formText: { flexShrink: 1 },
   medicine: { ...type.medName, color: c.ink, flexShrink: 1 },
   itemTitle: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
   tear: { height: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.line, backgroundColor: 'transparent', marginVertical: space[4] },

@@ -49,7 +49,7 @@ export default function PharmacyReservations() {
             <PharmacyReservationCard key={r.id} reservation={r} now={now} manage />
           ) : (
             <PharmacyLabel key={r.id} stripe={r.status === 'picked' ? c.green : c.field}>
-              <PharmacyMedicine>{r.medicine.name} {r.medicine.strength}</PharmacyMedicine>
+              <PharmacyMedicine medicine={r.medicine} />
               <Muted>{r.patientName} · {hhmm(r.closedAt ?? r.createdAt)}</Muted>
               <Pill label={statuses[r.status]} color={c.muted} bg={c.card2} />
             </PharmacyLabel>

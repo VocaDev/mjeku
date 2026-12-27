@@ -92,7 +92,7 @@ Kur `block` mungon, `bar` bie vetë mbi të bardhë. Shiriti i statusit merr ngj
 
 | Komponenti | Props | Për çka |
 |---|---|---|
-| `Screen` | `bar`, `block`, `tone` (`green`, `blue`), `large`, `header`, `refreshing`, `onRefresh` | Trupi. `tone="blue"` te mjeku |
+| `Screen` | `bar`, `block`, `tone` (`green`, `blue`), `large`, `header`, `refreshing`, `onRefresh`, `avoidKeyboard` | Trupi. `tone="blue"` te mjeku. `avoidKeyboard` kur ka fushë teksti (iOS) |
 | `TopBar` | `title`, `onPress`, `expanded`, `accessibilityLabel`, `right` | Rreshti i parë: vendi, barnatorja, data. Me `onPress` merr shigjetë |
 | `TopTitle` (nav) | `title`, `right`, `children` | Titulli i një skede. Në iOS bëhet titull i madh native |
 | `Title` | `style` | Titulli 30 i një flete, ose i ballinës pa bllok |
@@ -181,6 +181,8 @@ Ka edhe një `SwitchRow` të vjetër te `@/components/SwitchRow`. Përdor këtë
 - `formLabel(form)`: "Stilolaps", "20 tableta". Shkruaje gjithmonë pranë vizatimit: lexuesi i ekranit nuk e sheh vizatimin.
 - `formKey(form)`: çelësi i vizatimit. Fiton pjesa më e gjatë që gjendet në emër: "pluhur për injeksion" është injeksion, jo qeskë. E panjohura merr një kuti.
 - 13 vizatimet: `tablete`, `kapsule`, `shurup`, `injeksion`, `stilolaps`, `inhalator`, `sprej`, `krem`, `supozitor`, `qeske`, `pika-sy`, `flaster`, `panjohur`. Formë e re në katalog: shto një rresht te `NAMES` në `src/components/ui/forms.ts`.
+- Pikat për veshë e për hundë, shamponi, garza dhe format e tjera pa vizatim të vetin marrin kutinë. Mos u jep shishen me lugë: ajo thotë "pihet".
+- Te barnatorja, `PharmacyMedicine` (`@/components/PharmacyActions`, me `medicine`) i shkruan bashkë vizatimin, emrin dhe formën.
 - `MedicinePack` (`@/components/MedicinePack`) tregon foton kur ka `imageUrl`, përndryshe vizatimin. Për krye të faqes së barit.
 
 ## Fjalët e gatshme
@@ -290,7 +292,7 @@ Një qelizë për vizitë. `state`: `done` (gri), `now` (blu e plotë), `booked`
 
 `<QrCode value={…} />` është vendi i vetëm ku vizatohet QR-ja. Merr `pickupQrPayload(reservation)`, ose `null`: atëherë s'del asgjë dhe mbetet kodi me katër shifra. **Kurrë kod i sajuar.**
 
-Tani `CAN_DRAW_QR` është `false`, se `react-native-qrcode-svg` ende s'është në projekt. Kur të vijë, ndryshohet vetëm `src/components/ui/qr-code.tsx`: rreshtat janë gati në krye të skedarit. Ekrani që e përmend QR-në me fjalë a ikonë e pyet më parë `CAN_DRAW_QR`.
+E vizaton `react-native-qrcode-svg`, i errët mbi të bardhë. Vendose gjithmonë brenda `<Ground on="panel">` me së paku 20 hapësirë përreth: sfondi mbetet i bardhë edhe në errësirë, dhe pa atë hapësirë skaneri nuk e lexon. Rezervimet pa `pickupToken` nuk kanë QR. Ekrani që e përmend QR-në me fjalë a ikonë e pyet më parë `CAN_DRAW_QR`.
 
 ## Sfondet
 

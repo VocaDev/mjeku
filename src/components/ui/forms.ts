@@ -10,13 +10,15 @@ const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0
 /** A piece of the official form name -> its drawing. The longest piece found in the name wins. */
 const NAMES: [string, FormKey][] = ([
   ['tablet', 'tablete'],
+  ['pastil', 'tablete'],
   ['kapsul', 'kapsule'],
   ['shurup', 'shurup'],
   ['suspension oral', 'shurup'],
   ['tretësirë orale', 'shurup'],
   ['pika orale', 'shurup'],
-  ['pika për veshë', 'shurup'],
-  ['pika për hundë', 'shurup'],
+  // Not the bottle with the spoon: these are never swallowed.
+  ['pika për veshë', 'panjohur'],
+  ['pika për hundë', 'panjohur'],
   ['stilolaps', 'stilolaps'],
   ['injeksion', 'injeksion'],
   ['infuzion', 'injeksion'],

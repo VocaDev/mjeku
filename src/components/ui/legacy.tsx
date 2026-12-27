@@ -9,6 +9,7 @@ import { haptic } from '@/lib/haptics';
 import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
 import { Button, type ButtonVariant } from './button';
 import { FormIcon } from './form-icon';
+import { formLabel } from './forms';
 import { Row, SurfaceContext } from './group';
 import { Icon, type IconName } from './icon';
 import { AnimatedPressable, usePressScale } from './press';
@@ -257,7 +258,7 @@ export function MedLabel({
     <Row
         leading={<FormIcon form={form} />}
         title={`${name} ${strength}`}
-        meta={[rx ? `${form}, me recetë` : otc ? `${form}, pa recetë` : form]}
+        meta={[formLabel(form) + (rx ? ', me recetë' : otc ? ', pa recetë' : '')]}
         status={note ? <Text style={st.muted}>{note}</Text> : undefined}
         trailing={right}
         action={action}

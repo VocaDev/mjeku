@@ -1,13 +1,13 @@
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { verificationKey } from '@/components/admin/keys';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { listVerifications } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
-import { radius, touch, type, useColors } from '@/theme';
+import { touch, type, useColors } from '@/theme';
 
 const TABS = [
   { name: '(home)', title: 'Paneli', sf: 'square.grid.2x2', md: 'dashboard' },
@@ -40,11 +40,7 @@ export default function AdminTabs() {
             title,
             tabBarBadge: name === 'verify' && waiting ? waiting : undefined,
             tabBarAccessibilityLabel: name === 'verify' && waiting ? `Verifiko, ${waiting} në pritje` : title,
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: c.amberSoft }]}>
-                <Icon ios={sf} md={md} color={focused ? c.amberText : c.muted} />
-              </View>
-            ),
+            tabBarIcon: ({ focused }) => <Icon ios={sf} md={md} color={focused ? c.greenText : c.muted} />,
           }} />
         ))}
       </Tabs>
@@ -53,11 +49,11 @@ export default function AdminTabs() {
 
   return (
     <NativeTabs
-      tintColor={c.amberText}
-      iconColor={{ default: c.muted, selected: c.amberText }}
+      tintColor={c.greenText}
+      iconColor={{ default: c.muted, selected: c.greenText }}
       labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
       backgroundColor={c.card}
-      indicatorColor={c.amberSoft}
+      disableIndicator
       badgeBackgroundColor={c.red}
       badgeTextColor={c.onRed}
       minimizeBehavior="never">
@@ -74,5 +70,4 @@ export default function AdminTabs() {
 
 const styles = StyleSheet.create({
   item: { minHeight: touch.min, minWidth: touch.min },
-  icon: { width: 56, height: 32, borderRadius: radius.pill, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

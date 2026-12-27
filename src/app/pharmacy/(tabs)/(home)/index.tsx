@@ -63,11 +63,11 @@ export default function PharmacyDashboard() {
         <Collapse key={r.id} collapsed={pending.has(requestKey(r.id))}>
           <PharmacyLabel stripe={c.amber}>
             <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-              <PharmacyMedicine>{r.medicine.name}</PharmacyMedicine>
+              <PharmacyMedicine medicine={r.medicine} />
               {rxStatus(r.medicine) === 'yes' && <Pill label="Recetë" color={c.amberText} bg={c.amberSoft} />}
               {rxStatus(r.medicine) === 'unknown' && <Pill label="Recetë?" color={c.muted} bg={c.card2} />}
             </View>
-            <Muted>{[r.medicine.strength, r.medicine.form, timeAgo(r.createdAt), km(r.km)].filter(Boolean).join(' · ')}</Muted>
+            <Muted>{[timeAgo(r.createdAt), km(r.km)].filter(Boolean).join(' · ')}</Muted>
             <Muted style={r.inStock === 0 ? { color: c.amberText } : undefined}>
               {r.inStock === 0 ? 'Sipas stokut: 0. Shiko raftin.' : 'Sipas stokut: ' + r.inStock + ' kuti.'}
             </Muted>
@@ -89,7 +89,7 @@ export default function PharmacyDashboard() {
       {answered.map((r) => (
         <PharmacyLabel key={r.id} stripe={r.myAnswer === 'has' ? c.green : c.field}>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <PharmacyMedicine>{r.medicine.name}</PharmacyMedicine>
+            <PharmacyMedicine medicine={r.medicine} />
             <Pill label={r.myAnswer === 'has' ? 'E kemi' : 'Nuk e kemi'}
               color={r.myAnswer === 'has' ? c.greenText : c.muted} bg={r.myAnswer === 'has' ? c.greenSoft : c.card2} />
           </View>

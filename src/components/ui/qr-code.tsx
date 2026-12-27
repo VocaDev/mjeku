@@ -1,19 +1,26 @@
-// The one place where the QR is drawn. `react-native-qrcode-svg` comes with PR #17. Once it is in package.json, change this
-// file only (the ticket already leaves the right place for it):
-//
-//   import QR from 'react-native-qrcode-svg';
-//   export const CAN_DRAW_QR = true;
-//   … return value ? <View …><QR value={value} size={size} ecl="M" color={QR_INK} backgroundColor="#FFFFFF" /></View> : null;
+// The one place where the QR is drawn.
+import { View } from 'react-native';
+import QR from 'react-native-qrcode-svg';
 
-/** False until the library is here. A screen that mentions the QR asks this first. */
-export const CAN_DRAW_QR: boolean = false;
+import { useColors } from '@/theme';
 
-/** Shows nothing without a value, and nothing while it can't be drawn. Never a made-up code. */
-export function QrCode({ value }: {
-  /** `pickupQrPayload(reservation)`, or null when this person may not show it. */
+/** A screen that mentions the QR asks this first. */
+export const CAN_DRAW_QR: boolean = true;
+
+/**
+ * Shows nothing without a value. Never a made-up code. Put it on `<Ground on="panel">`, which is white in the dark too: a
+ * scanner needs dark on light and an empty edge around it.
+ */
+export function QrCode({ value, size = 188 }: {
+  /** `pickupQrPayload(reservation)`, or null when there is none. */
   value: string | null;
   size?: number;
 }) {
+  const c = useColors();
   if (!value || !CAN_DRAW_QR) return null;
-  return null;
+  return (
+    <View style={{ alignSelf: 'center' }} accessible role="img" accessibilityLabel="Kodi QR i marrjes">
+      <QR value={value} size={size} ecl="M" color={c.ink} backgroundColor={c.page} />
+    </View>
+  );
 }

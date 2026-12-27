@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { usePatient } from '@/auth/AuthContext';
@@ -46,9 +46,7 @@ export default function PatientTabs() {
             tabBarBadge: name === 'mine' && badge ? badge : undefined,
             // Doctors are the blue part of the app, like in the mockups; the other tabs are green.
             tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: name === 'doctors' ? c.blueSoft : c.greenSoft }]}>
-                <Icon ios={sf} md={md} color={focused ? (name === 'doctors' ? c.blueText : c.greenText) : c.muted} />
-              </View>
+              <Icon ios={sf} md={md} color={focused ? (name === 'doctors' ? c.blueText : c.greenText) : c.muted} />
             ),
           }} />
         ))}
@@ -62,7 +60,7 @@ export default function PatientTabs() {
       iconColor={{ default: c.muted, selected: c.greenText }}
       labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
       backgroundColor={c.card}
-      indicatorColor={c.greenSoft}
+      disableIndicator
       badgeBackgroundColor={c.red}
       badgeTextColor={c.onRed}
       minimizeBehavior={reduceMotion ? 'never' : 'onScrollDown'}>
@@ -79,5 +77,4 @@ export default function PatientTabs() {
 
 const styles = StyleSheet.create({
   item: { minHeight: touch.min, minWidth: touch.min },
-  icon: { width: 56, height: 32, borderRadius: 999, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

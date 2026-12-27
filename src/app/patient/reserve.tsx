@@ -5,7 +5,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SheetFrame } from '@/components/SheetFrame';
-import { Button, Chip, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
+import { Button, Chip, Empty, ErrorState, FormIcon, formLabel, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
 import { DataError, getMedicine, getPharmacy, reserve, rxStatus, type User } from '@/data/api';
 import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -56,7 +56,9 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
         forWhom,
       });
       haptic.success();
-      router.replace({ pathname: '/patient/reservation/[id]', params: { id: reservation.id } });
+      // The way back from a new ticket is the home, not the medicine sheet this one was opened from.
+      router.dismissTo('/patient');
+      router.push({ pathname: '/patient/reservation/[id]', params: { id: reservation.id } });
     } catch (error) {
       sending.current = false;
       setBusy(false);
@@ -76,13 +78,16 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
         <Empty title="Rezervimi nuk mund të hapet" text="Kthehu te lista dhe zgjidh një barnatore." />
       ) : (
         <>
-          <View>
-            <Title style={st.title}>Rezervo {med.name} {med.strength}</Title>
-            <Muted>{pharmacy.name} · {pharmacy.address}</Muted>
+          <View style={st.head}>
+            <FormIcon form={med.form} size={64} />
+            <View style={st.headText}>
+              <Title style={st.title}>Rezervo {med.name} {med.strength}</Title>
+              <Muted>{pharmacy.name} · {pharmacy.address}</Muted>
+            </View>
           </View>
           <View>
             <Text style={st.label}>Sasia</Text>
-            <Muted>1 kuti · {med.form}</Muted>
+            <Muted>1 kuti · {formLabel(med.form)}</Muted>
           </View>
           <View style={st.recipient}>
             <Text style={st.label}>Për kë?</Text>
@@ -109,6 +114,8 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headText: { flex: 1 },
   title: { fontSize: 22, lineHeight: 29, marginBottom: 4 },
   label: { ...type.body, ...sys.bold, color: c.ink },
   recipient: { gap: 8 },

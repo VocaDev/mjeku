@@ -1,12 +1,12 @@
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
-import { Platform, Text, View } from 'react-native';
+import { Platform, Text } from 'react-native';
 
 import { requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
-import { radius, sys, type, useColors } from '@/theme';
+import { sys, type, useColors } from '@/theme';
 
 const tabs = [
   { name: '(home)', label: 'Sot', ios: 'calendar', md: 'today' },
@@ -42,19 +42,14 @@ export default function PharmacyTabs() {
               <Text maxFontSizeMultiplier={1.3} style={[type.tabLabel, { color, textAlign: 'center' }]}>{label}</Text>
             ),
             tabBarBadge: name === '(home)' && badge ? badge : undefined,
-            tabBarIcon: ({ focused }) => (
-              <View style={{ width: 56, height: 32, borderRadius: radius.pill, borderCurve: 'continuous', alignItems: 'center',
-                justifyContent: 'center', backgroundColor: focused ? c.greenSoft : 'transparent' }}>
-                <Icon ios={ios} md={md} size={22} color={focused ? c.greenText : c.muted} />
-              </View>
-            ),
+            tabBarIcon: ({ focused }) => <Icon ios={ios} md={md} size={22} color={focused ? c.greenText : c.muted} />,
           }} />
         ))}
       </Tabs>
     );
   }
   return (
-    <NativeTabs tintColor={c.greenText} backgroundColor={c.card}
+    <NativeTabs tintColor={c.greenText} backgroundColor={c.card} disableIndicator
       labelStyle={{ ...sys.bold, fontSize: type.tabLabel.fontSize }}
       badgeBackgroundColor={c.red} badgeTextColor={c.onRed}>
       {tabs.map(({ name, label, ios, md }) => (

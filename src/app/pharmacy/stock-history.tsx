@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
 import { closePharmacyScreen, usePharmacyWork } from '@/components/PharmacyActions';
-import { BigNumber, Body, Button, Card, Empty, ErrorState, Muted, Pill, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
+import { BigNumber, Body, Button, Card, Empty, ErrorState, FormIcon, formLabel, Muted, Pill, Screen, SectionTitle, Skeleton, Title } from '@/components/ui';
 import { getMedicine, listStockHistory, startOfDay, type StockReason } from '@/data/api';
 import { dayLabel, hhmm } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
@@ -40,7 +40,7 @@ export default function StockHistory() {
     <Screen header={false} refreshing={refreshing} onRefresh={onRefresh}>
       <Button label="‹ Stoku" small variant="link" onPress={close} style={{ alignSelf: 'flex-start' }} />
       <Title>Historiku i stokut</Title>
-      {med && <Muted>{med.name} {med.strength}</Muted>}
+      {med && <Muted>{med.name} {med.strength}, {med.form}</Muted>}
       {!data ? (error ? <ErrorState onRetry={onRefresh} /> : <Skeleton />) : !rows?.length && (
         <Empty title="Asnjë ndryshim ende" text="Ndryshimet shfaqen këtu sapo të përditësosh stokun."
           actionLabel="Hap stokun" onAction={close} />
@@ -52,8 +52,10 @@ export default function StockHistory() {
             const delta = row.after - row.before;
             return (
               <Card key={row.id} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                <FormIcon form={row.medicine.form} />
                 <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 140 }}>
                   <Body style={{ ...sys.bold }}>{row.medicine.name} {row.medicine.strength}</Body>
+                  <Muted>{formLabel(row.medicine.form)}</Muted>
                   <Muted>{row.by} · {hhmm(row.at)}</Muted>
                 </View>
                 <View style={{ gap: 4 }}>

@@ -86,12 +86,12 @@ export default function AdminHome() {
   );
 }
 
-const useStyles = makeStyles(() =>
+const useStyles = makeStyles((c) =>
   StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
     heading: { flex: 1, flexShrink: 1 },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-    count: { ...type.section, flexShrink: 1 },
+    count: { ...type.section, color: c.ink, flexShrink: 1 },
     action: { marginTop: 8 },
     stats: { flexDirection: 'row', gap: 10 },
   }),

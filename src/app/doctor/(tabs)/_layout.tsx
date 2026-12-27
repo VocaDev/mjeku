@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { usePendingKeys } from '@/components/Toast';
@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui';
 import { listDoctorAppointments, startOfDay } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
-import { radius, touch, type, useColors } from '@/theme';
+import { touch, type, useColors } from '@/theme';
 
 const TABS = [
   { name: '(home)', title: 'Dita', sf: 'calendar.badge.clock', md: 'event' },
@@ -53,11 +53,7 @@ export default function DoctorTabs() {
             tabBarBadge: name === '(home)' && left ? left : undefined,
             tabBarAccessibilityLabel: name === '(home)' && left
               ? 'Dita, ' + left + (left === 1 ? ' pacient në pritje' : ' pacientë në pritje') : title,
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: c.blueSoft }]}>
-                <Icon ios={sf} md={md} color={focused ? c.blueText : c.muted} />
-              </View>
-            ),
+            tabBarIcon: ({ focused }) => <Icon ios={sf} md={md} color={focused ? c.blueText : c.muted} />,
           }} />
         ))}
       </Tabs>
@@ -70,11 +66,10 @@ export default function DoctorTabs() {
       iconColor={{ default: c.muted, selected: c.blueText }}
       labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
       backgroundColor={c.card}
-      indicatorColor={c.blueSoft}
       badgeBackgroundColor={c.blue}
       badgeTextColor={c.onBlue}
       minimizeBehavior="never"
-      disableIndicator={false}
+      disableIndicator
       disableTransparentOnScrollEdge>
       {TABS.map(({ name, title, sf, md }) => (
         <NativeTabs.Trigger key={name} name={name}>
@@ -89,5 +84,4 @@ export default function DoctorTabs() {
 
 const styles = StyleSheet.create({
   item: { minHeight: touch.min, minWidth: touch.min },
-  icon: { width: 56, height: 32, borderRadius: radius.pill, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

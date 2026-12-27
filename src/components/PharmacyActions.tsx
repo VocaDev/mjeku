@@ -6,11 +6,11 @@ import { useUser } from '@/auth/AuthContext';
 import { Collapse } from '@/components/motion';
 import { SwipeRow } from '@/components/SwipeRow';
 import { flushToasts, showToast, usePendingKeys } from '@/components/Toast';
-import { Button, Card, Icon, Muted, Pill } from '@/components/ui';
+import { Button, Card, FormIcon, formLabel, Icon, Muted, Pill } from '@/components/ui';
 import {
   answerRequest, cancelReservation, confirmReservation, getStock, handOverReservation,
   listPharmacyRequests, listPharmacyReservations, rejectReservation, setStock,
-  type Pharmacy, type PharmacyRequest, type ReservationDetail, type StockLine,
+  type Medicine, type Pharmacy, type PharmacyRequest, type ReservationDetail, type StockLine,
 } from '@/data/api';
 import { hhmm, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -252,9 +252,18 @@ export function PharmacyLabel({ children, stripe }: { children: ReactNode; strip
   );
 }
 
-export function PharmacyMedicine({ children }: { children: ReactNode }) {
+/** The medicine of a card: the drawing of its form, the name, and the form in words. */
+export function PharmacyMedicine({ medicine }: { medicine: Medicine }) {
   const c = useColors();
-  return <Text maxFontSizeMultiplier={1.4} style={[type.medName, { color: c.ink, flexShrink: 1 }]}>{children}</Text>;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 }}>
+      <FormIcon form={medicine.form} />
+      <View style={{ flexShrink: 1 }}>
+        <Text maxFontSizeMultiplier={1.4} style={[type.medName, { color: c.ink }]}>{medicine.name} {medicine.strength}</Text>
+        <Muted>{formLabel(medicine.form)}</Muted>
+      </View>
+    </View>
+  );
 }
 
 export function PharmacyReservationCard({ reservation: r, now, manage = false }: {
@@ -277,7 +286,7 @@ export function PharmacyReservationCard({ reservation: r, now, manage = false }:
 
   const label = (
     <PharmacyLabel stripe={c.green}>
-      <PharmacyMedicine>{r.medicine.name} {r.medicine.strength}</PharmacyMedicine>
+      <PharmacyMedicine medicine={r.medicine} />
       <Muted>{r.patientName}{awaiting ? ' · ' + timeAgo(r.createdAt) + ' · ' + (r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër') : ''}</Muted>
       {expiry !== undefined && <Muted style={expiring ? { color: c.red } : undefined}>Mbahet deri {hhmm(expiry)}{expiring ? ' · Skadon së shpejti' : ''}</Muted>}
       {missingStock && <Muted style={{ color: c.red }}>Asnjë kuti e lirë në sistem. Shiko raftin dhe ndrysho stokun.</Muted>}
