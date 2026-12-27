@@ -605,12 +605,15 @@ declare
 begin
   for v_attempt in 1..10 loop
     v_request := (public.broadcast_request(v_med)->>'id')::uuid;
+    if v_attempt = 10 and (public.broadcast_request(v_med)->>'id')::uuid is distinct from v_request then
+      raise exception 'hourly limit blocked an idempotent retry';
+    end if;
+    -- Reserving closes the request.
     v_reservation := (public.reserve(v_med, v_ph, 'self')->>'id')::uuid;
-    if v_attempt = 10 and (
-      (public.broadcast_request(v_med)->>'id')::uuid is distinct from v_request
-      or (public.reserve(v_med, v_ph, 'self')->>'id')::uuid is distinct from v_reservation
-    ) then raise exception 'hourly limit blocked an idempotent retry'; end if;
-    if public.close_request(v_request) is distinct from 'ok'
+    if v_attempt = 10 and (public.reserve(v_med, v_ph, 'self')->>'id')::uuid is distinct from v_reservation then
+      raise exception 'hourly limit blocked an idempotent retry';
+    end if;
+    if public.close_request(v_request) is distinct from 'not-allowed'
       or public.cancel_reservation(v_reservation) is distinct from 'ok' then
       raise exception 'could not close the hourly limit fixtures';
     end if;

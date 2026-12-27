@@ -1,10 +1,10 @@
 // In-memory demo data + rules shared by all roles.
 // Everything here is fictional demo data. It resets on reload.
-import { openStatus } from '../components/hours';
+import { closingTime, openStatus } from '../components/hours';
 import { dayLabel, hhmm, shortName } from '../lib/format';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
-  ANSWER_MS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
+  ANSWER_MS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, REQUEST_MS, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
   startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
 } from './data-contract';
 import type {
@@ -277,7 +277,19 @@ export function reserve(input: {
     status: 'pending',
     createdAt: Date.now(),
   };
+  const request = state.requests.find((r) => r.patientId === input.patientId && r.medId === input.medId && r.status === 'open');
+  const saidYes = request?.answers[input.pharmacyId] === 'has' &&
+    (hasAt.get(request.id + ':' + input.pharmacyId) ?? request.createdAt) > reservation.createdAt - ANSWER_MS;
   setState((s) => ({ ...s, reservations: [reservation, ...s.reservations] }));
+  if (request) closeRequest(request.id);
+  // "E kemi" in the last 60 minutes is already the pharmacy's answer: a free box is held at once.
+  if (saidYes && confirmReservation(reservation.id, reservation.createdAt) === 'ok') {
+    const confirmed = byId(state.reservations, reservation.id) ?? reservation;
+    notify(input.pharmacyId, 'reservation', 'Rezervim i konfirmuar',
+      `${shortName(input.patientName)} rezervoi ${medName(confirmed)} pas përgjigjes "E kemi". Mbaje deri në ${hhmm(confirmed.expiresAt ?? 0)}.`,
+      '/pharmacy/reservations');
+    return confirmed;
+  }
   const med = byId(state.medicines, input.medId);
   notify(
     input.pharmacyId,
@@ -300,7 +312,14 @@ function patchReservation(id: string, from: ReservationStatus[], patch: Partial<
   return true;
 }
 
-/** The pharmacy confirms: one box is held for the patient for 2 hours, starting now. */
+/** 2 hours, or the closing time when it comes first. A pharmacy on duty does not close. */
+function holdUntil(pharmacyId: string, now: number): number {
+  const pharmacy = byId(state.pharmacies, pharmacyId);
+  const closing = pharmacy && !pharmacy.onDuty ? closingTime(pharmacy.hours, new Date(now)) : undefined;
+  return Math.min(now + HOLD_MS, closing ?? Infinity);
+}
+
+/** The pharmacy confirms: one box is held for the patient for 2 hours, or until closing time. */
 export function confirmReservation(id: string, now = Date.now()): ConfirmResult {
   const r = byId(state.reservations, id);
   if (!r || r.status !== 'pending') return 'not-pending';
@@ -309,12 +328,13 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
     return 'not-pending';
   }
   if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
-  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
+  const expiresAt = holdUntil(r.pharmacyId, now);
+  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt });
   notify(
     r.patientId,
     'reservation',
     'Rezervimi u konfirmua',
-    `${medName(r)} është gati te ${pharmacyName(r)}. Kodi ${r.code}, merre deri në ${hhmm(now + HOLD_MS)}.`,
+    `${medName(r)} është gati te ${pharmacyName(r)}. Kodi ${r.code}, merre deri në ${hhmm(expiresAt)}.`,
     `/patient/reservation/${r.id}`,
   );
   return 'ok';
@@ -390,28 +410,39 @@ const isDue = (r: Reservation, now: number) =>
 const isUnanswered = (r: Reservation, now: number) => r.status === 'pending' && r.createdAt + ANSWER_MS <= now;
 
 /**
- * Confirmed reservations not picked up in 2 hours expire, and their box is free again. Pending ones the pharmacy
- * did not answer in 60 minutes become `unanswered`. The backend does this with pg_cron.
+ * Confirmed reservations not picked up in time expire, and their box is free again. Pending ones the pharmacy
+ * did not answer in 60 minutes become `unanswered`. Requests close after 24 hours. The backend does this with pg_cron.
  */
 export function expireDue(now = Date.now()): number {
   const due = state.reservations.filter((r) => isDue(r, now));
   const unanswered = state.reservations.filter((r) => isUnanswered(r, now));
-  if (!due.length && !unanswered.length) return 0;
+  const old = state.requests.filter((r) => isOldRequest(r, now));
+  if (!due.length && !unanswered.length && !old.length) return 0;
   setState((s) => ({
     ...s,
+    requests: s.requests.map((r) => (isOldRequest(r, now) ? { ...r, status: 'closed' } : r)),
     reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt }
       : isUnanswered(r, now) ? { ...r, status: 'unanswered', closedAt: r.createdAt + ANSWER_MS } : r)),
   }));
   for (const r of due) {
-    notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor brenda 2 orëve; copa u lirua.`, `/patient/reservation/${r.id}`);
+    notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor deri në ${hhmm(r.expiresAt ?? now)}; copa u lirua.`, `/patient/reservation/${r.id}`);
     notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi', `${shortName(r.patientName)} nuk e mori ${medName(r)}; copa është e lirë.`, '/pharmacy/reservations');
   }
   for (const r of unanswered) {
     notify(r.patientId, 'reservation', 'Barnatorja nuk u përgjigj', `${pharmacyName(r)} nuk u përgjigj brenda 60 minutave për ${medName(r)}. Shiko barnatoret e tjera që e kanë.`, `/patient/medicine/${r.medId}`);
     notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi pa përgjigje', `${shortName(r.patientName)} kërkoi ${medName(r)}, por rezervimi nuk u konfirmua brenda 60 minutave.`, '/pharmacy/reservations');
   }
-  return due.length + unanswered.length;
+  for (const r of old) {
+    notify(r.patientId, 'request', 'Kërkesa u mbyll', `Kaluan 24 orë nga kërkesa për ${byId(state.medicines, r.medId)?.name ?? 'barin'}. Dërgoje përsëri nëse ende të duhet.`, `/patient/medicine/${r.medId}`);
+  }
+  return due.length + unanswered.length + old.length;
 }
+
+const isOldRequest = (r: MedRequest, now: number) => r.status === 'open' && r.createdAt + REQUEST_MS <= now;
+/** When a pharmacy last answered "E kemi", by request and pharmacy. */
+const hasAt = new Map<string, number>();
+/** Requests whose patient already heard that no pharmacy has the medicine. */
+const noneNotified = new Set<string>();
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {
   const existing = state.requests.find(
@@ -437,8 +468,14 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
 /** A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve. */
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
-  if (!open || open.status !== 'open') return false;
+  if (!open || open.status !== 'open' || isOldRequest(open, Date.now())) return false;
   if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return false;
+  if (answer === 'has') hasAt.set(requestId + ':' + pharmacyId, Date.now());
+  const others = state.pharmacies.filter((p) => p.verification === 'verified' && p.id !== pharmacyId);
+  if (answer === 'no' && !noneNotified.has(requestId) && others.every((p) => open.answers[p.id] === 'no')) {
+    noneNotified.add(requestId);
+    notify(open.patientId, 'request', "Asnjëra s'e ka", `Barnatoret afër nuk e kanë ${byId(state.medicines, open.medId)?.name ?? 'barin'}. Kërkesa mbetet e hapur deri në ${hhmm(open.createdAt + REQUEST_MS)}. Të njoftojmë nëse e gjen ndonjëra.`, '/patient/mine');
+  }
   if (answer === 'has' && open.answers[pharmacyId] !== 'has') {
     const med = byId(state.medicines, open.medId);
     const ph = byId(state.pharmacies, pharmacyId);
@@ -549,7 +586,8 @@ export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Dat
 
 /** The statuses an appointment can move from, for each new status. */
 const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, AppointmentStatus[]> = {
-  arrived: ['booked'],
+  // From noshow only on the day of the visit.
+  arrived: ['booked', 'noshow'],
   noshow: ['booked'],
   done: ['arrived'],
   cancelled: ['booked'],
@@ -559,6 +597,7 @@ const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, Appointment
 export function setAppointmentStatus(id: string, status: Exclude<AppointmentStatus, 'booked'>): boolean {
   const a = byId(state.appointments, id);
   if (!a || !APPOINTMENT_FROM[status].includes(a.status)) return false;
+  if (a.status === 'noshow' && startOfDay(a.start) !== startOfDay(Date.now())) return false;
   setState((s) => ({
     ...s,
     appointments: s.appointments.map((x) => (x.id === id ? { ...x, status } : x)),

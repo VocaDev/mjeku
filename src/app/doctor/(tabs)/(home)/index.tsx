@@ -171,6 +171,9 @@ export default function DoctorToday() {
           <View style={st.details}>
             <Muted>{dayLabel(a.start)} · {hhmm(a.start)} · {duration} min</Muted>
             <AppointmentHistory key={a.id} appointment={a} />
+            {a.status === 'noshow' && startOfDay(a.start) === today && !saving ? (
+              <Button label="Erdhi me vonesë" variant="blue" small onPress={() => mark(a, 'arrived')} />
+            ) : null}
             <Button label="Mbyll detajet" onPress={() => setExpanded(undefined)} small variant="ghost" />
           </View>
         ) : null}

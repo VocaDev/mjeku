@@ -95,8 +95,8 @@ export type Doctor = {
 
 /**
  * Medicine reservation, as agreed in docs/PROPOZIMI-001.md (section 3):
- * pending -> confirmed (the pharmacy confirms and one box is held for 2 hours) -> picked (handed over with the code).
- * Or: rejected by the pharmacy, cancelled by the patient before handover, expired after 2 hours without pickup,
+ * pending -> confirmed (the pharmacy confirms and one box is held for 2 hours, or until it closes) -> picked (handed over with the code).
+ * Or: rejected by the pharmacy, cancelled by the patient before handover, expired when nobody picked it up in time,
  * or unanswered when the pharmacy did not confirm within 60 minutes.
  */
 export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired' | 'unanswered';
@@ -461,8 +461,10 @@ export class DataError extends Error {
 const HOUR = 60 * 60_000;
 /** How long a pending reservation waits for the pharmacy. Then it closes as `unanswered`. */
 export const ANSWER_MS = HOUR;
-/** How long a confirmed reservation holds the box. */
+/** The longest a confirmed reservation holds the box. It ends earlier when the pharmacy closes before that. */
 export const HOLD_MS = 2 * HOUR;
+/** How long a request to the pharmacies nearby stays open. */
+export const REQUEST_MS = 24 * HOUR;
 
 export function startOfDay(t = Date.now()) {
   const d = new Date(t);
@@ -479,6 +481,10 @@ export interface DataSource {
   listOnDutyPharmacies(): Promise<Pharmacy[]>;
   getPharmacy(id: string): Promise<Pharmacy | null>;
   /** Throws DataError 'pharmacy-closed' outside the pharmacy's hours, unless it is on duty, and 'limit-reached' over the patient's limits. */
+  /**
+   * The reservation starts as `pending`, or as `confirmed` when this pharmacy answered "E kemi" to the patient's open
+   * request in the last 60 minutes and a box is free. It closes that request.
+   */
   reserve(input: ReserveInput): Promise<Reservation>;
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;
@@ -506,6 +512,7 @@ export interface DataSource {
   getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
   setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;
   cancelAppointment(id: string): Promise<ActionResult>;
+  /** booked → arrived or noshow, arrived → done, and noshow → arrived on the day of the visit. */
   setAppointmentStatus(
     id: string,
     status: 'arrived' | 'noshow' | 'done',

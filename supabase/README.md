@@ -9,6 +9,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 6. `20261217000100_review_fixes.sql`
 7. `20261226000200_unanswered_status.sql`
 8. `20261226000300_unanswered_reservations.sql`
+9. `20261227000100_reservation_rules.sql`
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 

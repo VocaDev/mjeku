@@ -26,7 +26,7 @@ function closedCopy(r: Reservation, pharmacy: string) {
     case 'rejected':
       return { title: 'Nuk e kanë më', text: `${pharmacy} nuk mundi ta konfirmojë. Kërkoje në një barnatore tjetër afër.` };
     case 'expired':
-      return { title: 'Rezervimi skadoi', text: 'Bari nuk u mor brenda 2 orëve, prandaj u lirua për të tjerët.' };
+      return { title: 'Rezervimi skadoi', text: `Bari nuk u mor ${r.expiresAt == null ? 'me kohë' : `deri në ${hhmm(r.expiresAt)}`}, prandaj u lirua për të tjerët.` };
     case 'unanswered':
       return { title: 'Pa përgjigje', text: `${pharmacy} nuk u përgjigj brenda 60 minutave. Kërkoje në një barnatore tjetër afër.` };
     default:

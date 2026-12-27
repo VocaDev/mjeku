@@ -121,12 +121,12 @@ function detail(s: demo.State, r: Reservation): ReservationDetail | null {
 
 const present = <T>(x: T | null): x is T => x !== null;
 
-/** The patient sends a reservation. It starts as `pending` and holds nothing until the pharmacy confirms. */
+/** The patient sends a reservation. It holds nothing until the pharmacy confirms, unless it just answered "E kemi". */
 async function reserve(input: ReserveInput): Promise<Reservation> {
   return forViewer(demo.reserve(input));
 }
 
-/** The pharmacy confirms a pending reservation: one box is held for 2 hours from now. `no-stock` when no free box is left. */
+/** The pharmacy confirms a pending reservation: one box is held for 2 hours, or until closing time. `no-stock` when no free box is left. */
 async function confirmReservation(id: string): Promise<ConfirmResult> {
   return demo.confirmReservation(id);
 }
@@ -150,9 +150,9 @@ async function handOverReservation(id: string, code: string): Promise<ActionResu
 }
 
 /**
- * Confirmed reservations not picked up within 2 hours become `expired` and their box is free again.
- * Pending ones without an answer within 60 minutes become `unanswered`.
- * Returns how many expired. The backend does this with pg_cron, so with Supabase this call only refreshes.
+ * Confirmed reservations not picked up in time become `expired` and their box is free again.
+ * Pending ones without an answer within 60 minutes become `unanswered`, and requests close after 24 hours.
+ * Returns how many changed. The backend does this with pg_cron, so with Supabase this call only refreshes.
  * `now` is only for tests.
  */
 async function expireReservations(now = Date.now()): Promise<number> {
@@ -350,7 +350,7 @@ async function cancelAppointment(id: string): Promise<ActionResult> {
   return result(demo.setAppointmentStatus(id, 'cancelled'));
 }
 
-/** The doctor moves an appointment on: booked → arrived or noshow, arrived → done. */
+/** The doctor moves an appointment on: booked → arrived or noshow, arrived → done, noshow → arrived the same day. */
 async function setAppointmentStatus(
   id: string,
   status: 'arrived' | 'noshow' | 'done',
