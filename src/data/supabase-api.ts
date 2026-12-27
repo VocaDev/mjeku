@@ -610,7 +610,8 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return writeResult<MedicineWrite>('add_medicine', medicineParams(input), 'medicine', ['missing-name', 'duplicate', 'not-found']);
     },
     updateMedicine(id, input) {
-      return writeResult<MedicineWrite>('update_medicine', { p_id: id, ...medicineParams(input) },
+      return writeResult<MedicineWrite>('update_medicine',
+        { p_id: id, ...medicineParams(input), ...(input.rxKnown ? { p_rx_known: true } : {}) },
         'medicine', ['missing-name', 'duplicate', 'not-found']);
     },
     removeMedicine(id) {

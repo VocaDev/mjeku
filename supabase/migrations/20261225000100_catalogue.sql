@@ -20,6 +20,27 @@ $$;
 create trigger medicines_state_rx before update of rx on public.medicines
   for each row when (old.rx and not new.rx) execute function app_private.state_rx();
 
+-- Saving a medicine must not confirm an unknown "Me recetë" by accident (the admin may only be fixing the name), so the
+-- admin says it on purpose: p_rx_known. An app that does not send it works as before.
+drop function public.update_medicine(uuid, text, text, text, boolean, text[]);
+create function public.update_medicine(
+  p_id uuid, p_name text, p_strength text, p_form text, p_rx boolean, p_aliases text[], p_rx_known boolean default false
+) returns jsonb language plpgsql volatile security definer set search_path = '' as $$
+declare
+  -- Checks that this is the admin.
+  v_result jsonb := app_private.write_medicine(false, p_id, p_name, p_strength, p_form, p_rx, p_aliases);
+  v_med public.medicines;
+begin
+  if p_rx_known and (v_result->>'ok')::boolean then
+    update public.medicines as m set rx_known = true where m.id = p_id returning m.* into v_med;
+    v_result := v_result || jsonb_build_object('medicine', app_private.medicine_json(v_med));
+  end if;
+  return v_result;
+end;
+$$;
+revoke all on function public.update_medicine(uuid, text, text, text, boolean, text[], boolean) from public, anon;
+grant execute on function public.update_medicine(uuid, text, text, text, boolean, text[], boolean) to authenticated;
+
 -- The same JSON as before; "rxKnown": false appears only when the status is unknown.
 create or replace function app_private.medicine_json(p_med public.medicines) returns jsonb
 language sql stable strict set search_path = '' as $$

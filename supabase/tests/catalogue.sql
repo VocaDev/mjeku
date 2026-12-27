@@ -24,6 +24,7 @@ declare
   v_url constant text := 'https://msh.rks-gov.net/wp-content/uploads/2026/12/Lista.xlsx';
   v_got jsonb;
   v_count integer;
+  v_id uuid;
 begin
   select app_private.import_catalogue(l.rows, v_url) into v_got from check_list as l;
   if v_got <> '{"added": 4, "updated": 1, "unchanged": 0}' then
@@ -83,6 +84,21 @@ begin
   if not exists (select 1 from public.medicines where name = 'Zzvetem' and not rx and rx_known) then
     raise exception 'switching the prescription off did not state the status';
   end if;
+
+  -- The admin fixing a name leaves an unknown status unknown, and can confirm "me recetë" without a detour.
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub',
+    (select p.id from public.profiles as p where p.role = 'admin' limit 1))::text, true);
+  select m.id into v_id from public.medicines as m where m.name = 'Zzvetem (tableta)';
+  v_got := public.update_medicine(v_id, 'Zzvetem T', '1 g', 'tableta', true, '{}');
+  if v_got->'medicine'->>'rxKnown' is distinct from 'false' then
+    raise exception 'saving an unknown medicine stated its status: %', v_got;
+  end if;
+  v_got := public.update_medicine(v_id, 'Zzvetem T', '1 g', 'tableta', true, '{}', true);
+  if v_got->>'ok' <> 'true' or v_got->'medicine' ? 'rxKnown' or v_got->'medicine'->>'rx' <> 'true'
+    or not exists (select 1 from public.medicines as m where m.id = v_id and m.rx and m.rx_known) then
+    raise exception 'the admin could not confirm the prescription: %', v_got;
+  end if;
+  perform set_config('request.jwt.claims', '', true);
 
   begin
     perform app_private.import_catalogue('[]', 'https://example.com/list.xlsx');

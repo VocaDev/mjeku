@@ -231,7 +231,15 @@ export type SetHoursResult = { ok: true; outsideHours: number } | { ok: false; r
 
 export type VerificationKind = 'pharmacy' | 'doctor';
 
-export type MedicineInput = { name: string; strength: string; form: string; rx: boolean; aliases: string[] };
+export type MedicineInput = {
+  name: string;
+  strength: string;
+  form: string;
+  rx: boolean;
+  aliases: string[];
+  /** true: the admin confirms `rx` for a medicine whose status was unknown. Without it an unknown "me recetë" stays unknown. */
+  rxKnown?: true;
+};
 
 export type MedicineWrite =
   | { ok: true; medicine: Medicine }
@@ -548,8 +556,9 @@ export interface DataSource {
   pharmaciesWithMedicine(medId: string): Promise<PharmacyAvailability[]>;
   listOnDutyPharmacies(): Promise<Pharmacy[]>;
   getPharmacy(id: string): Promise<Pharmacy | null>;
-  /** Throws DataError 'pharmacy-closed' outside the pharmacy's hours, unless it is on duty, and 'limit-reached' over the patient's limits. */
   /**
+   * Throws DataError 'pharmacy-closed' outside the pharmacy's hours, unless it is on duty, and 'limit-reached' over the
+   * patient's limits.
    * The reservation starts as `pending`, or as `confirmed` when this pharmacy answered "E kemi" to the patient's open
    * request in the last 60 minutes and a box is free. It closes that request.
    */

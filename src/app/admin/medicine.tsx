@@ -59,6 +59,9 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
   const [form, setForm] = useState(medicine?.form ?? '');
   const [aliases, setAliases] = useState(medicine?.aliases.join(', ') ?? '');
   const [rx, setRx] = useState(medicine?.rx ?? false);
+  // Whether the admin has said it here, for a medicine whose status is unknown.
+  const [rxStated, setRxStated] = useState(false);
+  const rxUnknown = !!medicine && rxStatus(medicine) === 'unknown';
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -75,6 +78,7 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
         .split(',')
         .map((a) => a.trim())
         .filter(Boolean),
+      ...(rxUnknown && rxStated ? { rxKnown: true as const } : {}),
     };
     working.current = true;
     setBusy(true);
@@ -165,7 +169,10 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
         accessibilityRole="switch"
         accessibilityLabel="Me recetë"
         accessibilityState={{ checked: rx }}
-        onPress={() => setRx(!rx)}
+        onPress={() => {
+          setRx(!rx);
+          setRxStated(true);
+        }}
         style={st.rxRow}>
         <Text style={st.rxText} maxFontSizeMultiplier={1.4}>Me recetë</Text>
         <View pointerEvents="none" aria-hidden>
@@ -173,8 +180,11 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
         </View>
       </Pressable>
 
-      {medicine && rxStatus(medicine) === 'unknown' ? (
-        <Notice tone="warn" text="Statusi i recetës nuk dihet: pacientët shohin “Pyet farmacistin”. Nëse jepet pa recetë, fike çelësin dhe ruaje." />
+      {rxUnknown && !rxStated ? (
+        <>
+          <Notice tone="warn" text="Statusi i recetës nuk dihet: pacientët shohin “Pyet farmacistin”. Konfirmoje këtu, ose fike çelësin nëse jepet pa recetë, dhe ruaje." />
+          <Button label="Konfirmo: jepet me recetë" variant="ghost" small onPress={() => setRxStated(true)} />
+        </>
       ) : null}
 
       {error ? <Notice tone="error" text={error} /> : null}

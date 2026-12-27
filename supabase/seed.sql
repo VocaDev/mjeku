@@ -21,7 +21,7 @@ values
   ('00000000-0000-4000-8000-000000000106', 'Euthyrox', '50 mcg', '100 tableta', true, array['levotiroksinë', 'tiroide']),
   ('00000000-0000-4000-8000-000000000107', 'Concor', '5 mg', '30 tableta', true, array['bisoprolol', 'tension']),
   ('00000000-0000-4000-8000-000000000108', 'Aspirin', '100 mg', '30 tableta', false, array['acetilsalicilik']),
-  ('00000000-0000-4000-8000-000000000109', 'Omeprazol', '20 mg', '28 kapsula', false, array['stomak', 'acid']),
+  ('00000000-0000-4000-8000-000000000109', 'Omeprazol', '20 mg', '28 kapsula', true, array['stomak', 'acid']),
   ('00000000-0000-4000-8000-00000000010a', 'Insulinë Lantus', '100 IU/ml', 'stilolaps', true, array['glargin', 'diabet'])
 on conflict (id) do nothing;
 

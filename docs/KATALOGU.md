@@ -13,7 +13,7 @@ Skedari i papërpunuar nuk futet në depo.
 
 ## Numrat (25 dhjetor 2026)
 
-4.305 rreshta në listë, 72 bosh, 64 të pezulluar, 262 të bashkuar, **3.907 barna**: 3.072 «me recetë», **0 «pa recetë»**, 835 me
+4.305 rreshta në listë, 72 bosh, 64 të pezulluar, 262 të bashkuar, **3.907 barna**: 3.070 «me recetë», **0 «pa recetë»**, 837 me
 recetë të panjohur (372 prej rreshtave të listës nuk u gjetën në regjistër).
 
 **Vendim i hapur:** regjistri nuk shkruan askund «pa recetë». 411 produkte kanë statusin
@@ -64,6 +64,12 @@ Regjistri ka edhe butonin «Shkarko listën në Excel»; skripti nuk e përdor.
 - **Receta e panjohur** ruhet si `rx = true`, `rx_known = false`, dhe aplikacioni shkruan «Pyet farmacistin».
   Databaza nuk lejon «e panjohur» bashkë me «pa recetë».
 
+- **Regjistrime që nuk pajtohen:** kur një regjistrim i të njëjtit bar kërkon recetë dhe një tjetër lejon reklamë te
+  publiku, receta mbetet «e panjohur». Janë dy: Paracetamol 500 mg dhe Vazonat 250 mg.
+- **Admini e vendos vetë** statusin e panjohur te «Ndrysho barin»: «Konfirmo: jepet me recetë», ose çelësi i fikur për
+  «pa recetë». Ruajtja e një ndryshimi tjetër (p.sh. emri) nuk e konfirmon statusin.
+- **Gabimet e burimit** që i sqaron vetë rreshti rregullohen te importuesi (`CORRECTIONS`, `NOTE`, `EXCIPIENTS`): shënime
+  si «with 5% overdose» dhe mbushësit nuk janë lëndë vepruese. Një dozë e palexueshme («0.5 ?») lihet bosh, nuk hamendësohet.
 - **Barnat e pezulluara nuk hyjnë në katalog.** Rreshti i listës lihet jashtë kur çdo regjistrim i tij në regjistër është
   «Suspended»; kur njëri është aktiv, bari mbetet. Nga 123 produktet e pezulluara, 64 rreshta ishin në listë, pra
   58 barna më pak. Të tjerat s'janë fare në listën e çmimeve.
