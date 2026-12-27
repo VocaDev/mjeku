@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
 
@@ -37,6 +38,12 @@ export default function PharmacyProfile() {
     }
   };
 
+  // Handovers and answers still waiting out their undo window are written before the account can go.
+  const openDelete = async () => {
+    await finishWork().catch(() => {});
+    router.push('/delete-account');
+  };
+
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
       <TopTitle title="Profili" />
@@ -67,6 +74,8 @@ export default function PharmacyProfile() {
       <Button label={leaving ? 'Duke dalë…' : 'Dil nga llogaria'} disabled={leaving} variant="danger"
         onPress={() => void leave()} style={{ marginTop: 12 }}
         icon={<Icon ios="rectangle.portrait.and.arrow.right" md="logout" color={c.red} size={20} />} />
+      <Button label="Fshije llogarinë" variant="link" small disabled={leaving} style={{ alignSelf: 'center' }}
+        onPress={() => void openDelete()} />
       <Muted style={{ textAlign: 'center' }}>Llogari test · të dhënat janë demo dhe rikthehen kur rihapet aplikacioni</Muted>
     </Screen>
   );

@@ -58,6 +58,8 @@ function RootStack() {
   return (
     <Stack screenOptions={{ ...options, headerShown: false }}>
       <Stack.Screen name="index" />
+      {/* Open to every role: it ends the session and still shows that the account is gone. */}
+      <Stack.Screen name="delete-account" options={{ headerShown: true, title: '' }} />
       <Stack.Protected guard={!user || role === 'patient'}>
         <Stack.Screen name="patient" />
         <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />

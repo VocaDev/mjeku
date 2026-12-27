@@ -1213,6 +1213,16 @@ export function deleteAccount(account?: Account): ActionResult {
   const deletedAt = Date.now();
   savedByUser = Object.fromEntries(Object.entries(savedByUser).filter(([user]) => user !== id));
   alertsByUser = Object.fromEntries(Object.entries(alertsByUser).filter(([user]) => user !== id));
+  // Patients hear about what a provider's deletion cancels, as on the server.
+  if (linkedId && role === 'pharmacy') {
+    state.reservations.filter((r) => r.pharmacyId === linkedId && isOpenReservation(r))
+      .forEach((r) => cancelReservation(r.id, 'pharmacy', deletedAt));
+  }
+  if (linkedId && role === 'doctor') {
+    state.appointments
+      .filter((a) => a.doctorId === linkedId && a.start >= deletedAt && (a.status === 'booked' || a.status === 'arrived'))
+      .forEach((a) => notify(a.patientId, 'appointment', 'Termini u anulua', 'Mjeku e anuloi terminin.', '/patient/mine'));
+  }
   if (linkedId && role !== 'patient') {
     personalLists.removeFavorite(role, linkedId);
     forgetCoords(linkedId);
