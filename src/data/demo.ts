@@ -229,6 +229,19 @@ export function searchMedicines(s: State, query: string): Medicine[] {
   return s.medicines.filter((m) => [m.name, ...m.aliases].some((n) => fold(n).includes(q)));
 }
 
+/** In the pharmacy's stock list: reported by it (also at 0), or asked for by patients now. */
+export function inStockList(s: State, pharmacyId: string, medId: string) {
+  return s.stock[pharmacyId]?.[medId] !== undefined || s.requests.some((r) => r.status === 'open' && r.medId === medId);
+}
+
+/** The stock search, in the database's order: the exact name, the pharmacy's own medicines, then names that start so. */
+export function searchStock(s: State, pharmacyId: string, query: string): Medicine[] {
+  const q = fold(query.trim());
+  const place = (m: Medicine) =>
+    (fold(m.name) === q ? 0 : 4) + (inStockList(s, pharmacyId, m.id) ? 0 : 2) + (fold(m.name).startsWith(q) ? 0 : 1);
+  return searchMedicines(s, query).sort((a, b) => place(a) - place(b));
+}
+
 /** Boxes held for confirmed reservations. They are on the shelf, but not free for other patients. */
 export function heldCount(s: State, pharmacyId: string, medId: string) {
   return s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.medId === medId && r.status === 'confirmed')

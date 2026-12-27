@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,25 +7,32 @@ import { TopTitle } from '@/components/nav';
 import { FlashRow, TickNumber } from '@/components/motion';
 import { PharmacyLabel, usePharmacyWork } from '@/components/PharmacyActions';
 import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton } from '@/components/ui';
-import type { StockLine } from '@/data/api';
+import { getStock, type StockLine } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { radius, sys, touch, type, useColors } from '@/theme';
 
 const filters = [
-  { label: 'Të gjitha', empty: 'Katalogu është bosh', match: (_line: StockLine) => true },
+  { label: 'Të gjitha', empty: 'Stoku është bosh', match: (_line: StockLine) => true },
   { label: 'Pak', empty: 'Asnjë bar me pak kuti', match: ({ qty }: StockLine) => qty >= 1 && qty <= LOW_STOCK_MAX },
   { label: 'Pa stok', empty: 'Asnjë bar pa stok', match: ({ qty }: StockLine) => qty === 0 },
   { label: 'Kërkohen', empty: 'Asnjë bar që kërkohet tani', match: ({ demand }: StockLine) => demand > 0 },
 ];
 
-const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-
 export default function PharmacyStock() {
   const c = useColors();
-  const { stock: { data, error, refresh }, changeStock, receipts, setReceipts } = usePharmacyWork();
-  const { refreshing, onRefresh } = useRefresh(refresh);
+  const { phId, stock: { data, error, refresh }, changeStock, receipts, setReceipts } = usePharmacyWork();
   const [query, setQuery] = useState('');
+  const term = query.trim();
+  // The search reads the whole catalogue from the server, so it waits until the typing stops.
+  const [searched, setSearched] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSearched(term), 250);
+    return () => clearTimeout(timer);
+  }, [term]);
+  const search = useQuery(async () => ({ term: searched, lines: searched ? await getStock(phId, searched) : [] }), [phId, searched]);
+  const { refreshing, onRefresh } = useRefresh(() => Promise.all([refresh(), search.refresh()]));
   const [searchFocused, setSearchFocused] = useState(false);
   const [filter, setFilter] = useState(0);
   const [receiving, setReceiving] = useState(false);
@@ -38,10 +45,11 @@ export default function PharmacyStock() {
     return () => cancelAnimationFrame(frame);
   }, [receiving]));
 
-  const term = fold(query.trim());
   const all = data ?? [];
-  const matching = all.filter(({ medicine }) =>
-    !term || [medicine.name, ...medicine.aliases].some((name) => fold(name).includes(term)));
+  // Results of an earlier word are never shown under the new one.
+  const results = search.data?.term === term ? search.data.lines : undefined;
+  // The stock list is refreshed after every change, so its line wins over the one from the search.
+  const matching = term ? (results ?? []).map((line) => all.find((own) => own.medicine.id === line.medicine.id) ?? line) : all;
   const list = receiving ? (term ? matching : []) : matching.filter(filters[filter].match);
   const setReceivingMode = (next: boolean) => {
     setReceipts([]);
@@ -116,9 +124,14 @@ export default function PharmacyStock() {
     </View>
   );
 
-  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton /></>)
+  // A View, not a fragment: FlatList gives its empty component an onLayout.
+  const loading = <View style={{ gap: 10 }}><Skeleton /><Skeleton /></View>;
+  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : loading)
     : receiving && !term ? <Empty title="Kërko barin që more" text="Zgjidhe nga rezultatet për të shtuar kutitë."
       actionLabel="Kërko barin" onAction={() => input.current?.focus()} />
+      : term && !results ? (search.error && searched === term ? <ErrorState onRetry={onRefresh} /> : loading)
+      : !term && !all.length ? <Empty title="Stoku është bosh" text="Shto barin e parë që ke në raft."
+        actionLabel="Pranim malli" onAction={() => setReceivingMode(true)} />
       : term && !matching.length ? <Empty title={'Nuk e gjetëm "' + query.trim() + '"'}
         text="Provo emrin e barit ose pastro kërkimin." actionLabel="Pastro kërkimin" onAction={() => { setQuery(''); input.current?.focus(); }} />
         : <Empty title={filters[filter].empty} text="Ndrysho filtrin për të parë barnat e tjera."
