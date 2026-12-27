@@ -421,6 +421,16 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return writeResult<SetHoursResult>('set_working_hours', { p_doctor_id: doctorId, p_hours: hours },
         'outsideHours', ['invalid', 'not-found']);
     },
+    // The server knows the patient from the session.
+    joinWaitlist(doctorId) { return action('join_waitlist', { p_doctor_id: doctorId }); },
+    leaveWaitlist(doctorId) { return action('leave_waitlist', { p_doctor_id: doctorId }); },
+    async isOnWaitlist(doctorId) {
+      return await privateRead('is_on_waitlist', { p_doctor_id: doctorId }) === true;
+    },
+    async countWaitlist(doctorId) {
+      const count = await privateRead('waitlist_count', { p_doctor_id: doctorId });
+      return typeof count === 'number' ? count : 0;
+    },
     cancelAppointment(id) { return action('cancel_appointment', { p_id: id }); },
     cancelAppointmentByDoctor(id, reason) { return action('cancel_appointment_by_doctor', { p_id: id, p_reason: reason }); },
     setAppointmentStatus(id, status) { return action('set_appointment_status', { p_id: id, p_status: status }); },

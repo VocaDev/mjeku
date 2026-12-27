@@ -570,6 +570,10 @@ export interface DataSource {
     id: string,
     status: 'arrived' | 'noshow' | 'done',
   ): Promise<ActionResult>;
+  joinWaitlist(doctorId: string, patientId: string): Promise<ActionResult>;
+  leaveWaitlist(doctorId: string, patientId: string): Promise<ActionResult>;
+  isOnWaitlist(doctorId: string, patientId: string): Promise<boolean>;
+  countWaitlist(doctorId: string): Promise<number>;
   listDoctorAppointments(doctorId: string, from: number, to: number): Promise<Appointment[]>;
   listPatientAppointments(patientId: string): Promise<AppointmentDetail[]>;
   signIn(credentials: Credentials): Promise<SignInResult>;

@@ -11,7 +11,7 @@ import { showToast, usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button, Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Skeleton } from '@/components/ui';
 import {
-  getDoctor, getUnreadCount, getWorkingHours, listDoctorAppointments, listFreeSlots, recipientOf,
+  countWaitlist, getDoctor, getUnreadCount, getWorkingHours, listDoctorAppointments, listFreeSlots, recipientOf,
   setAppointmentStatus, startOfDay, type Appointment,
 } from '@/data/api';
 import { dayLabel, freeSlotsLabel, hhmm, timeLeft } from '@/lib/format';
@@ -88,6 +88,7 @@ export default function DoctorToday() {
   const docId = user.linkedId ?? 'd1';
   const who = recipientOf(user);
   const { data: unread = 0, refresh: refreshUnread } = useQuery(() => getUnreadCount(who), [who]);
+  const { data: waiting = 0, refresh: refreshWaiting } = useQuery(() => countWaitlist(docId), [docId]);
   const { data: week, error: weekError, refresh: refreshWeek } = useQuery(async () => ({
     docId, from: rangeStart, to: rangeEnd,
     appointments: await listDoctorAppointments(docId, rangeStart, rangeEnd),
@@ -97,7 +98,7 @@ export default function DoctorToday() {
     return { docId, day, slots, slotMinutes: hours?.slotMinutes, doctor };
   }, [docId, day, now]);
   const { refreshing, onRefresh } = useRefresh(async () => {
-    await Promise.all([refreshWeek(), refreshAvailability(), refreshUnread()]);
+    await Promise.all([refreshWeek(), refreshAvailability(), refreshUnread(), refreshWaiting()]);
   });
   const [expanded, setExpanded] = useState<string>();
   const pending = usePendingKeys();
@@ -278,6 +279,7 @@ export default function DoctorToday() {
             <Text style={st.total}>{appointments.length}{appointments.length === 1 ? ' termin' : ' termine'}</Text>
             {' · '}{appointments.filter((a) => a.status === 'done').length} të kryera · {freeTime}
           </Text>
+          {waiting ? <Muted>{waiting === 1 ? '1 pacient pret' : waiting + ' pacientë presin'} për një orë të lirë.</Muted> : null}
           {featured ? visitCard(featured, true) : null}
           {appointments.length === 0 ? (
             <Empty actionVariant="blue" title="Asnjë termin këtë ditë" text="Shiko orarin për të parë kur mund të rezervojnë pacientët."

@@ -9,6 +9,7 @@ export const GATE_REASONS = {
   reserve: 'Hyr për të rezervuar',
   request: 'Hyr për të dërguar kërkesën',
   book: 'Hyr për të caktuar terminin',
+  waitlist: 'Hyr që të të njoftojmë',
   mine: 'Hyr për të parë rezervimet dhe terminet',
   notifications: 'Hyr për të parë njoftimet',
   reservation: 'Hyr për të parë rezervimin',

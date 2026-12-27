@@ -367,6 +367,25 @@ async function cancelAppointmentByDoctor(id: string, reason: string): Promise<Ac
   return result(demo.cancelAppointmentByDoctor(id, reason));
 }
 
+/** The patient waits for a slot of a doctor who has none. The entry is valid for 30 days; joining again renews it. */
+async function joinWaitlist(doctorId: string, patientId: string): Promise<ActionResult> {
+  return result(demo.joinWaitlist(doctorId, patientId));
+}
+
+async function leaveWaitlist(doctorId: string, patientId: string): Promise<ActionResult> {
+  demo.leaveWaitlist(doctorId, patientId);
+  return 'ok';
+}
+
+async function isOnWaitlist(doctorId: string, patientId: string): Promise<boolean> {
+  return demo.waiting(doctorId).some((w) => w.patientId === patientId);
+}
+
+/** How many patients wait for this doctor. Only the number: the doctor does not see who they are. */
+async function countWaitlist(doctorId: string): Promise<number> {
+  return demo.waiting(doctorId).length;
+}
+
 /** The doctor moves an appointment on: booked → arrived or noshow, arrived → done. */
 async function setAppointmentStatus(
   id: string,
@@ -674,6 +693,10 @@ export const demoApi = {
   cancelAppointment,
   cancelAppointmentByDoctor,
   setAppointmentStatus,
+  joinWaitlist,
+  leaveWaitlist,
+  isOnWaitlist,
+  countWaitlist,
   listDoctorAppointments,
   listPatientAppointments,
   signIn,

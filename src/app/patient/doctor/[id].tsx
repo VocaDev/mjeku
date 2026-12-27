@@ -5,6 +5,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { useAccountScreen } from '@/auth/gate';
 import { bookingDate, bookingDays, bookingLabel, moveLabel, ReasonInput, SlotGrid, type MoveParams } from '@/components/doctors/booking';
+import { Waitlist } from '@/components/doctors/waitlist';
 import { Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
 import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
 import { dayLabel, hhmm, km } from '@/lib/format';
@@ -174,6 +175,7 @@ function DoctorBooking({ id, initialDay, initialReason, move }: {
                   {afternoon.length > 0 && <View style={st.slotGroup}><Muted>Pasdite</Muted><SlotGrid slots={afternoon} selected={slot} onSelect={setPicked} /></View>}
                 </>
               )}
+              {week ? <Waitlist key={doctor.id} doctorId={doctor.id} full={week.every((entry) => !entry.slots.length)} /> : null}
             </View>
 
             {move ? null : <ReasonInput value={reason} onChangeText={setReason} />}
