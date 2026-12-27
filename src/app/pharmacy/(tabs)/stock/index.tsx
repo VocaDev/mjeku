@@ -223,5 +223,5 @@ const styles = StyleSheet.create({
   search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, borderCurve: 'continuous', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { ...type.body, flex: 1, minHeight: touch.primary - 3, paddingVertical: 8 },
   webInput: { outlineWidth: 0 },
-  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 156, minHeight: touch.min, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderCurve: 'continuous' },
+  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minHeight: touch.min, minWidth: touch.min, flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 8, borderCurve: 'continuous' },
 });

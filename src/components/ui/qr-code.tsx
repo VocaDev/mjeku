@@ -19,7 +19,7 @@ export function QrCode({ value, size = 188 }: {
   const c = useColors();
   if (!value || !CAN_DRAW_QR) return null;
   return (
-    <View style={{ alignSelf: 'center' }} accessible role="img" accessibilityLabel="Kodi QR i marrjes">
+    <View style={{ alignSelf: 'center', marginVertical: 8 }} accessible role="img" accessibilityLabel="Kodi QR i marrjes">
       <QR value={value} size={size} ecl="M" color={c.ink} backgroundColor={c.page} />
     </View>
   );

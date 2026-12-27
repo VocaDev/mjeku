@@ -54,6 +54,14 @@ function Home({ patientId }: { patientId?: string }) {
   }, [patientId]);
   const { refreshing, onRefresh } = useRefresh(mine.refresh);
 
+  // Reserving ends the search: the home then shows the new reservation, not the old results.
+  const reserved = mine.data?.reservations.length;
+  const [reservedBefore, setReservedBefore] = useState(reserved);
+  if (reserved !== reservedBefore) {
+    setReservedBefore(reserved);
+    if (reserved && reservedBefore !== undefined && reserved > reservedBefore) setQuery('');
+  }
+
   const open = (mine.data?.reservations ?? []).filter((r) => {
     const state = ticketState(r, now);
     return state === 'waiting' || state === 'ready' || state === 'last';
