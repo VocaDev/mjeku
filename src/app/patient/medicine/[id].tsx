@@ -258,7 +258,7 @@ function AvailabilityCard({ item, coords, now, onReserve }: {
   const [menu, setMenu] = useState(false);
   const { pharmacy, qty } = item;
   const verified = pharmacy.verification === 'verified';
-  const status = openStatus(pharmacy.hours, new Date(now)).label;
+  const status = openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty).label;
   const reserve = () => onReserve(pharmacy.id);
   const phone = () => call(pharmacy.phone);
   const map = () => directions(pharmacy.name, pharmacy.address);

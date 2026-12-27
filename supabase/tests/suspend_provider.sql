@@ -17,7 +17,8 @@ with m as (
   returning id, name
 )
 insert into ids select 'med-' || right(name, 1), id from m;
-update public.pharmacies set location_confirmed = true, on_duty = true where id = (select id from ids where key = 'ph');
+-- Open at any hour: the suspension takes it off duty, and it has to take a reservation after it is restored.
+update public.pharmacies set location_confirmed = true, on_duty = true, hours = '24 orë' where id = (select id from ids where key = 'ph');
 update public.doctors set location_confirmed = true where id = (select id from ids where key = 'doc');
 insert into public.doctor_hours (doctor_id, weekday, from_minute, to_minute)
   select i.id, d, 540, 960 from ids as i, generate_series(0, 6) as d where i.key = 'doc'

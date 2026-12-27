@@ -345,16 +345,25 @@ export function reserve(input: {
   patientName: string;
   forWhom: 'self' | 'other';
 }): Reservation {
-  // Like the server: a pharmacy on duty is open at any hour, and hours in another format do not say when it is closed.
+  // The server's checks, in its order.
+  const now = Date.now();
   const pharmacy = byId(state.pharmacies, input.pharmacyId);
-  const hours = openStatus(pharmacy?.hours ?? '', new Date());
-  if (!pharmacy?.onDuty && hours.known && !hours.open) throw new DataError('pharmacy-closed');
+  if (pharmacy?.verification !== 'verified' || !byId(state.medicines, input.medId)) throw new DataError('not-allowed');
+  const own = state.reservations.filter((r) => r.patientId === input.patientId);
+  const open = own.filter(isOpenReservation);
+  // Asking twice for the same medicine gives the reservation that is already open.
+  const same = open.find((r) => r.pharmacyId === input.pharmacyId && r.medId === input.medId);
+  if (same) return same;
+  // A pharmacy on duty is open at any hour, and hours in another format do not say when it is closed.
+  const hours = openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty);
+  if (hours.known && !hours.open) throw new DataError('pharmacy-closed');
+  if (open.length >= 5 || own.filter((r) => r.createdAt >= now - HOUR).length >= 10) throw new DataError('limit-reached');
   const reservation: Reservation = {
     ...input,
     id: uid('r'),
     code: pickupCode(),
     status: 'pending',
-    createdAt: Date.now(),
+    createdAt: now,
   };
   setState((s) => ({ ...s, reservations: [reservation, ...s.reservations] }));
   const med = byId(state.medicines, input.medId);
@@ -402,6 +411,7 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
 /** The pharmacy can't give it, for example because it ran out. */
 export function rejectReservation(id: string, now = Date.now()): boolean {
   const r = byId(state.reservations, id);
+  if (r && closedLate(r, now)) return true;
   if (!patchReservation(id, ['pending'], { status: 'rejected', closedAt: now }) || !r) return false;
   notify(
     r.patientId,
@@ -416,6 +426,7 @@ export function rejectReservation(id: string, now = Date.now()): boolean {
 /** The patient cancels before handover. A held box is free again. */
 export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patient', now = Date.now()): boolean {
   const r = byId(state.reservations, id);
+  if (r && closedLate(r, now, true)) return true;
   if (!patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now }) || !r) return false;
   if (by === 'patient') {
     notify(r.pharmacyId, 'reservation', 'Rezervimi u anulua', `${shortName(r.patientName)} e anuloi ${medName(r)}.`, '/pharmacy/reservations');
@@ -481,6 +492,13 @@ const isDue = (r: Reservation, now: number) =>
   r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
 
 const isUnanswered = (r: Reservation, now: number) => r.status === 'pending' && r.createdAt + ANSWER_MS <= now;
+
+/** Refusing or cancelling after the time ran out records what really happened, like the server: unanswered or expired. */
+function closedLate(r: Reservation, now: number, held = false): boolean {
+  if (!isUnanswered(r, now) && !(held && isDue(r, now))) return false;
+  expireDue(now);
+  return true;
+}
 
 /**
  * Confirmed reservations not picked up in 2 hours expire, and their box is free again. Pending ones the pharmacy

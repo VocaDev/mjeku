@@ -7,7 +7,7 @@ import { useAccountScreen } from '@/auth/gate';
 import { SaveButton } from '@/components/SaveButton';
 import { SwitchRow } from '@/components/SwitchRow';
 import { Button, Card, Chip, LinkText, MedLabel, Notice, SectionTitle, Skeleton } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine, setSavedNotify, type SavedMedicine } from '@/data/api';
+import { getMedicine, pharmaciesWithMedicine, rxStatus, setSavedNotify, type SavedMedicine } from '@/data/api';
 import { km } from '@/lib/format';
 import { distanceKm, sortByDistance } from '@/lib/location';
 import { useMedicineAlerts } from '@/lib/medicineAlerts';
@@ -74,9 +74,12 @@ function SavedCard({ item, radiusKm, alertsOn }: { item: SavedMedicine; radiusKm
 
   return (
     <Card style={st.card}>
-      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={medicine.rx}
+      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={rxStatus(medicine) === 'yes'}
         stripe={near.length ? c.green : c.grey}
-        note={availabilityLine(near, sorted.length)}
+        note={[
+          availabilityLine(near, sorted.length),
+          rxStatus(medicine) === 'unknown' ? 'recetë: pyet farmacistin' : null,
+        ].filter(Boolean).join(' · ')}
         onPress={() => openInfo(medicine.id)}
         action={<SaveButton medId={medicine.id} name={medicine.name} saved />} />
       {nearest ? (

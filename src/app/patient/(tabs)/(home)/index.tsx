@@ -16,7 +16,7 @@ import {
   ListRow, MedLabel, Muted, Notice, Pill, ProgressBar, SectionTitle, Skeleton, Title,
 } from '@/components/ui';
 import {
-  getMedicine, getPatientSummary, listOnDutyPharmacies, listPatientReservations, rxStatus, searchMedicines,
+  getPatientSummary, listOnDutyPharmacies, listPatientReservations, rxStatus, searchMedicines,
   type Pharmacy, type ReservationDetail,
 } from '@/data/api';
 import { useNews } from '@/data/useNews';
@@ -29,7 +29,8 @@ import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
 
-const POPULAR = ['m1', 'm2', 'm8'];
+/** Suggested by name, because ids differ between the demo and every database. */
+const POPULAR = ['Paracetamol', 'Ibuprofen', 'Aspirin'];
 const webInputStyle = Platform.OS === 'web' ? { outlineWidth: 0 } : undefined;
 const HINT_KEY = 'mjeku:patient-home-hint-seen';
 const hintListeners = new Set<() => void>();
@@ -203,9 +204,9 @@ function HomeSections({ patientId, seen, onOpen }: {
   const st = useStyles();
   const { coords } = useLocation();
   const now = useNow(30_000);
-  // Only the three suggested medicines, not the whole catalogue of thousands. One that cannot be read is left out
-  // (in Supabase mode these demo ids do not exist).
-  const medicines = useQuery(() => Promise.all(POPULAR.map((id) => getMedicine(id).catch(() => null))), []);
+  // The best match for each suggested name, not the whole catalogue of thousands. One that cannot be read is left out.
+  const medicines = useQuery(
+    () => Promise.all(POPULAR.map((name) => searchMedicines(name).then((hits) => hits[0] ?? null, () => null))), []);
   const saved = useSavedMedicines();
   const duty = useQuery(listOnDutyPharmacies, []);
   const reservations = useQuery(async () => (patientId ? listPatientReservations(patientId) : []), [patientId]);
@@ -369,7 +370,7 @@ function DutyPharmacy({ pharmacy, coords, now }: { pharmacy: Pharmacy; coords: C
           </Pressable>
         }>
         <Body style={st.bold}>{pharmacy.name}</Body>
-        <Muted>{[km(distanceKm(coords, pharmacy)), openStatus(pharmacy.hours, new Date(now)).label].filter(Boolean).join(' · ')}</Muted>
+        <Muted>{[km(distanceKm(coords, pharmacy)), openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty).label].filter(Boolean).join(' · ')}</Muted>
       </ListRow>
       {showMenu ? (
         <View style={st.menu}>

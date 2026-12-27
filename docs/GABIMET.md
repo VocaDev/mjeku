@@ -27,6 +27,9 @@ router.push(`/patient/reservation/${result.value.id}`);
 | `code` | Kur | Çfarë bën ekrani |
 | --- | --- | --- |
 | `limit-reached` | Shumë rezervime ose kërkesa | Trego mesazhin |
+| `pharmacy-closed` | Barnatorja është e mbyllur dhe s'është kujdestare | Trego mesazhin |
+| `too-many-attempts` | 10 kode të gabuara te barnatorja në 15 minuta | Trego mesazhin; QR-ja punon |
+| `code-blocked` | 5 kode të gabuara për të njëjtin rezervim | Trego mesazhin; QR-ja punon |
 | `not-signed-in` | Sesioni mungon | Hap hyrjen |
 | `not-allowed` | Serveri e refuzoi | Trego mesazhin |
 | `network` | S'ka lidhje | Mbaje formularin, ofro riprovim |

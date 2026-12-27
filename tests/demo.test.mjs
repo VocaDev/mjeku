@@ -1,0 +1,88 @@
+// The demo layer follows the database's rules, so a screen behaves the same with either one.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+const demo = await import('../src/data/demo.ts');
+const { DataError } = await import('../src/data/data-contract.ts');
+const { openStatus } = await import('../src/components/hours.ts');
+
+const MIN = 60_000;
+const throws = (code, run) => assert.throws(run, (error) => error instanceof DataError && error.code === code);
+const at = (hour) => new Date(2027, 0, 11, hour);
+
+/** An hour range that is closed now, whatever the time the test runs. */
+function closedNow() {
+  const hour = new Date().getHours();
+  const two = (n) => String(n % 24).padStart(2, '0');
+  return `${two(hour + 2)}:00–${two(hour + 3)}:00`;
+}
+
+const [first] = demo.getState().pharmacies;
+/** Waits for the admin in the demo, with a licence: only such a profile can be suspended. */
+const waiting = demo.getState().pharmacies.find((p) => p.verification === 'pending' && p.license);
+const setHours = (id, hours) => demo.updatePharmacyContact(id, { phone: '+383 28 000 000', hours });
+const ask = (patientId, medId, pharmacyId = first.id) =>
+  demo.reserve({ medId, pharmacyId, patientId, patientName: 'Provë Prova', forWhom: 'self' });
+const statusOf = (id) => demo.getState().reservations.find((r) => r.id === id).status;
+
+test('a pharmacy on duty is open at any hour', () => {
+  assert.equal(openStatus('08:00–20:00', at(23)).open, false);
+  assert.deepEqual(openStatus('08:00–20:00', at(23), true), { open: true, known: true, label: 'kujdestare, e hapur tani' });
+  assert.equal(openStatus('08:00–20:00', at(10), true).label, 'hapur deri 20:00');
+});
+
+test('reserving follows the opening hours, the duty and the verification', () => {
+  setHours(first.id, closedNow());
+  demo.setOnDuty(first.id, false);
+  throws('pharmacy-closed', () => ask('t-hours', 'm1'));
+  demo.setOnDuty(first.id, true);
+  assert.equal(ask('t-hours', 'm1').status, 'pending');
+
+  setHours(waiting.id, '24 orë');
+  throws('not-allowed', () => ask('t-hours', 'm1', waiting.id));
+  assert.equal(demo.decideVerification('pharmacy', waiting.id, 'verified'), true);
+  const { id } = ask('t-hours', 'm1', waiting.id);
+  assert.equal(demo.suspendProvider('pharmacy', waiting.id, 'Provë'), true);
+  assert.equal(statusOf(id), 'cancelled');
+  throws('not-allowed', () => ask('t-hours', 'm1', waiting.id));
+  assert.equal(demo.restoreProvider('pharmacy', waiting.id), true);
+  assert.equal(ask('t-hours', 'm1', waiting.id).status, 'pending');
+});
+
+test('asking twice gives the open reservation, and five open ones are the limit', () => {
+  const reservation = ask('t-limit', 'm1');
+  assert.equal(ask('t-limit', 'm1').id, reservation.id);
+  for (const medId of ['m2', 'm3', 'm4', 'm5']) ask('t-limit', medId);
+  throws('limit-reached', () => ask('t-limit', 'm6'));
+  assert.equal(ask('t-limit', 'm1').id, reservation.id);
+});
+
+test('refusing or cancelling too late records what happened', () => {
+  const refused = ask('t-late', 'm1');
+  assert.equal(demo.rejectReservation(refused.id, refused.createdAt + 61 * MIN), true);
+  assert.equal(statusOf(refused.id), 'unanswered');
+  const cancelled = ask('t-late', 'm2');
+  assert.equal(demo.cancelReservation(cancelled.id, 'patient', cancelled.createdAt + 61 * MIN), true);
+  assert.equal(statusOf(cancelled.id), 'unanswered');
+  const inTime = ask('t-late', 'm3');
+  assert.equal(demo.cancelReservation(inTime.id), true);
+  assert.equal(statusOf(inTime.id), 'cancelled');
+});
+
+test('a wrong code is counted, and five of them block the typed code but not the QR', () => {
+  demo.setStock(first.id, 'm7', 5);
+  const { id } = ask('t-code', 'm7');
+  assert.equal(demo.confirmReservation(id), 'ok');
+  const { code, pickupToken } = demo.getState().reservations.find((r) => r.id === id);
+  const wrong = code === '1000' ? '1001' : '1000';
+  for (let i = 0; i < 5; i++) assert.equal(demo.handOver(id, Date.now(), wrong), 'not-allowed');
+  assert.equal(demo.handOver(id, Date.now(), code), 'code-blocked');
+  assert.equal(demo.handOver(id, Date.now(), pickupToken), 'ok');
+  assert.equal(statusOf(id), 'picked');
+});
+
+test('the names suggested on the home screen find a medicine without its id', () => {
+  for (const name of ['Paracetamol', 'Ibuprofen', 'Aspirin']) {
+    assert.ok(demo.searchMedicines(demo.getState(), name)[0]?.name.startsWith(name), name);
+  }
+});

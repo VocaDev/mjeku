@@ -4,8 +4,16 @@ function minutes(time: string) {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
 
-/** Interpret daily pharmacy hours in the supplied date's local time. */
-export function openStatus(hours: string, now: Date): { open: boolean; known: boolean; label: string } {
+/**
+ * Interpret daily pharmacy hours in the supplied date's local time. A pharmacy on duty is open at any hour,
+ * like in the database.
+ */
+export function openStatus(hours: string, now: Date, onDuty = false): { open: boolean; known: boolean; label: string } {
+  const status = statusOf(hours, now);
+  return onDuty && !status.open ? { open: true, known: true, label: 'kujdestare, e hapur tani' } : status;
+}
+
+function statusOf(hours: string, now: Date): { open: boolean; known: boolean; label: string } {
   if (hours === '24 orë') return { open: true, known: true, label: hours };
 
   const range = hoursRange.exec(hours);

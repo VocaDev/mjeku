@@ -36,18 +36,19 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 7. `20261223000100_medicine_info.sql`
 8. `20261223000200_saved_medicines.sql`
 9. `20261223000300_stock_alerts.sql`
-10. `20261226000100_pickup_code_limits.sql`
-11. `20261226000200_unanswered_status.sql`
-12. `20261226000300_unanswered_reservations.sql`
-13. `20261226000400_pharmacy_stock_list.sql`
-14. `20261226000500_doctor_cancels_appointment.sql`
-15. `20261226000600_reschedule_appointment.sql`
-16. `20261226000700_waitlist.sql`
-17. `20261226000800_suspended_status.sql`
-18. `20261226000900_suspend_provider.sql`
-19. `20261226001000_push_delivery.sql`
+10. `20261225000100_catalogue.sql`, pastaj `supabase/catalogue/medicines.sql` (shih [Katalogu](KATALOGU.md))
+11. `20261226000100_pickup_code_limits.sql`
+12. `20261226000200_unanswered_status.sql`, veçmas dhe para tjetrit
+13. `20261226000300_unanswered_reservations.sql`
+14. `20261226000400_pharmacy_stock_list.sql`
+15. `20261226000500_doctor_cancels_appointment.sql`
+16. `20261226000600_reschedule_appointment.sql`
+17. `20261226000700_waitlist.sql`
+18. `20261226000800_suspended_status.sql`, veçmas dhe para tjetrit
+19. `20261226000900_suspend_provider.sql`
+20. `20261226001000_push_delivery.sql`
 
-Në projektin joprodhues, ekzekuto tërë `supabase/tests/rules_and_rls.sql` dhe pastaj `supabase/tests/push_delivery.sql` në SQL Editor si operatori që aplikoi migrimet. Secila provë krijon vetë të dhënat e saj. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
+Në projektin joprodhues, ekzekuto secilin skedar te `supabase/tests/` në SQL Editor si operatori që aplikoi migrimet. Secila provë krijon vetë të dhënat e saj, përveç `catalogue.sql`, që kërkon `supabase/seed.sql`. Suksesi do të thotë që të gjitha kontrollet kalojnë pa gabime dhe transaksioni mbërrin te `rollback;`, i cili heq të dhënat e provës. Për demo ose zhvillim me të dhëna shembull, ekzekuto `supabase/seed.sql` pasi të kenë kaluar migrimet. Mbaje seed-in jashtë prodhimit.
 
 ## 5. Auth
 
@@ -139,7 +140,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - **Njoftimet për barnat e ruajtura.** Migrimi `20261223000300_stock_alerts.sql` krijon njoftimin (lloji `stock`) kur një barnatore e verifikuar brenda rrezes së pacientit kalon nga 0 në më shumë se 0 kuti të një bari të ruajtur, vetëm nëse pacienti e ka ndezur cilësimin dhe çelësin e atij bari. Me push-in e konfiguruar (pjesa 11), ky njoftim dërgohet edhe në telefon, si çdo njoftim tjetër. Aplikacioni e regjistron token-in pas hyrjes, për të gjitha rolet, kur njoftimet janë të lejuara (`src/lib/pushDevice.ts`; duhet `projectId` i EAS).
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
-- Dorëzimi kërkon kodin në server, por ekranet ende e dërgojnë vetëm `id`. Para se ta ndezësh Supabase, ndrysho ekranet e dorëzimit që të dërgojnë kodin që futi barnatorja (hollësitë te [Veçoritë e mbetura](VECORITE-E-MBETURA.md), pjesa C). Pa këtë, dorëzimi në Supabase kthen `'not-allowed'`.
+- Dorëzimi kërkon kodin në server. Ekranet e dërgojnë kodin 4-shifror ose QR-në; provoje me dy telefona para përdoruesve realë.
 - Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
 - Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 

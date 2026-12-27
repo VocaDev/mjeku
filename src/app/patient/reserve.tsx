@@ -60,7 +60,9 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
     } catch (error) {
       sending.current = false;
       setBusy(false);
-      setFailed(error instanceof DataError && error.code === 'pharmacy-closed' ? error.message : 'Rezervimi nuk u dërgua. Provo përsëri.');
+      // These two say what to do next; "try again" would not help.
+      setFailed(error instanceof DataError && (error.code === 'pharmacy-closed' || error.code === 'limit-reached')
+        ? error.message : 'Rezervimi nuk u dërgua. Provo përsëri.');
     }
   };
 

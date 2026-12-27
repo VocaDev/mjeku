@@ -146,7 +146,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       deleteAccount: async () => {
         if (usesSupabase) authIntent.current++;
         const outcome = await apiDeleteAccount();
-        if (!usesSupabase && outcome === 'ok') applySession(null);
+        if (outcome === 'ok') {
+          // The server has already dropped this phone's token; this forgets it here and clears the shown notifications.
+          void releasePushDevice();
+          if (!usesSupabase) applySession(null);
+        }
         return outcome;
       },
     }),

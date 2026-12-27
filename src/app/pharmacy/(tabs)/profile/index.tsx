@@ -24,7 +24,7 @@ export default function PharmacyProfile() {
   const [leaving, setLeaving] = useState(false);
   const [signOutError, setSignOutError] = useState(false);
   const now = useNow(30_000);
-  const hours = ph?.hours ? openStatus(ph.hours, new Date(now)).label : undefined;
+  const hours = ph?.hours ? openStatus(ph.hours, new Date(now), ph.onDuty).label : undefined;
 
   const leave = async () => {
     setLeaving(true);

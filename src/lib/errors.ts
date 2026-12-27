@@ -13,16 +13,22 @@ export function toFailure(error: unknown): Failure {
   return { code: 'unknown', message: errorMessage('unknown') };
 }
 
+/** Answers that mean the server refused, for a reason the person can be told without knowing the screen. */
+const REFUSALS = ['not-allowed', 'too-many-attempts', 'code-blocked'] as const satisfies DataErrorCode[];
+type Refusal = (typeof REFUSALS)[number];
+
 export type Attempt<T> =
-  | { ok: true; value: Exclude<T, 'not-allowed'> }
+  | { ok: true; value: Exclude<T, Refusal> }
   | ({ ok: false } & Failure);
 
-/** Some writes answer "not allowed" instead of throwing: `'not-allowed'` or `{ ok: false, reason: 'not-allowed' }`. */
-function refused(value: unknown) {
-  if (value === 'not-allowed') return true;
-  if (typeof value !== 'object' || value === null) return false;
-  const answer = value as { ok?: unknown; reason?: unknown };
-  return answer.ok === false && answer.reason === 'not-allowed';
+/** Some writes answer with a refusal instead of throwing: `'not-allowed'` or `{ ok: false, reason: 'not-allowed' }`. */
+function refusal(value: unknown): Refusal | undefined {
+  let reason = value;
+  if (typeof value === 'object' && value !== null) {
+    const answer = value as { ok?: unknown; reason?: unknown };
+    reason = answer.ok === false ? answer.reason : undefined;
+  }
+  return REFUSALS.find((code) => code === reason);
 }
 
 /**
@@ -32,8 +38,9 @@ function refused(value: unknown) {
 export async function attempt<T>(write: () => Promise<T>): Promise<Attempt<T>> {
   try {
     const value = await write();
-    if (refused(value)) return { ok: false, code: 'not-allowed', message: errorMessage('not-allowed') };
-    return { ok: true, value: value as Exclude<T, 'not-allowed'> };
+    const code = refusal(value);
+    if (code) return { ok: false, code, message: errorMessage(code) };
+    return { ok: true, value: value as Exclude<T, Refusal> };
   } catch (error) {
     return { ok: false, ...toFailure(error) };
   }

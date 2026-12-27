@@ -3,8 +3,8 @@
 // Two paths reach the phone:
 //  - Local: while the app is open, a new in-app notification of kind `stock` is shown as a system notification
 //    (`showLocalAlert`). Tapping it opens the medicine (`onAlertOpened`).
-//  - Remote: with the app closed, the backend sends it through Expo Push to the token registered by `remotePushToken`.
-//    The sender (an Edge Function) is not built yet: see docs/BACKEND.md.
+//  - Remote: with the app closed, the Edge Function `send-push` sends it through Expo Push to the token registered by
+//    `remotePushToken` (docs/BACKEND.md, part 11).
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -17,7 +17,7 @@ import type { AlertPermissionState, LocalAlert } from './alertPush.types';
 
 export type { AlertPermission, AlertPermissionState, LocalAlert } from './alertPush.types';
 
-/** The Android channel the notifications go to, for every role. Its name is what the person sees in the settings. */
+/** The Android channel the notifications go to, for every role: the same id as in supabase/functions/send-push. Its name is what the person sees in the settings. */
 const CHANNEL_ID = 'stock';
 
 let ready = false;

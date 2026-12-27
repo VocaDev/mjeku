@@ -100,7 +100,14 @@ async function listOnDutyPharmacies(): Promise<Pharmacy[]> {
 }
 
 async function getPharmacy(id: string): Promise<Pharmacy | null> {
-  return demo.byId(demo.getState().pharmacies, id) ?? null;
+  return visible(demo.byId(demo.getState().pharmacies, id));
+}
+
+/** Like the server: only its owner and the admin still see a profile that is not verified, or is suspended. */
+function visible<T extends Pharmacy | Doctor>(profile: T | undefined): T | null {
+  if (!profile) return null;
+  const allowed = profile.verification === 'verified' || activeAccount?.role === 'admin' || activeAccount?.linkedId === profile.id;
+  return allowed ? profile : null;
 }
 
 // ---------- reservations ----------
@@ -326,12 +333,13 @@ async function listDoctors(): Promise<DoctorListing[]> {
 }
 
 async function getDoctor(id: string): Promise<Doctor | null> {
-  return demo.byId(demo.getState().doctors, id) ?? null;
+  return visible(demo.byId(demo.getState().doctors, id));
 }
 
 /** Free slots for a doctor on one day (`dayStart` = local midnight), from the hours the doctor set, in the future only. */
 async function listFreeSlots(doctorId: string, dayStart: number): Promise<number[]> {
-  return demo.freeSlots(demo.getState(), doctorId, dayStart);
+  const s = demo.getState();
+  return visible(demo.byId(s.doctors, doctorId)) ? demo.freeSlots(s, doctorId, dayStart) : [];
 }
 
 /** Books a free slot. `slot-taken` if somebody booked it first or it is not one of the doctor's free slots: a slot is never booked twice. */

@@ -1,5 +1,5 @@
 # Checks every pull request (whatever its base) and every push to main:
-# - app: TypeScript and lint, as AGENTS.md asks before any task is done;
+# - app: TypeScript, lint and the tests, as AGENTS.md asks before any task is done;
 # - database: the migrations and the seed apply to a fresh Supabase database, and supabase/tests pass.
 name: CI
 
@@ -40,6 +40,9 @@ jobs:
 
       - name: Lint
         run: npx expo lint
+
+      - name: Provat e aplikacionit
+        run: npm test
 
       - name: Provat e send-push
         run: node --test supabase/functions/send-push/push.test.ts

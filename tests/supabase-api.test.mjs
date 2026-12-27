@@ -38,6 +38,7 @@ const RESERVE = { medId: 'm1', pharmacyId: 'ph1', forWhom: 'self' };
 test('server errors become the app codes', async (t) => {
   const cases = [
     ['limit-reached', fail({ code: 'P0001', message: 'limit-reached' })],
+    ['pharmacy-closed', fail({ code: 'P0001', message: 'pharmacy-closed' })],
     ['not-signed-in', fail({ message: 'JWT expired', code: 'PGRST303' }, 401)],
     ['not-allowed', fail({ code: '42501', message: 'permission denied' }, 403)],
     ['network', fail({ message: 'TypeError: Network request failed' }, 0)],
@@ -119,9 +120,13 @@ test('attempt() gives every failed write an Albanian message and never throws', 
   assert.deepEqual(limit, { ok: false, code: 'limit-reached', message: errorMessage('limit-reached') });
   assert.equal((await attempt(async () => 'not-allowed')).code, 'not-allowed');
   assert.equal((await attempt(async () => ({ ok: false, reason: 'not-allowed' }))).code, 'not-allowed');
+  for (const code of ['too-many-attempts', 'code-blocked']) {
+    assert.deepEqual(await attempt(async () => code), { ok: false, code, message: errorMessage(code) });
+  }
   assert.deepEqual(await attempt(async () => 'no-stock'), { ok: true, value: 'no-stock' });
   assert.deepEqual(toFailure(new Error('relation does not exist')), { code: 'unknown', message: errorMessage('unknown') });
-  for (const code of ['limit-reached', 'not-signed-in', 'not-allowed', 'network', 'unknown', 'confirm-email']) {
+  for (const code of ['limit-reached', 'not-signed-in', 'not-allowed', 'network', 'unknown', 'confirm-email', 'pharmacy-closed',
+    'too-many-attempts', 'code-blocked']) {
     assert.ok(errorMessage(code).length > 10, code);
   }
 });

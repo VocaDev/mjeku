@@ -33,7 +33,7 @@ export default function PharmacyDashboard() {
   const confirmCount = toConfirm.filter((r) => !pending.has(reservationKey(r.id))).length;
   const readyCount = ready.filter((r) => !pending.has(reservationKey(r.id))).length;
   const outOfStock = stock.data?.filter((line) => line.qty === 0).length;
-  const hours = ph?.hours ? openStatus(ph.hours, new Date(now)) : undefined;
+  const hours = ph?.hours ? openStatus(ph.hours, new Date(now), ph.onDuty) : undefined;
   const hoursLabel = hours?.known ? hours.label.charAt(0).toUpperCase() + hours.label.slice(1) : hours?.label;
   const missing = [pharmacy, requests, reservations, stock].filter((query) => query.data === undefined);
   const failed = missing.some((query) => query.error) || ph === null;

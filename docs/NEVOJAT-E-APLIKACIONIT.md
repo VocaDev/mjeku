@@ -446,7 +446,7 @@ Rregulla: Kështu njoftimet e ofruesve lidhen me barnatoren ose mjekun.
 
 **`DATA_SOURCE`** është `'demo'` ose `'supabase'`. Demo mbetet parazgjedhja.
 
-**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `too-many-attempts`, `not-signed-in`, `not-allowed`, `network`, `unknown`, `confirm-email` ose `pharmacy-closed`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
+**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `too-many-attempts`, `code-blocked`, `not-signed-in`, `not-allowed`, `network`, `unknown`, `confirm-email` ose `pharmacy-closed`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
 
 ### Tipat e kontratës
 

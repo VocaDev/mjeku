@@ -458,7 +458,7 @@ export type PushPlatform = 'ios' | 'android' | 'web';
 export type UpdatePasswordResult = ActionResult | 'weak-password';
 export type LicenseUpload = { name: string; mimeType: string; data: ArrayBuffer | Blob };
 export type UploadLicenseResult = ActionResult | 'invalid-file';
-export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
+export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'code-blocked' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
 
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -507,6 +507,7 @@ export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u
 const errorMessages: Record<DataErrorCode, string> = {
   'limit-reached': 'Ke arritur kufirin. Provo përsëri më vonë.',
   'too-many-attempts': 'Shumë prova të gabuara. Provo pas 15 minutash.',
+  'code-blocked': 'Kodi u bllokua pas 5 provave të gabuara. Pacienti mund ta anulojë dhe ta rezervojë përsëri.',
   'not-signed-in': 'Hyr në llogari për të vazhduar.',
   'not-allowed': 'Ky veprim nuk lejohet.',
   network: 'Nuk pati lidhje me serverin. Kontrollo internetin dhe provo përsëri.',
