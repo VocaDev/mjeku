@@ -11,7 +11,7 @@ export const RESERVATION_STATUS: Record<ReservationStatus, Look> = {
   rejected: { tone: 'out', label: 'E refuzuar' },
   cancelled: { tone: 'neutral', label: 'E anuluar' },
   expired: { tone: 'out', label: 'Skadoi' },
-  unanswered: { tone: 'out', label: 'Pa pÃ«rgjigje' },
+  unanswered: { tone: 'out', label: 'Pa përgjigje' },
 };
 
 export const APPOINTMENT_STATUS: Record<AppointmentStatus, Look> = {
