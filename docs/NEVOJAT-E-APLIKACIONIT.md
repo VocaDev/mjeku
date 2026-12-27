@@ -214,7 +214,7 @@ Rregulla: njësoj; mjeku nuk del te `listDoctors` derisa të miratohet.
 Merr: `'pharmacy'` ose `'doctor'`. Kthen: `{ fileName }`. Demo: nuk ngarkon asgjë, kthen një emër skedari sikur personi të kishte zgjedhur foto. Me Supabase: ngarkon skedarin e zgjedhur në një bucket Storage **privat** dhe kthen rrugën e tij; vetëm admini dhe pronari e lexojnë.
 
 **`listVerifications(status?)`** · MVP 14
-Merr: `'pending'` (parazgjedhje), `'verified'` ose `'rejected'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
+Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
 Rregulla: vetëm admini.
 
 **`getVerification(kind, id)`** · MVP 14
@@ -227,6 +227,14 @@ Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të j
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm admini, vetëm nga `pending`. Profili bëhet `rejected`; arsyen e sheh pronari te profili i vet. Pronari njoftohet.
+
+**`suspendProvider(kind, id, reason)`**
+Merr: llojin, id dhe arsyen (e detyrueshme, deri 500 shenja). Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `verified`. Profili bëhet `suspended` dhe nuk shfaqet, nuk rezervohet dhe nuk caktohet më. Rezervimet `pending`/`confirmed` dhe terminet e ardhshme anulohen dhe pacientët njoftohen, pa arsyen. Pronari hyn ende dhe e sheh arsyen (`license.note`). Shënohet te `audit_logs`. Pacientët nuk pezullohen: admini nuk ka listë pacientësh.
+
+**`restoreProvider(kind, id)`**
+Merr: llojin dhe id. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `suspended`. Profili bëhet përsëri `verified`; çka u anulua mbetet e anuluar. Pronari njoftohet.
 
 **`getAdminSummary()`** · MVP 14
 Kthen: `pendingPharmacies`, `pendingDoctors`, `activePharmacies`, `activeDoctors`, `openRequests`, `medicines`. Numra të thjeshtë, pa të dhëna pacientësh.
@@ -285,6 +293,8 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | lirohet një orë | të gjithë në listën e pritjes së mjekut | "U lirua një orë", me ditën dhe orën |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
+| `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
+| `restoreProvider` | pronari i profilit | "Profili u rikthye" |
 
 ## Vendndodhja
 

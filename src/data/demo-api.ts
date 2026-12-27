@@ -595,6 +595,20 @@ async function rejectVerification(kind: VerificationKind, id: string, reason: st
   return result(demo.decideVerification(kind, id, 'rejected', reason.trim()));
 }
 
+/**
+ * The admin suspends an approved profile, with the reason its owner will see. Patients no longer find it, and its open
+ * reservations and upcoming appointments are cancelled.
+ */
+async function suspendProvider(kind: VerificationKind, id: string, reason: string): Promise<ActionResult> {
+  if (!reason.trim()) return 'not-allowed';
+  return result(demo.suspendProvider(kind, id, reason.trim()));
+}
+
+/** The admin makes a suspended profile public again. What was cancelled stays cancelled. */
+async function restoreProvider(kind: VerificationKind, id: string): Promise<ActionResult> {
+  return result(demo.restoreProvider(kind, id));
+}
+
 async function getAdminSummary(): Promise<AdminSummary> {
   const s = demo.getState();
   return {
@@ -711,6 +725,8 @@ export const demoApi = {
   getVerification,
   approveVerification,
   rejectVerification,
+  suspendProvider,
+  restoreProvider,
   getAdminSummary,
   addMedicine,
   updateMedicine,

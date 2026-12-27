@@ -19,7 +19,8 @@ export function VerificationBanner({
   const st = useStyles();
   if (!status || status === 'verified') return null;
 
-  const rejected = status === 'rejected';
+  const suspended = status === 'suspended';
+  const rejected = status === 'rejected' || suspended;
   const color = rejected ? c.red : c.amberText;
   const profile = who === 'pharmacy' ? 'Barnatorja' : 'Profili yt';
   const next = beforeRegistration
@@ -35,7 +36,7 @@ export function VerificationBanner({
         size={24}
       />
       <View style={st.copy}>
-        <Text style={[st.title, { color }]}>{rejected ? 'Verifikimi u refuzua' : 'Në verifikim'}</Text>
+        <Text style={[st.title, { color }]}>{suspended ? 'Profili u pezullua' : rejected ? 'Verifikimi u refuzua' : 'Në verifikim'}</Text>
         {rejected && note ? <Text style={st.text}>{note}</Text> : null}
         <Text style={st.text}>
           {rejected

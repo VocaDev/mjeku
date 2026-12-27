@@ -12,9 +12,9 @@ import {
 import type {
   ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult,
   Doctor, FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput,
-  MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult,
+  MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult, License,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
-  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
+  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
 } from './data-contract';
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { MEDICINE_INFO } from './medicine-info';
@@ -560,7 +560,7 @@ export function bookAppointment(input: {
   reason: string;
 }): BookResult {
   const doctor = byId(state.doctors, input.doctorId);
-  if (!doctor || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
+  if (doctor?.verification !== 'verified' || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
     return { ok: false, reason: 'slot-taken' };
   }
   const appointment: Appointment = {
@@ -835,6 +835,51 @@ export function decideVerification(
   } else {
     notify(id, 'verification', 'Verifikimi u refuzua', note ? `Arsyeja: ${note}` : 'Licenca nuk u pranua.', route);
   }
+  return true;
+}
+
+/** Moves a profile with a licence between `verified` and `suspended`. */
+function changeProviderStatus(
+  kind: VerificationKind, id: string, from: VerificationStatus, to: VerificationStatus, license: Partial<License>,
+): Pharmacy | Doctor | null {
+  const list: (Pharmacy | Doctor)[] = kind === 'pharmacy' ? state.pharmacies : state.doctors;
+  const profile = list.find((x) => x.id === id);
+  if (!profile?.license || profile.verification !== from) return null;
+  const patch = { verification: to, license: { ...profile.license, ...license } };
+  setState((s) =>
+    kind === 'pharmacy'
+      ? { ...s, pharmacies: s.pharmacies.map((x) => (x.id === id ? { ...x, ...patch, onDuty: to === 'verified' && x.onDuty } : x)) }
+      : { ...s, doctors: s.doctors.map((x) => (x.id === id ? { ...x, ...patch } : x)) },
+  );
+  return profile;
+}
+
+/** The admin suspends an approved profile. Patients with something open there are told, but not why. */
+export function suspendProvider(kind: VerificationKind, id: string, reason: string, now = Date.now()): boolean {
+  const profile = changeProviderStatus(kind, id, 'verified', 'suspended', { decidedAt: now, note: reason });
+  if (!profile) return false;
+  if (kind === 'pharmacy') {
+    for (const r of state.reservations.filter((x) => x.pharmacyId === id)) cancelReservation(r.id, 'pharmacy', now);
+  } else {
+    const upcoming = state.appointments.filter((a) =>
+      a.doctorId === id && a.start >= now && (a.status === 'booked' || a.status === 'arrived'));
+    setState((s) => ({
+      ...s,
+      appointments: s.appointments.map((a) => (upcoming.includes(a) ? { ...a, status: 'cancelled' as const } : a)),
+    }));
+    for (const a of upcoming) {
+      notify(a.patientId, 'appointment', 'Termini u anulua',
+        `${profile.name} nuk pranon pacientë për momentin. U anulua termini: ${dayLabel(a.start)} në ${hhmm(a.start)}. Cakto te një mjek tjetër.`,
+        '/patient/doctors');
+    }
+  }
+  notify(id, 'verification', 'Profili u pezullua', `Arsyeja: ${reason}`, `/${kind}/profile`);
+  return true;
+}
+
+export function restoreProvider(kind: VerificationKind, id: string, now = Date.now()): boolean {
+  if (!changeProviderStatus(kind, id, 'suspended', 'verified', { decidedAt: now, note: undefined })) return false;
+  notify(id, 'verification', 'Profili u rikthye', 'Profili yt shfaqet përsëri te pacientët.', `/${kind}/profile`);
   return true;
 }
 
