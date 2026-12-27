@@ -133,3 +133,13 @@ test('the admin can confirm an unknown prescription, and saving alone does not',
   assert.equal(demo.updateMedicine(id, { ...input, rxKnown: true }).ok, true);
   assert.equal(status(), 'yes');
 });
+
+test('"E kemi" confirms the reservation at once and closes the request', () => {
+  const med = demo.getState().medicines.at(-2).id;
+  const request = demo.broadcastRequest({ medId: med, patientId: 't-yes', patientName: 'Provë Prova' });
+  assert.equal(demo.answerRequest(request.id, first.id, 'has'), true);
+  const reservation = ask('t-yes', med);
+  assert.equal(reservation.status, 'confirmed');
+  assert.ok(reservation.pickupToken && reservation.expiresAt > Date.now());
+  assert.equal(demo.getState().requests.find((r) => r.id === request.id).status, 'closed');
+});

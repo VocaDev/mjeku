@@ -2,6 +2,9 @@
 begin;
 
 create temp table check_ids (name text, id uuid) on commit drop;
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('72000000-0000-4000-8000-000000000001', 'kat-admin@example.invalid', '{"name":"Admin Prove"}');
+update public.profiles set role = 'admin' where id = '72000000-0000-4000-8000-000000000001';
 
 -- A medicine made by hand, in stock at a demo pharmacy: the import must keep it as it is.
 insert into public.medicines (name, strength, form, rx, aliases)
@@ -86,8 +89,7 @@ begin
   end if;
 
   -- The admin fixing a name leaves an unknown status unknown, and can confirm "me recetë" without a detour.
-  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub',
-    (select p.id from public.profiles as p where p.role = 'admin' limit 1))::text, true);
+  perform set_config('request.jwt.claims', '{"sub":"72000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
   select m.id into v_id from public.medicines as m where m.name = 'Zzvetem (tableta)';
   v_got := public.update_medicine(v_id, 'Zzvetem T', '1 g', 'tableta', true, '{}');
   if v_got->'medicine'->>'rxKnown' is distinct from 'false' then
