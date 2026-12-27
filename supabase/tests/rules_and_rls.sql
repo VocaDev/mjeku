@@ -82,6 +82,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update auth.users set raw_user_meta_data = '{"account_type":"admin","name":"Forged name"}'
   where id = '10000000-0000-4000-8000-000000000001';
 
+-- Reservations are refused outside opening hours; these checks must pass at any time of day.
+update public.pharmacies set hours = '24 orë' where owner_id in (
+  '10000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000012');
+
 select set_config('mjeku_test.ph_a', p.id::text, true) from public.pharmacies as p
   where p.owner_id = '10000000-0000-4000-8000-000000000011';
 select set_config('mjeku_test.ph_b', p.id::text, true) from public.pharmacies as p

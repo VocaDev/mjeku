@@ -96,9 +96,10 @@ export type Doctor = {
 /**
  * Medicine reservation, as agreed in docs/PROPOZIMI-001.md (section 3):
  * pending -> confirmed (the pharmacy confirms and one box is held for 2 hours) -> picked (handed over with the code).
- * Or: rejected by the pharmacy, cancelled by the patient before handover, or expired after 2 hours without pickup.
+ * Or: rejected by the pharmacy, cancelled by the patient before handover, expired after 2 hours without pickup,
+ * or unanswered when the pharmacy did not confirm within 60 minutes.
  */
-export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired';
+export type ReservationStatus = 'pending' | 'confirmed' | 'picked' | 'rejected' | 'cancelled' | 'expired' | 'unanswered';
 export type Reservation = {
   id: string;
   /**
@@ -396,7 +397,7 @@ export type PushPlatform = 'ios' | 'android' | 'web';
 export type UpdatePasswordResult = ActionResult | 'weak-password';
 export type LicenseUpload = { name: string; mimeType: string; data: ArrayBuffer | Blob };
 export type UploadLicenseResult = ActionResult | 'invalid-file';
-export type DataErrorCode = 'limit-reached' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email';
+export type DataErrorCode = 'limit-reached' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
 
 export const MIN_PASSWORD_LENGTH = 6;
 
@@ -447,6 +448,7 @@ const errorMessages: Record<DataErrorCode, string> = {
   network: 'Nuk pati lidhje me serverin. Kontrollo internetin dhe provo përsëri.',
   unknown: 'Ndodhi një gabim. Provo përsëri.',
   'confirm-email': 'Konfirmo adresën e emailit, pastaj hyr në llogari.',
+  'pharmacy-closed': 'Barnatorja është e mbyllur tani. Rezervo kur të hapet ose zgjidh një tjetër.',
 };
 
 export class DataError extends Error {
@@ -457,6 +459,8 @@ export class DataError extends Error {
 }
 
 const HOUR = 60 * 60_000;
+/** How long a pending reservation waits for the pharmacy. Then it closes as `unanswered`. */
+export const ANSWER_MS = HOUR;
 /** How long a confirmed reservation holds the box. */
 export const HOLD_MS = 2 * HOUR;
 
@@ -474,6 +478,7 @@ export interface DataSource {
   pharmaciesWithMedicine(medId: string): Promise<PharmacyAvailability[]>;
   listOnDutyPharmacies(): Promise<Pharmacy[]>;
   getPharmacy(id: string): Promise<Pharmacy | null>;
+  /** Throws DataError 'pharmacy-closed' outside the pharmacy's hours, unless it is on duty, and 'limit-reached' over the patient's limits. */
   reserve(input: ReserveInput): Promise<Reservation>;
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;
