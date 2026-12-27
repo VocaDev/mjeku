@@ -1,5 +1,5 @@
 // WCAG contrast of the colour roles in src/theme.ts, as a Markdown table. Run: node scripts/contrast.mjs
-// Exits with 1 when a pair is under its minimum (4.5 for text, 3 for input borders and disabled labels).
+// Exits with 1 when a pair is under its minimum (4.5 for text, 3 for input borders, icons and disabled labels).
 import { readFileSync } from 'node:fs';
 
 const source = readFileSync(new URL('../src/theme.ts', import.meta.url), 'utf8');
@@ -29,11 +29,23 @@ const PAIRS = [
   ['amberText', 'page'], ['amberText', 'surface'],
   ['red', 'page'], ['red', 'surface'], ['onRed', 'red'],
   ['page', 'ink'], ['onDisabled', 'disabled', 3],
+  // The dark block, and the button outline on it.
+  ['onBlock', 'block'], ['onBlockSecondary', 'block'], ['blockField', 'block', 3],
+  ['onBlock', 'blockLine'],
+  ['onBlock', 'blockDoctor'], ['onBlockDoctorSecondary', 'blockDoctor'], ['blockDoctorField', 'blockDoctor', 3],
+  ['onBlock', 'blockDoctorLine'],
+  // The ticket.
+  ['onWarnGround', 'warnGround'], ['onWarnSecondary', 'warnGround'], ['warnField', 'warnGround', 3], ['onWarnGround', 'warnLine'],
+  ['ink', 'offGround'], ['secondary', 'offGround'], ['red', 'offGround'], ['greenText', 'offGround'], ['amberText', 'offGround'],
+  ['ink', 'offRaised'], ['secondary', 'offRaised'], ['greenText', 'offRaised'], ['amberText', 'offRaised'],
+  // The medicine drawings.
+  ['formLine', 'page', 3], ['formLine', 'formAccent', 3],
 ];
 
 const themes = [palette('light'), palette('dark')];
 let failed = 0;
 const cell = (theme, fg, bg, min) => {
+  if (!theme[fg] || !theme[bg]) throw new Error(`No colour "${fg}" or "${bg}" in src/theme.ts`);
   const ratio = contrast(theme[fg], theme[bg]);
   if (ratio < min) failed++;
   return `${(Math.floor(ratio * 10) / 10).toFixed(1)}${ratio < min ? ' ✗' : ''}`;
@@ -42,14 +54,6 @@ const cell = (theme, fg, bg, min) => {
 console.log('| Text on background | Light | Dark | Minimum |\n|---|---|---|---|');
 for (const [fg, bg, min = 4.5] of PAIRS) {
   console.log(`| \`${fg}\` on \`${bg}\` | ${themes.map((t) => cell(t, fg, bg, min)).join(' | ')} | ${min} |`);
-}
-
-const bands = source.match(/bands: \[([^\]]*)\]/)[1].match(/#\w{6}/g);
-console.log('\n| Pack band | White text |\n|---|---|');
-for (const band of bands) {
-  const ratio = contrast('#FFFFFF', band);
-  if (ratio < 4.5) failed++;
-  console.log(`| \`${band}\` | ${(Math.floor(ratio * 10) / 10).toFixed(1)} |`);
 }
 if (failed) {
   console.error(`\n${failed} pair(s) under the minimum.`);

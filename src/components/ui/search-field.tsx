@@ -4,13 +4,15 @@ import { Platform, Pressable, StyleSheet, TextInput, View, type TextInputProps }
 import { makeStyles, radius, space, touch, type, useColors } from '@/theme';
 import { Icon } from './icon';
 
-/** The search field: grey fill, no border, a clear button once there is text. Forms use `Field` (Field.tsx). */
-export function SearchField({ value, onChangeText, label, trailing, ref, ...props }: Omit<TextInputProps, 'style'> & {
+/** The search field: an ink outline, a clear button once there is text. Forms use `Field` (Field.tsx). */
+export function SearchField({ value, onChangeText, label, onScan, trailing, ref, ...props }: Omit<TextInputProps, 'style'> & {
   value: string;
   onChangeText: (text: string) => void;
-  /** Placeholder and spoken name: "Emri i barit". */
+  /** Placeholder and spoken name: "Cilin bar po kërkon?". */
   label: string;
-  /** Shown while the field is empty, e.g. a scan button. */
+  /** Opens the barcode scanner. Without it there is no barcode sign: never show one that does nothing. */
+  onScan?: () => void;
+  /** Something else at the right while the field is empty. */
   trailing?: ReactNode;
   ref?: Ref<ComponentRef<typeof TextInput>>;
 }) {
@@ -19,7 +21,7 @@ export function SearchField({ value, onChangeText, label, trailing, ref, ...prop
   const [focused, setFocused] = useState(false);
   return (
     <View style={[st.frame, focused && st.focused]}>
-      <Icon ios="magnifyingglass" md="search" size={20} color={c.secondary} />
+      <Icon ios="magnifyingglass" md="search" size={24} color={c.secondary} />
       <TextInput
         returnKeyType="search"
         autoCorrect={false}
@@ -41,8 +43,12 @@ export function SearchField({ value, onChangeText, label, trailing, ref, ...prop
         style={st.input}
       />
       {value ? (
-        <Pressable accessibilityRole="button" accessibilityLabel="Pastro kërkimin" onPress={() => onChangeText('')} style={st.clear}>
-          <Icon ios="xmark.circle.fill" md="cancel" size={20} color={c.secondary} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Pastro kërkimin" onPress={() => onChangeText('')} style={st.end}>
+          <Icon ios="xmark.circle.fill" md="cancel" size={22} color={c.secondary} />
+        </Pressable>
+      ) : onScan ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Skano barkodin" onPress={onScan} style={st.end}>
+          <Icon ios="barcode" md="barcode" size={26} />
         </Pressable>
       ) : trailing}
     </View>
@@ -52,14 +58,16 @@ export function SearchField({ value, onChangeText, label, trailing, ref, ...prop
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     frame: {
-      flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: touch.button, paddingStart: 14,
-      backgroundColor: c.raised, borderRadius: radius.control, borderCurve: 'continuous',
+      flexDirection: 'row', alignItems: 'center', gap: space[12], minHeight: 60, paddingStart: space[16],
+      backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.ink, borderRadius: radius.control, borderCurve: 'continuous',
     },
-    focused: Platform.OS === 'web' ? { boxShadow: `inset 0 0 0 2px ${c.greenText}` } : {},
+    focused: { borderColor: c.greenText, ...(Platform.OS === 'web' ? { boxShadow: `0 0 0 1px ${c.greenText}` } : {}) },
     input: {
-      ...type.body, lineHeight: undefined, flex: 1, minWidth: 0, minHeight: touch.button, paddingVertical: space[8], paddingEnd: 14, color: c.ink,
-      ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}),
+      ...type.body, fontSize: 18, lineHeight: undefined, flex: 1, minWidth: 0, minHeight: touch.button, paddingVertical: space[8],
+      paddingEnd: space[12], color: c.ink,
+      // The frame shows the focus. `outlineWidth: 0` is not enough: browsers draw their own `auto` ring at any width.
+      ...(Platform.OS === 'web' ? { outlineStyle: 'none' as 'solid' } : {}),
     },
-    clear: { minWidth: touch.hit, minHeight: touch.hit, alignItems: 'center', justifyContent: 'center' },
+    end: { minWidth: 56, minHeight: touch.row, alignItems: 'center', justifyContent: 'center' },
   }),
 );

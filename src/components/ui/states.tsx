@@ -137,7 +137,7 @@ export function Notice({
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    thumb: { width: 40, height: 40, borderRadius: radius.packThumb, backgroundColor: c.raised },
+    thumb: { width: 44, height: 44, borderRadius: radius.rowButton, backgroundColor: c.raised },
     avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: c.raised },
     bar: { height: 14, marginVertical: 4, borderRadius: 4, backgroundColor: c.raised },
     barSmall: { height: 12, marginVertical: 4, borderRadius: 4, backgroundColor: c.raised },
@@ -148,7 +148,7 @@ const useStyles = makeStyles((c) =>
     offline: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space[8], minHeight: touch.hit },
     offlineText: { ...type.meta, color: c.secondary, flexShrink: 1, flexGrow: 1, flexBasis: 200 },
     note: { gap: 0 },
-    errorBox: { borderWidth: 1, borderColor: c.hairline, borderRadius: radius.group, borderCurve: 'continuous', backgroundColor: c.surface, padding: space[16] },
+    errorBox: { borderWidth: 1, borderColor: c.hairline, borderRadius: radius.control, borderCurve: 'continuous', backgroundColor: c.surface, padding: space[16] },
     noteRow: { flexDirection: 'row', gap: space[8] },
     noteIcon: { paddingTop: 1 },
     noteText: { ...type.meta, ...sys.regular, flex: 1 },
