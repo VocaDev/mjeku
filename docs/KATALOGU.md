@@ -13,7 +13,7 @@ Skedari i papërpunuar nuk futet në depo.
 
 ## Numrat (25 dhjetor 2026)
 
-4.305 rreshta në listë, 72 bosh, 268 të bashkuar, **3.965 barna**: 3.122 «me recetë», **0 «pa recetë»**, 843 me
+4.305 rreshta në listë, 72 bosh, 64 të pezulluar, 262 të bashkuar, **3.907 barna**: 3.072 «me recetë», **0 «pa recetë»**, 835 me
 recetë të panjohur (372 prej rreshtave të listës nuk u gjetën në regjistër).
 
 **Vendim i hapur:** regjistri nuk shkruan askund «pa recetë». 411 produkte kanë statusin
@@ -64,6 +64,10 @@ Regjistri ka edhe butonin «Shkarko listën në Excel»; skripti nuk e përdor.
 - **Receta e panjohur** ruhet si `rx = true`, `rx_known = false`, dhe aplikacioni shkruan «Pyet farmacistin».
   Databaza nuk lejon «e panjohur» bashkë me «pa recetë».
 
+- **Barnat e pezulluara nuk hyjnë në katalog.** Rreshti i listës lihet jashtë kur çdo regjistrim i tij në regjistër është
+  «Suspended»; kur njëri është aktiv, bari mbetet. Nga 123 produktet e pezulluara, 64 rreshta ishin në listë, pra
+  58 barna më pak. Të tjerat s'janë fare në listën e çmimeve.
+
 ## Çfarë mungon
 
 - **Barkodet:** as lista, as regjistri nuk i ka. Skanimi punon vetëm për barkodet që shtohen veç.
@@ -71,4 +75,5 @@ Regjistri ka edhe butonin «Shkarko listën në Excel»; skripti nuk e përdor.
 - **Numri i tabletave në paketë:** nuk ruhet, sepse një bar ka shpesh disa paketime.
 - Emrat janë si në listë (disa në gjuhë të huaj) dhe lëndët në anglisht; për lëndët më të shpeshta shtohet edhe emri shqip.
 - Gabimet e burimit mbeten: p.sh. disa barna të kombinuara shënojnë vetëm një lëndë.
-- **Barnat e pezulluara:** regjistri shënon 123 produkte si «Suspended»; importuesi nuk e shikon këtë fushë.
+- **Pezullimi i mëvonshëm:** importi nuk fshin asgjë, prandaj një bar që pezullohet pasi është ngarkuar mbetet në
+  databazë. Raporti i importuesit i liston emrat; admini duhet t'i kontrollojë me dorë.

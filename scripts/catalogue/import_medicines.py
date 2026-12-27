@@ -6,7 +6,8 @@
 
 Writes supabase/catalogue/medicines.sql (the full catalogue, for the database) and
 src/data/catalogue.ts (about 300 common medicines, for the demo), and prints a report.
---register is the output of fetch_register.py; without it every prescription status is unknown.
+--register is the output of fetch_register.py; without it every prescription status is unknown and
+suspended medicines are not left out.
 
 Only facts are read: the price columns are never looked at. Standard library only.
 """
@@ -375,7 +376,7 @@ def read_register(path):
     for row in data['products']:
         status = legal_status(row['legal'])
         strength = clean_strength(row['strength'])
-        entry = (status, fold(space(row['name'])))
+        entry = (status, row['status'].strip().lower() == 'suspended')
         if ma_key(row['ma']):
             by_ma[ma_key(row['ma'])].append(entry)
         form = FORM_OF.get(space(row['form']).lower())
@@ -398,6 +399,7 @@ def only(values):
 
 def build(rows, register_by_ma, register_by_product):
     skipped = collections.Counter()
+    suspended = []
     unknown_forms = collections.Counter()
     matched = collections.Counter()
     groups = collections.OrderedDict()
@@ -420,7 +422,11 @@ def build(rows, register_by_ma, register_by_product):
         else:
             register = register_by_product.get((medicine_key(name, strength), form))
             matched['me emër, dozë dhe formë' if register else 'pa përputhje në regjistër'] += 1
-        statuses = [status for status, _ in register] if register else [None]
+        if register and all(stopped for _, stopped in register):
+            skipped['i pezulluar në regjistër'] += 1
+            suspended.append(f'{name} {strength} ({form})')
+            continue
+        statuses = [status for status, stopped in register if not stopped] if register else [None]
         maker, country = maker_of(row['manufacturer'])
         groups.setdefault((medicine_key(name, strength), form), []).append({
             'name': name, 'strength': strength, 'form': form, 'statuses': statuses,
@@ -468,7 +474,7 @@ def build(rows, register_by_ma, register_by_product):
     clashes = [k for k, count in keys.items() if count > 1]
     if clashes:
         raise SystemExit(f'Two medicines still share one database key: {clashes[:5]}')
-    return medicines, skipped, unknown_forms, matched, suffixed
+    return medicines, skipped, unknown_forms, matched, suffixed, suspended
 
 
 # ---------- the demo's subset ----------
@@ -579,7 +585,7 @@ export const CATALOGUE: Medicine[] = ROWS.map(
 """)
 
 
-def report(rows, medicines, skipped, unknown_forms, matched, suffixed, demo, register, sample):
+def report(rows, medicines, skipped, unknown_forms, matched, suffixed, suspended, demo, register, sample):
     kept = len(medicines)
     used = len(rows) - sum(skipped.values())
     print('=== Raporti i importit ===')
@@ -607,6 +613,10 @@ def report(rows, medicines, skipped, unknown_forms, matched, suffixed, demo, reg
         for value, count in legal.most_common():
             status = {True: 'me recetë', False: 'pa recetë', None: 'e panjohur'}[legal_status(value)]
             print(f'    {count:5}  "{value}" -> {status}')
+    if suspended:
+        print('Të pezulluara, jashtë katalogut (kontrollo nëse ndonjë është tashmë në databazë):')
+        for name in sorted(set(suspended)):
+            print(f'    {name}')
     if unknown_forms:
         print(f'Forma pa përkthim:            {dict(unknown_forms)}')
     if sample:
@@ -628,11 +638,11 @@ def main():
         raise SystemExit('--source-url must be the list\'s address on msh.rks-gov.net.')
     rows = read_rows(args.list)
     by_ma, by_product, register = read_register(args.register)
-    medicines, skipped, unknown_forms, matched, suffixed = build(rows, by_ma, by_product)
+    medicines, skipped, unknown_forms, matched, suffixed, suspended = build(rows, by_ma, by_product)
     demo = choose_demo(medicines, DEMO_SIZE)
     write_sql(medicines, args.source_url)
     write_demo(demo, args.source_url)
-    report(rows, medicines, skipped, unknown_forms, matched, suffixed, demo, register, args.sample)
+    report(rows, medicines, skipped, unknown_forms, matched, suffixed, suspended, demo, register, args.sample)
 
 
 if __name__ == '__main__':
