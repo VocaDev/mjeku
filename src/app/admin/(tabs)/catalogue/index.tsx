@@ -5,7 +5,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 
 import { TopTitle } from '@/components/nav';
 import { Button, Empty, ErrorState, Icon, LinkText, MedLabel, Muted, Screen, Skeleton } from '@/components/ui';
-import { listMedicines } from '@/data/api';
+import { listMedicines, rxStatus } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 import { makeStyles, radius, touch, type, useColors } from '@/theme';
@@ -20,6 +20,9 @@ const fold = (s: string) =>
 
 const addMedicine = () => router.push('/admin/medicine');
 
+/** A screen full of rows is enough; thousands would freeze it. */
+const SHOWN = 100;
+
 export default function Catalogue() {
   const c = useColors();
   const st = useStyles();
@@ -29,9 +32,10 @@ export default function Catalogue() {
   const { refreshing, onRefresh } = useRefresh(refresh);
 
   const q = fold(query.trim());
-  const list = (data ?? [])
+  const found = (data ?? [])
     .filter((m) => !q || [m.name, ...m.aliases].some((n) => fold(n).includes(q)))
     .sort((a, b) => a.name.localeCompare(b.name));
+  const list = found.slice(0, SHOWN);
 
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
@@ -86,13 +90,15 @@ export default function Catalogue() {
             name={m.name}
             strength={m.strength}
             form={m.form}
-            rx={m.rx}
-            otc
-            stripe={m.rx ? c.amber : c.green}
+            rx={rxStatus(m) === 'yes'}
+            otc={rxStatus(m) === 'no'}
+            note={rxStatus(m) === 'unknown' ? 'Recetë: e panjohur' : undefined}
+            stripe={rxStatus(m) === 'yes' ? c.amber : rxStatus(m) === 'no' ? c.green : c.grey}
             onPress={() => router.push({ pathname: '/admin/medicine', params: { id: m.id } })}
           />
         ))
       )}
+      {found.length > SHOWN ? <Muted>Po shfaqen {SHOWN} nga {found.length}. Kërko për t’i parë të tjerët.</Muted> : null}
     </Screen>
   );
 }

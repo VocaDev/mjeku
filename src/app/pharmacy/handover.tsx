@@ -5,7 +5,7 @@ import { Platform, StyleSheet, Text, View } from 'react-native';
 import { closePharmacyScreen, PharmacyKeypad, PharmacyLabel, PharmacyMedicine, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { BigNumber, Button, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
-import { DataError, findReservationByCode, type ReservationDetail } from '@/data/api';
+import { DataError, findReservationByCode, rxStatus, type ReservationDetail } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useNow } from '@/lib/useNow';
@@ -113,7 +113,10 @@ export default function Handover() {
                   <PharmacyMedicine>{match.medicine.name} {match.medicine.strength}</PharmacyMedicine>
                   <Muted>{match.patientName} · rezervuar {hhmm(match.createdAt)}</Muted>
                 </PharmacyLabel>
-                {match.medicine.rx && <Notice tone="warn" text="Me recetë: kontrolloni recetën para dorëzimit." />}
+                {rxStatus(match.medicine) === 'yes' && <Notice tone="warn" text="Me recetë: kontrolloni recetën para dorëzimit." />}
+                {rxStatus(match.medicine) === 'unknown' && (
+                  <Notice tone="warn" text="Katalogu nuk e di nëse duhet recetë: kontrollojeni para dorëzimit." />
+                )}
                 <Button label="Dorëzuar" variant="green"
                   icon={<Icon ios="checkmark" md="done_all" color={c.onGreen} size={22} />}
                   onPress={() => {

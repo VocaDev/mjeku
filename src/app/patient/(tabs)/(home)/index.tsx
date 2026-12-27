@@ -16,7 +16,7 @@ import {
   ListRow, MedLabel, Muted, Notice, Pill, ProgressBar, SectionTitle, Skeleton, Title,
 } from '@/components/ui';
 import {
-  getPatientSummary, listMedicines, listOnDutyPharmacies, listPatientReservations, searchMedicines,
+  getMedicine, getPatientSummary, listOnDutyPharmacies, listPatientReservations, rxStatus, searchMedicines,
   type Pharmacy, type ReservationDetail,
 } from '@/data/api';
 import { useNews } from '@/data/useNews';
@@ -183,9 +183,12 @@ function SearchResults({ term, onClear, onOpen }: {
       name={medicine.name}
       strength={medicine.strength}
       form={medicine.form}
-      rx={medicine.rx}
+      rx={rxStatus(medicine) === 'yes'}
       stripe={medicine.pharmacyCount ? c.green : c.grey}
-      note={medicine.pharmacyCount > 0 ? `Ka në ${medicine.pharmacyCount} barnatore` : "S'ka afër · pyet barnatoret"}
+      note={[
+        medicine.pharmacyCount > 0 ? `Ka në ${medicine.pharmacyCount} barnatore` : "S'ka afër · pyet barnatoret",
+        rxStatus(medicine) === 'unknown' ? 'recetë: pyet farmacistin' : null,
+      ].filter(Boolean).join(' · ')}
       onPress={() => onOpen(medicine.id)}
       action={<SaveButton medId={medicine.id} name={medicine.name} saved={saved.ids.has(medicine.id)} />}
     />
@@ -200,12 +203,14 @@ function HomeSections({ patientId, seen, onOpen }: {
   const st = useStyles();
   const { coords } = useLocation();
   const now = useNow(30_000);
-  const medicines = useQuery(listMedicines, []);
+  // Only the three suggested medicines, not the whole catalogue of thousands. One that cannot be read is left out
+  // (in Supabase mode these demo ids do not exist).
+  const medicines = useQuery(() => Promise.all(POPULAR.map((id) => getMedicine(id).catch(() => null))), []);
   const saved = useSavedMedicines();
   const duty = useQuery(listOnDutyPharmacies, []);
   const reservations = useQuery(async () => (patientId ? listPatientReservations(patientId) : []), [patientId]);
   const summary = useQuery(async () => (patientId ? getPatientSummary(patientId) : null), [patientId]);
-  const popular = POPULAR.map((id) => medicines.data?.find((medicine) => medicine.id === id));
+  const popular = medicines.data ?? [];
   const onDuty = sortByDistance(duty.data ?? [], coords, (pharmacy) => pharmacy);
   const confirmed = reservations.data?.filter((r) => r.status === 'confirmed' && (r.expiresAt == null || r.expiresAt > now)) ?? [];
   const pending = reservations.data?.find((r) => r.status === 'pending');

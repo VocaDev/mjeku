@@ -10,16 +10,19 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 7. `20261223000100_medicine_info.sql`
 8. `20261223000200_saved_medicines.sql`
 9. `20261223000300_stock_alerts.sql`
-10. `20261226000100_pickup_code_limits.sql`
-11. `20261226000200_unanswered_status.sql`, veçmas dhe para tjetrit
-12. `20261226000300_unanswered_reservations.sql`
-13. `20261226000400_pharmacy_stock_list.sql`
-14. `20261226000500_doctor_cancels_appointment.sql`
-15. `20261226000600_reschedule_appointment.sql`
-16. `20261226000700_waitlist.sql`
-17. `20261226000800_suspended_status.sql`, veçmas dhe para tjetrit
-18. `20261226000900_suspend_provider.sql`
-19. `20261226001000_push_delivery.sql`
+10. `20261225000100_catalogue.sql`
+11. `20261226000100_pickup_code_limits.sql`
+12. `20261226000200_unanswered_status.sql`, veçmas dhe para tjetrit
+13. `20261226000300_unanswered_reservations.sql`
+14. `20261226000400_pharmacy_stock_list.sql`
+15. `20261226000500_doctor_cancels_appointment.sql`
+16. `20261226000600_reschedule_appointment.sql`
+17. `20261226000700_waitlist.sql`
+18. `20261226000800_suspended_status.sql`, veçmas dhe para tjetrit
+19. `20261226000900_suspend_provider.sql`
+20. `20261226001000_push_delivery.sql`
+
+Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 
