@@ -555,6 +555,7 @@ function verificationItem(kind: VerificationKind, p: Pharmacy | Doctor): Verific
     submittedAt: p.license.submittedAt,
     decidedAt: p.license.decidedAt,
     note: p.license.note,
+    suspendedBefore: demo.suspendedBefore(kind, p.license.number, p.id),
   };
 }
 

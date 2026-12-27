@@ -167,7 +167,7 @@ Rregulla: vetëm mjeku i vet, vetëm nga `booked` dhe para se të nisë termini.
 
 **`joinWaitlist(doctorId)`, `leaveWaitlist(doctorId)`, `isOnWaitlist(doctorId)`, `countWaitlist(doctorId)`** · issue #25
 Merr: mjekun, plus pacienti nga sesioni. Kthen: `'ok'` ose `'not-allowed'` për dy të parat, pastaj po/jo dhe numrin.
-Rregulla: në listë hyn vetëm pacienti dhe vetëm te mjeku i verifikuar, një herë për mjek. Hyrja vlen 30 ditë; hyrja e dytë e zgjat. Kur lirohet një orë që mund të caktohet (anulim nga cilado palë, zhvendosje ose fshirje llogarie), njoftohen të gjithë në listë, një herë për orë, përveç pacientit që e liroi. Orën e merr ai që e cakton i pari, dhe caktimi e heq nga lista. Mjeku sheh vetëm numrin, jo emrat.
+Rregulla: në listë hyn vetëm pacienti dhe vetëm te mjeku i verifikuar, një herë për mjek. Hyrja vlen 30 ditë; hyrja e dytë e zgjat. Kur lirohet një orë që mund të caktohet (anulim nga cilado palë, zhvendosje ose fshirje llogarie), njoftohen të gjithë në listë, një herë për orë, përveç pacientit që e liroi. Orën e merr ai që e cakton i pari, dhe caktimi e heq nga lista. Lista njoftohet edhe kur mjeku s'kishte asnjë orë të lirë në 7 ditët që tregon aplikacioni dhe tani ka: orar i ri, kohë e mbyllur që hiqet, ose një ditë e re. Këtë e kontrollon një punë çdo 5 minuta, nga ora 8:00 deri në 20:59, një herë për çdo hapje. Ora që e anulon vetë mjeku nuk ofrohet. Mjeku sheh vetëm numrin, jo emrat.
 
 **`setAppointmentStatus(id, status)`** · MVP 13
 Merr: id dhe `'arrived'`, `'noshow'` ose `'done'`. Kthen: `'ok'` ose `'not-allowed'`.
@@ -216,7 +216,7 @@ Rregulla: njësoj; mjeku nuk del te `listDoctors` derisa të miratohet.
 Merr: `'pharmacy'` ose `'doctor'`. Kthen: `{ fileName }`. Demo: nuk ngarkon asgjë, kthen një emër skedari sikur personi të kishte zgjedhur foto. Me Supabase: ngarkon skedarin e zgjedhur në një bucket Storage **privat** dhe kthen rrugën e tij; vetëm admini dhe pronari e lexojnë.
 
 **`listVerifications(status?)`** · MVP 14
-Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
+Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit, dhe `suspendedBefore` = `{ name, reason, at }` kur licenca me të njëjtin numër është pezulluar te një profil tjetër). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
 Rregulla: vetëm admini.
 
 **`getVerification(kind, id)`** · MVP 14
@@ -293,6 +293,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `cancelAppointment` | mjeku | "Termini u anulua" |
 | `cancelAppointmentByDoctor` | pacienti | "Mjeku e anuloi terminin", me orën dhe arsyen; hap mjekun për të zgjedhur orë tjetër |
 | lirohet një orë | të gjithë në listën e pritjes së mjekut | "U lirua një orë", me ditën dhe orën |
+| mjeku hap orë pasi s'kishte asnjë | të gjithë në listën e pritjes së mjekut | "Ka orë të lira", me orën e parë |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 | `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
@@ -420,7 +421,7 @@ Rregulla: Vepron për llogarinë e kyçur.
 
 **`deleteAccount()`**
 Merr: asgjë. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: Llogaria fshin veten dhe sesioni mbyllet. Skedarët e licencës hiqen manualisht. Historiku i stokut ruan emrin e farmacistit.
+Rregulla: Llogaria fshin veten dhe sesioni mbyllet. Skedarët e licencës hiqen manualisht. Historiku i stokut ruan emrin e farmacistit. Kur profili është i pezulluar, numri i licencës, emri i profilit, data dhe arsyeja ruhen 2 vjet, vetëm për adminin: ai i sheh kur dikush regjistrohet me të njëjtën licencë.
 
 **`updatePassword(newPassword)`**
 Merr: fjalëkalimin e ri. Kthen: `'ok'`, `'weak-password'` ose `'not-allowed'`.
