@@ -177,6 +177,9 @@ export default function DoctorToday() {
               <CancelVisit key={'cancel-' + a.id} appointment={a}
                 onChanged={async () => { await Promise.all([refreshWeek(), refreshAvailability()]); }} />
             ) : null}
+            {a.status === 'noshow' && startOfDay(a.start) === today && !saving ? (
+              <Button label="Erdhi me vonesë" variant="blue" small onPress={() => mark(a, 'arrived')} />
+            ) : null}
             <Button label="Mbyll detajet" onPress={() => setExpanded(undefined)} small variant="ghost" />
           </View>
         ) : null}

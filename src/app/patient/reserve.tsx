@@ -96,7 +96,7 @@ function ReserveForm({ user, medId, pharmacyId }: { user: User; medId: string; p
           <View style={st.info}>
             <Icon ios="clock" md="schedule" color={c.greenText} size={22} />
             <Text style={st.infoText}>
-              Përgjigjja vjen brenda 60 minutave. Pas konfirmimit, bari të pret <Text style={st.bold}>2 orë</Text>.
+              Përgjigjja vjen brenda 60 minutave. Pas konfirmimit, bari të pret <Text style={st.bold}>2 orë</Text>, ose deri në mbyllje nëse ajo vjen më herët.
             </Text>
           </View>
           {failed ? <Notice tone="error" text={failed} /> : null}

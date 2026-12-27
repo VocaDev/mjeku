@@ -4,6 +4,16 @@ function minutes(time: string) {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
 
+/** When the pharmacy closes next, in the supplied date's local time. Undefined when it is closed, open all day or unknown. */
+export function closingTime(hours: string, now: Date): number | undefined {
+  const range = hoursRange.exec(hours);
+  if (!range || !openStatus(hours, now).open) return undefined;
+  const end = minutes(range[2]);
+  // Hours that pass midnight close tomorrow, unless it is already past midnight.
+  const nextDay = now.getHours() * 60 + now.getMinutes() >= end ? 1 : 0;
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + nextDay, 0, end).getTime();
+}
+
 /**
  * Interpret daily pharmacy hours in the supplied date's local time. A pharmacy on duty is open at any hour,
  * like in the database.

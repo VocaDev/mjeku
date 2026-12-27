@@ -51,9 +51,11 @@ Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga se
 Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
 **Jashtë orarit nuk rezervohet (#22):** kur barnatorja është e mbyllur, hedh `DataError('pharmacy-closed')`. Orari lexohet nga teksti `hours`, me kohën e Kosovës dhe me rregullin e `openStatus` (`08:00–20:00` ose `24 orë`). Teksti në formë tjetër nuk bllokon asgjë. Barnatorja kujdestare (`onDuty`) llogaritet e hapur në çdo orë. Rezervimi që është tashmë i hapur kthehet si më parë.
 
+**Pas "E kemi" (#20):** nëse kjo barnatore iu përgjigj "E kemi" kërkesës së hapur të pacientit brenda 60 minutave të fundit dhe ka kuti të lirë, rezervimi kthehet menjëherë `confirmed`. Përndryshe nis si `pending`. Rezervimi e mbyll kërkesën e pacientit për atë bar, te cilado barnatore.
+
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`. **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`. Rezervimi më i vjetër se 60 minuta kthen `'not-pending'` dhe mbyllet si `unanswered`.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`, ose ora e mbylljes nëse vjen më herët (kujdestarja, "24 orë" dhe barnatorja që e konfirmon pas mbylljes: 2 orë). **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`. Rezervimi më i vjetër se 60 minuta kthen `'not-pending'` dhe mbyllet si `unanswered`.
 
 **`rejectReservation(id)`** · MVP 11
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
@@ -91,11 +93,11 @@ Rregulla: një pacient ka vetëm një kërkesë të hapur për të njëjtin bar;
 
 **`answerRequest(requestId, pharmacyId, answer)`** · MVP 4, 10
 Merr: kërkesën, barnatoren (nga sesioni), `'has'` ose `'no'`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). Në demo, "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë; Hata vendos nëse e duam këtë edhe në backend.
+Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). Në demo, "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë; Hata vendos nëse e duam këtë edhe në backend. Kur të gjitha barnatoret e verifikuara që e morën kërkesën thonë "Nuk e kemi", pacienti merr një herë njoftimin "Asnjëra s'e ka"; kërkesa mbetet e hapur.
 
 **`closeRequest(requestId)`** · MVP 4
 Merr: kërkesën. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm pacienti i vet, vetëm nga e hapur; pas mbylljes barnatoret nuk e shohin më.
+Rregulla: vetëm pacienti i vet, vetëm nga e hapur; pas mbylljes barnatoret nuk e shohin më. Mbyllet edhe vetë: kur pacienti e rezervon barin, ose pas 24 orëve (`REQUEST_MS`), me njoftim.
 
 **`listPatientRequests(patientId)`** · MVP 4, 8
 Merr: pacientin. Kthen: kërkesat e hapura me barin dhe `haveIt`, barnatoret që thanë "E kemi".
@@ -169,7 +171,7 @@ Rregulla: në listë hyn vetëm pacienti dhe vetëm te mjeku i verifikuar, një 
 
 **`setAppointmentStatus(id, status)`** · MVP 13
 Merr: id dhe `'arrived'`, `'noshow'` ose `'done'`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`. Asnjë kalim tjetër.
+Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`; `noshow` → `arrived` vetëm ditën e vizitës, për pacientin që vonohet. Asnjë kalim tjetër.
 
 **`listDoctorAppointments(doctorId, from, to)`** · MVP 13
 Merr: mjekun (nga sesioni) dhe intervalin [`from`, `to`). Kthen: terminet, më të hershmit të parët, pa të anuluarat.
@@ -312,7 +314,7 @@ Me backend-in kjo kalon te serveri:
 
 Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexojnë asnjë të dhënë nga databaza:
 
-- **`HOLD_MS`**: 2 orë, sa mbahet një rezervim i konfirmuar. Duhet të përputhet me backend-in.
+- **`HOLD_MS`**: 2 orë, më së shumti sa mbahet një rezervim i konfirmuar. Duhet të përputhet me backend-in.
 - **`SLOT_OPTIONS`**: gjatësitë e terminit që mjeku mund t'i zgjedhë (15, 20, 30, 45, 60 minuta). Duhet të përputhet me kontrollin në `setWorkingHours`.
 - **`startOfDay(t?)`**: mesnata vendore e një ore.
 - **`isOpenReservation(r)`**: `pending` ose `confirmed`.
