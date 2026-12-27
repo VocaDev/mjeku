@@ -136,6 +136,16 @@ export async function remotePushToken(): Promise<{ token: string; platform: Push
   }
 }
 
+/**
+ * Makes this phone's push token stop working, without the server: Expo answers DeviceNotRegistered for it from then on.
+ * The next `remotePushToken` gets a working one again. On Android it needs a connection.
+ */
+export async function invalidatePushToken(): Promise<void> {
+  // Otherwise expo-notifications would tell Expo about the phone's next token by itself.
+  await Notifications.setAutoServerRegistrationEnabledAsync(false);
+  await Notifications.unregisterForNotificationsAsync();
+}
+
 /** The app's page in the phone's Settings, for a permission the person turned down. */
 export function openAlertSettings() {
   void Linking.openSettings();

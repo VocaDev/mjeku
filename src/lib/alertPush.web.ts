@@ -66,6 +66,8 @@ export async function remotePushToken(): Promise<{ token: string; platform: Push
   return undefined;
 }
 
+export async function invalidatePushToken(): Promise<void> {}
+
 export function openAlertSettings() {
   // The browser has no link to its site settings; the note in the app says where to find them.
 }
