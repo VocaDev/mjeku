@@ -163,4 +163,28 @@ begin
 end;
 $$;
 
+-- On duty the same pharmacy takes reservations outside its hours, and stops again when the duty ends.
+reset role;
+update public.pharmacies set on_duty = true where id = current_setting('t.ph')::uuid;
+set local role authenticated;
+do $$
+begin
+  if public.reserve(current_setting('t.med3')::uuid, current_setting('t.ph')::uuid, 'self')->>'status'
+    is distinct from 'pending' then
+    raise exception 'a pharmacy on duty refused a reservation outside its hours';
+  end if;
+end;
+$$;
+reset role;
+update public.pharmacies set on_duty = false where id = current_setting('t.ph')::uuid;
+set local role authenticated;
+do $$
+begin
+  perform public.reserve(current_setting('t.med4')::uuid, current_setting('t.ph')::uuid, 'self');
+  raise exception 'a pharmacy took a reservation after its duty ended';
+exception when sqlstate 'P0001' then
+  if sqlerrm <> 'pharmacy-closed' then raise; end if;
+end;
+$$;
+
 rollback;

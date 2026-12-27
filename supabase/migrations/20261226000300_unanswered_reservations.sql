@@ -1,6 +1,6 @@
 -- Reservation rules agreed in PR #16 (issue #22):
 -- - a pending reservation without an answer closes as 'unanswered' after 60 minutes, counted without a pause;
--- - no new reservation while the pharmacy is closed.
+-- - no new reservation while the pharmacy is closed. A pharmacy on duty counts as open at any hour (PR #20).
 
 alter table public.reservations add constraint reservations_unanswered_check
   check (status <> 'unanswered' or (confirmed_at is null and closed_at = created_at + interval '60 minutes'));
@@ -90,10 +90,11 @@ declare
   v_code_start integer := floor(random() * 9000)::integer;
   v_constraint text;
   v_hours text;
+  v_on_duty boolean;
 begin
   if v_actor.role <> 'patient' or p_for_whom is null then return null; end if;
 
-  select p.hours into v_hours from public.pharmacies as p where p.id = p_pharmacy_id
+  select p.hours, p.on_duty into v_hours, v_on_duty from public.pharmacies as p where p.id = p_pharmacy_id
     and p.verification = 'verified' and p.retired_at is null for share;
   if not found then return null; end if;
   perform 1 from public.medicines as m where m.id = p_med_id for key share;
@@ -103,7 +104,7 @@ begin
     and r.pharmacy_id = p_pharmacy_id and r.medicine_id = p_med_id and r.status in ('pending', 'confirmed');
   if found then return app_private.reservation_json(v_r); end if;
 
-  if not app_private.pharmacy_open(v_hours, clock_timestamp()) then
+  if not v_on_duty and not app_private.pharmacy_open(v_hours, clock_timestamp()) then
     raise exception using errcode = 'P0001', message = 'pharmacy-closed';
   end if;
 

@@ -545,7 +545,7 @@ export interface DataSource {
   pharmaciesWithMedicine(medId: string): Promise<PharmacyAvailability[]>;
   listOnDutyPharmacies(): Promise<Pharmacy[]>;
   getPharmacy(id: string): Promise<Pharmacy | null>;
-  /** Throws DataError 'pharmacy-closed' outside the pharmacy's hours and 'limit-reached' over the patient's limits. */
+  /** Throws DataError 'pharmacy-closed' outside the pharmacy's hours, unless it is on duty, and 'limit-reached' over the patient's limits. */
   reserve(input: ReserveInput): Promise<Reservation>;
   confirmReservation(id: string): Promise<ConfirmResult>;
   rejectReservation(id: string): Promise<ActionResult>;

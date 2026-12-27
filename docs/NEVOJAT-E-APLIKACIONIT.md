@@ -49,7 +49,7 @@ Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `
 **`reserve(input)`** · MVP 3
 Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga sesioni). Kthen: rezervimin e ri (`id`, `code`, `status: 'pending'`, `createdAt`).
 Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
-**Jashtë orarit nuk rezervohet (#22):** kur barnatorja është e mbyllur, hedh `DataError('pharmacy-closed')`. Orari lexohet nga teksti `hours`, me kohën e Kosovës dhe me rregullin e `openStatus` (`08:00–20:00` ose `24 orë`). Teksti në formë tjetër nuk bllokon asgjë. Rezervimi që është tashmë i hapur kthehet si më parë.
+**Jashtë orarit nuk rezervohet (#22):** kur barnatorja është e mbyllur, hedh `DataError('pharmacy-closed')`. Orari lexohet nga teksti `hours`, me kohën e Kosovës dhe me rregullin e `openStatus` (`08:00–20:00` ose `24 orë`). Teksti në formë tjetër nuk bllokon asgjë. Barnatorja kujdestare (`onDuty`) llogaritet e hapur në çdo orë. Rezervimi që është tashmë i hapur kthehet si më parë.
 
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
