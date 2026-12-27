@@ -1,5 +1,3 @@
-import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow';
-import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -7,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { useStackOptions } from '@/components/nav';
+import { useAppFonts } from '@/components/ui/fonts';
 import { useReservationExpiry } from '@/lib/useApi';
 import { useColors, useIsDark } from '@/theme';
 import '@/web.css';
@@ -14,16 +13,15 @@ import '@/web.css';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  // Only the display face (medicine names and pickup codes) is loaded; every other text uses the system font.
-  const [loaded, error] = useFonts({ ArchivoNarrow_700Bold });
+  const fontsReady = useAppFonts();
   const dark = useIsDark();
   const c = useColors();
 
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if (fontsReady) SplashScreen.hideAsync();
+  }, [fontsReady]);
 
-  if (!loaded && !error) return null;
+  if (!fontsReady) return null;
 
   // The navigation theme matches our palette, so there is no white flash between screens.
   const base = dark ? DarkTheme : DefaultTheme;
