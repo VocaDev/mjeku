@@ -11,7 +11,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 8. `20261223000200_saved_medicines.sql`
 9. `20261223000300_stock_alerts.sql`
 10. `20261226000100_pickup_code_limits.sql`
-11. `20261226000200_unanswered_status.sql`
+11. `20261226000200_unanswered_status.sql`, veçmas dhe para tjetrit
 12. `20261226000300_unanswered_reservations.sql`
 13. `20261226000400_pharmacy_stock_list.sql`
 14. `20261226000500_doctor_cancels_appointment.sql`
@@ -19,7 +19,8 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 16. `20261226000700_waitlist.sql`
 17. `20261226000800_suspended_status.sql`, veçmas dhe para tjetrit
 18. `20261226000900_suspend_provider.sql`
-Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
+19. `20261226001000_push_delivery.sql`
+Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 
 ## Provat lokale dhe CI
