@@ -42,6 +42,7 @@ export const {
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,
+  cancelAppointmentByDoctor,
   setAppointmentStatus,
   listDoctorAppointments,
   listPatientAppointments,

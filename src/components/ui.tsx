@@ -73,6 +73,7 @@ export function Screen({
   large,
   refreshing,
   onRefresh,
+  avoidKeyboard,
 }: {
   children: ReactNode;
   header?: boolean;
@@ -80,6 +81,8 @@ export function Screen({
   large?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** iOS: keeps a text field on this screen above the keyboard. Android resizes the window itself. */
+  avoidKeyboard?: boolean;
 }) {
   const c = useColors();
   const st = useStyles();
@@ -91,6 +94,7 @@ export function Screen({
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={avoidKeyboard}
       showsVerticalScrollIndicator={false}
       refreshControl={
         onRefresh ? (

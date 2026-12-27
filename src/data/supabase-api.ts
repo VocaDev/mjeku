@@ -418,6 +418,7 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
         'outsideHours', ['invalid', 'not-found']);
     },
     cancelAppointment(id) { return action('cancel_appointment', { p_id: id }); },
+    cancelAppointmentByDoctor(id, reason) { return action('cancel_appointment_by_doctor', { p_id: id, p_reason: reason }); },
     setAppointmentStatus(id, status) { return action('set_appointment_status', { p_id: id, p_status: status }); },
     async listDoctorAppointments(doctorId, from, to) {
       return rows<Appointment>(

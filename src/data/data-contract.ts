@@ -559,6 +559,7 @@ export interface DataSource {
   getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
   setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;
   cancelAppointment(id: string): Promise<ActionResult>;
+  cancelAppointmentByDoctor(id: string, reason: string): Promise<ActionResult>;
   setAppointmentStatus(
     id: string,
     status: 'arrived' | 'noshow' | 'done',

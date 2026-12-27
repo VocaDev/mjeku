@@ -6,6 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { SwipeRow } from '@/components/SwipeRow';
+import { CancelVisit } from '@/components/doctors/cancel-visit';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import { Button, Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Skeleton } from '@/components/ui';
@@ -171,6 +172,10 @@ export default function DoctorToday() {
           <View style={st.details}>
             <Muted>{dayLabel(a.start)} · {hhmm(a.start)} · {duration} min</Muted>
             <AppointmentHistory key={a.id} appointment={a} />
+            {a.status === 'booked' && a.start > now ? (
+              <CancelVisit key={'cancel-' + a.id} appointment={a}
+                onChanged={async () => { await Promise.all([refreshWeek(), refreshAvailability()]); }} />
+            ) : null}
             <Button label="Mbyll detajet" onPress={() => setExpanded(undefined)} small variant="ghost" />
           </View>
         ) : null}
@@ -229,7 +234,7 @@ export default function DoctorToday() {
   }
 
   return (
-    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
+    <Screen large avoidKeyboard refreshing={refreshing} onRefresh={onRefresh}>
       <TopTitle
         title={user.name}
         right={(

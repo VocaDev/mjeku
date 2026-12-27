@@ -204,8 +204,8 @@ export default function DoctorHours() {
             </View>
             {result.outside ? <Text style={st.warn}>
               {result.outside === 1
-                ? '1 termin i caktuar bie jashtë orarit të ri. Mbetet i vlefshëm. Shikoje te Java.'
-                : result.outside + ' termine të caktuara bien jashtë orarit të ri. Mbeten të vlefshme. Shikoji te Java.'}
+                ? '1 termin i caktuar bie jashtë orarit të ri. Mbetet i vlefshëm derisa ta anulosh. Shikoje te Java.'
+                : result.outside + ' termine të caktuara bien jashtë orarit të ri. Mbeten të vlefshme derisa t’i anulosh. Shikoji te Java.'}
             </Text> : null}
           </>
         ) : <Muted>{pending ? 'Ndryshimi do të ruhet automatikisht.' : 'Ndryshimet ruhen automatikisht.'}</Muted>}

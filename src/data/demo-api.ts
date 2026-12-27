@@ -356,6 +356,11 @@ async function cancelAppointment(id: string): Promise<ActionResult> {
   return result(demo.setAppointmentStatus(id, 'cancelled'));
 }
 
+/** The doctor cancels an upcoming booked appointment. The patient gets the reason (required, up to 120 characters). */
+async function cancelAppointmentByDoctor(id: string, reason: string): Promise<ActionResult> {
+  return result(demo.cancelAppointmentByDoctor(id, reason));
+}
+
 /** The doctor moves an appointment on: booked → arrived or noshow, arrived → done. */
 async function setAppointmentStatus(
   id: string,
@@ -660,6 +665,7 @@ export const demoApi = {
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,
+  cancelAppointmentByDoctor,
   setAppointmentStatus,
   listDoctorAppointments,
   listPatientAppointments,

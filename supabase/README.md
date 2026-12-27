@@ -14,6 +14,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 11. `20261226000200_unanswered_status.sql`
 12. `20261226000300_unanswered_reservations.sql`
 13. `20261226000400_pharmacy_stock_list.sql`
+14. `20261226000500_doctor_cancels_appointment.sql`
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto `tests/rules_and_rls.sql`.
 Përdor `seed.sql` vetëm për demo ose zhvillim.
 
