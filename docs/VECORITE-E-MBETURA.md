@@ -18,7 +18,7 @@ Burimet janë dokumentet në `docs/`, propozimi i dizajnit v2 (§6 dhe §8, “L
 | Rikthimi i sesionit | `restoreSession`, `onSessionChange` | `AuthContext.tsx` i përdor. Duhet aktivizuar klienti me Storage lokal dhe provuar pas mbylljes së aplikacionit dhe ndërrimit të llogarisë. |
 | Fshirja e llogarisë | `deleteAccount` | Shto butonin dhe konfirmimin te `src/components/ProfileScreen.tsx` dhe siguro qasje nga profilet e të katër roleve. |
 | Freskia e stokut dhe shenja “E verifikuar” | `pharmaciesWithMedicine` jep `updatedAt` dhe `pharmacy.verification` | Trego “Përditësuar para …” kur ka kohë dhe shenjën te `patient/medicine/[id].tsx`. |
-| Bllokimi i orarit | `addTimeOff`, `removeTimeOff`, `listTimeOff` | “Blloko” për një interval te `doctor/(tabs)/(home)/index.tsx` dhe “Mbyll një ditë” te `doctor/(tabs)/hours/index.tsx`. Trego konfliktet me terminet ekzistuese. |
+| Bllokimi i orarit | `addTimeOff`, `removeTimeOff`, `listTimeOff` | Gati te “Orari” (`doctor/time-off.tsx`, `components/doctors/time-off.tsx`): ditë të tëra ose disa orë, me terminet që e pengojnë. Mbetet shenja e kohës së mbyllur te “Dita” dhe “Java”. |
 | Faqja e barnatores | `getPharmacy`, `listPharmacyAvailability` | Shto `patient/pharmacy/[id].tsx` me orarin, telefonin, udhëzimet dhe barnat e lira. Hape nga kartat e barnatores. |
 | Kujdestaria, kontakti dhe stoku | `setOnDuty`, `updatePharmacyContact`, `adjustStock` | Shto kontrollet te `pharmacy/(tabs)/profile/index.tsx` dhe përdor ndryshimin atomik për ±1 te `pharmacy/(tabs)/stock/index.tsx`. |
 

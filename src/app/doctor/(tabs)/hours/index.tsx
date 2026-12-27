@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { TimeOffList } from '@/components/doctors/time-off';
 import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
 import { showToast, usePendingKeys } from '@/components/Toast';
@@ -222,6 +223,8 @@ export default function DoctorHours() {
         {hours.days.filter(Boolean).length} ditë pune në javë{loaded ? ' · ' + freeSlotsLabel(loaded.free) + ' në 7 ditët e ardhshme' : ''}.
       </Muted>
       <Muted>Terminet e caktuara mbeten të vlefshme edhe kur bien jashtë orarit të ri.</Muted>
+
+      <TimeOffList doctorId={docId} today={today} />
     </Screen>
   );
 }
