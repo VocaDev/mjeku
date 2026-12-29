@@ -1,98 +1,74 @@
-// "Kohë e mbyllur": the days or hours in which a doctor takes no appointments, listed under the weekly hours.
-// They are added in src/app/doctor/time-off.tsx.
+// "Kohë e mbyllur": the days, hours and daily breaks in which a doctor takes no appointments, listed under the weekly
+// hours. They are added in src/app/doctor/time-off.tsx.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { showToast, usePendingKeys } from '@/components/Toast';
-import { Button, Card, Divider, ErrorState, Icon, Muted, SectionTitle, Skeleton } from '@/components/ui';
-import { listTimeOff, removeTimeOff, startOfDay, type TimeOff } from '@/data/api';
-import { dayLabel, hhmm } from '@/lib/format';
+import { Button, ErrorState, Group, Icon, LoadingRows, Row, Section } from '@/components/ui';
+import { listTimeOff, removeTimeOff } from '@/data/api';
+import { attempt } from '@/lib/errors';
+import { minutesLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
-
-/** Midnight `n` days after `day`. Counted on the calendar, so a daylight saving change does not move it. */
-export function addDays(day: number, n: number) {
-  const d = new Date(day);
-  d.setDate(d.getDate() + n);
-  return d.getTime();
-}
+import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
+import { addDays, dateRange, longDate, MONTHS } from './dates';
+import { closedRows, type ClosedRow } from './day';
 
 /** How far ahead time can be closed, and how far the list looks. */
 export const HORIZON_DAYS = 365;
 
-const wholeDays = (start: number, end: number) => startOfDay(start) === start && startOfDay(end) === end;
-
-/** ["E hënë, 28 dhj", "10:00–12:00"], or the first and last day with "Tërë ditën" / "Ditë të tëra". */
-export function timeOffLabel({ start, end }: Pick<TimeOff, 'start' | 'end'>): [day: string, time: string] {
-  const last = startOfDay(end - 1);
-  const first = startOfDay(start);
-  const days = first === last ? dayLabel(start) : `${dayLabel(start)} – ${dayLabel(last)}`;
-  if (wholeDays(start, end)) return [days, first === last ? 'Tërë ditën' : 'Ditë të tëra'];
-  return [days, `${hhmm(start)}–${startOfDay(end) === end ? '24:00' : hhmm(end)}`];
+/** What a closed time is, in two lines: the hours and their days, or the days alone. */
+export function closedLabel({ first, last, hours }: Pick<ClosedRow, 'first' | 'last' | 'hours'>): [title: string, meta: string] {
+  const days = first === last ? longDate(first) : dateRange(first, last);
+  return hours ? [`${minutesLabel(hours.from)} deri ${minutesLabel(hours.to)}`, days] : [days, first === last ? 'Tërë ditën' : 'Ditë të tëra'];
 }
 
 export function TimeOffList({ doctorId, today }: { doctorId: string; today: number }) {
-  const c = useColors();
-  const st = useStyles();
-  const pendingKeys = usePendingKeys();
-  const { data, error, refresh } = useQuery(
-    async () => ({ doctorId, list: await listTimeOff(doctorId, today, addDays(today, HORIZON_DAYS + 1)) }),
+  const pending = usePendingKeys();
+  const { data, error, retry, refresh } = useQuery(
+    async () => ({ doctorId, rows: closedRows(await listTimeOff(doctorId, today, addDays(today, HORIZON_DAYS + 1))) }),
     [doctorId, today],
   );
-  const key = (o: TimeOff) => 'doctor:time-off:' + o.id;
-  const list = data?.doctorId === doctorId ? data.list.filter((o) => !pendingKeys.has(key(o))) : undefined;
+  const key = (row: ClosedRow) => `doctor:time-off:${row.ids[0]}`;
+  const rows = data?.doctorId === doctorId ? data.rows.filter((row) => !pending.has(key(row))) : undefined;
 
-  const remove = (o: TimeOff) => {
+  const open = (row: ClosedRow) => {
     haptic.tick();
     showToast({
       message: 'Koha u hap përsëri',
-      pendingKeys: [key(o)],
+      pendingKeys: [key(row)],
       commit: async () => {
-        try {
-          if ((await removeTimeOff(o.id)) === 'ok') return;
-        } catch {
-          // The row comes back below.
+        for (const id of row.ids) {
+          const result = await attempt(() => removeTimeOff(id));
+          if (result.ok) continue;
+          await refresh();
+          return `Koha mbeti e mbyllur. ${result.message}`;
         }
-        return 'Koha mbeti e mbyllur. Kontrollo lidhjen dhe provo përsëri.';
+        await refresh();
       },
     });
   };
 
   return (
-    <>
-      <SectionTitle>Kohë e mbyllur</SectionTitle>
-      <Muted>Për pushime ose punë tjetër. Në këto orë pacientët nuk caktojnë termin.</Muted>
-      {!list ? (
-        error ? <ErrorState actionVariant="blue" onRetry={() => void refresh()} /> : <Skeleton lines={1} />
-      ) : list.length ? (
-        <Card style={st.card}>
-          {list.map((o, i) => {
-            const [day, time] = timeOffLabel(o);
-            return (
-              <View key={o.id}>
-                {i ? <Divider /> : null}
-                <View style={st.row}>
-                  <View style={st.text}>
-                    <Text style={st.day}>{day}</Text>
-                    <Muted>{o.note ? `${time} · ${o.note}` : time}</Muted>
-                  </View>
-                  <Button label="Hape" variant="ghost" small onPress={() => remove(o)} />
-                </View>
-              </View>
-            );
-          })}
-        </Card>
-      ) : null}
-      <Button label="Mbyll ditë ose orë" variant="ghost"
-        icon={<Icon ios="calendar.badge.minus" md="event_busy" color={c.ink} />}
-        onPress={() => router.push('/doctor/time-off')} />
-    </>
+    <Section title="Kohë e mbyllur" footnote="Në këto orë pacientët nuk caktojnë termin.">
+      {!rows ? (error ? <ErrorState onRetry={() => void retry()} /> : <LoadingRows count={1} />) : null}
+      <Group>
+        {rows?.map((row) => {
+          const [title, meta] = closedLabel(row);
+          return (
+            <Row key={row.ids[0]} title={title} meta={[meta, row.note]}
+              action={<Button label="Hape" variant="soft" tone="neutral" size="small" accessibilityLabel={`Hape: ${title}, ${meta}`} onPress={() => open(row)} />} />
+          );
+        })}
+        <Row title="Shto pushim ditor" meta="P.sh. dreka, çdo ditë në të njëjtën orë" chevron
+          onPress={() => router.push({ pathname: '/doctor/time-off', params: { kind: 'break' } })} />
+        <Row title="Mbyll ditë ose orë" meta="Pushim vjetor, trajnim, urgjencë" chevron onPress={() => router.push('/doctor/time-off')} />
+      </Group>
+    </Section>
   );
 }
 
-const MONTH_NAMES = ['Janar', 'Shkurt', 'Mars', 'Prill', 'Maj', 'Qershor', 'Korrik', 'Gusht', 'Shtator', 'Tetor', 'Nëntor', 'Dhjetor'];
 const WEEK = ['Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht', 'Die'];
 
 /** One month at a time. The first tap picks a day, a later day makes it a range, and the next tap starts again. */
@@ -123,21 +99,26 @@ export function DayRangePicker({ today, start, last, onChange }: {
     else onChange(day, day);
   };
   const arrow = (label: string, step: number, disabled: boolean) => (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={() => setOffset(offset + step)}
-      style={({ pressed }) => [st.arrow, pressed && { backgroundColor: c.blueSoft }, disabled && { opacity: 0.3 }]}>
-      <Icon ios={step < 0 ? 'chevron.left' : 'chevron.right'} md={step < 0 ? 'chevron_left' : 'chevron_right'} size={24} />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} aria-disabled={disabled} disabled={disabled} onPress={() => setOffset(offset + step)}
+      style={({ pressed }) => [st.arrow, pressed && st.pressed]}>
+      <Icon ios={step < 0 ? 'chevron.left' : 'chevron.right'} md={step < 0 ? 'chevron_left' : 'chevron_right'} size={24} color={disabled ? c.hairline : c.ink} />
     </Pressable>
   );
+  const name = MONTHS[month.getMonth()];
 
   return (
-    <Card style={st.calendar}>
+    <View>
       <View style={st.monthRow}>
-        {arrow('Muaji i kaluar', -1, offset === 0)}
-        <Text style={st.month} accessibilityLiveRegion="polite">{MONTH_NAMES[month.getMonth()]} {month.getFullYear()}</Text>
-        {arrow('Muaji tjetër', 1, new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime() > max)}
+        <Text style={st.month} accessibilityLiveRegion="polite" accessibilityRole="header">
+          {name[0].toUpperCase() + name.slice(1)} {month.getFullYear()}
+        </Text>
+        <View style={st.arrows}>
+          {arrow('Muaji i kaluar', -1, offset === 0)}
+          {arrow('Muaji tjetër', 1, new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime() > max)}
+        </View>
       </View>
       <View style={st.week} aria-hidden>
-        {WEEK.map((name) => <Text key={name} style={st.weekName} maxFontSizeMultiplier={1.2}>{name}</Text>)}
+        {WEEK.map((weekday) => <Text key={weekday} style={st.weekName} maxFontSizeMultiplier={1.2}>{weekday}</Text>)}
       </View>
       {weeks.map((week, i) => (
         <View key={i} style={st.week}>
@@ -147,11 +128,11 @@ export function DayRangePicker({ today, start, last, onChange }: {
             const edge = day === start || day === last;
             const inside = start !== null && last !== null && day > start && day < last;
             return (
-              <Pressable key={j} accessibilityRole="button" accessibilityLabel={dayLabel(day)}
-                accessibilityState={{ selected: edge || inside, disabled }} disabled={disabled} onPress={() => pick(day)}
-                style={({ pressed }) => [st.cell, (inside || pressed) && { backgroundColor: c.blueSoft }, edge && { backgroundColor: c.blue }]}>
+              <Pressable key={j} accessibilityRole="button" accessibilityLabel={longDate(day)}
+                aria-pressed={edge || inside} aria-disabled={disabled} disabled={disabled} onPress={() => pick(day)}
+                style={({ pressed }) => [st.cell, inside && st.inside, pressed && st.pressed, edge && st.edge]}>
                 <Text maxFontSizeMultiplier={1.2}
-                  style={[st.number, day === today && { color: c.blueText }, disabled && st.off, edge && { color: c.onBlue }]}>
+                  style={[st.number, day === today && { color: c.blueText }, disabled && { color: c.field }, edge && { color: c.onBlue }]}>
                   {new Date(day).getDate()}
                 </Text>
               </Pressable>
@@ -159,24 +140,22 @@ export function DayRangePicker({ today, start, last, onChange }: {
           })}
         </View>
       ))}
-    </Card>
+    </View>
   );
 }
 
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
-    card: { paddingHorizontal: 16, paddingVertical: 4 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, minHeight: touch.primary },
-    text: { flex: 1, gap: 2 },
-    day: { ...type.body, ...sys.bold, color: c.ink },
-    calendar: { padding: 8, gap: 4 },
     monthRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    month: { ...type.body, ...sys.bold, color: c.ink },
-    arrow: { width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-    week: { flexDirection: 'row' },
-    weekName: { ...type.pill, flex: 1, textAlign: 'center', color: c.muted },
-    cell: { flex: 1, height: touch.min, alignItems: 'center', justifyContent: 'center', borderRadius: radius.button, borderCurve: 'continuous' },
-    number: { ...type.body, ...sys.bold, color: c.ink, fontVariant: ['tabular-nums'] },
-    off: { color: c.muted, opacity: 0.45 },
+    month: { ...type.section, color: c.ink, flexShrink: 1 },
+    arrows: { flexDirection: 'row', marginRight: -space[12] },
+    arrow: { width: touch.row, height: touch.row, alignItems: 'center', justifyContent: 'center' },
+    pressed: { opacity: 0.6 },
+    week: { flexDirection: 'row', marginBottom: 2 },
+    weekName: { ...type.footnote, flex: 1, textAlign: 'center', color: c.secondary },
+    cell: { flex: 1, height: touch.hit, alignItems: 'center', justifyContent: 'center' },
+    inside: { backgroundColor: c.blueSoft },
+    edge: { backgroundColor: c.blue, borderRadius: radius.rowButton, borderCurve: 'continuous' },
+    number: { ...type.body, ...sys.medium, color: c.ink, fontVariant: ['tabular-nums'] },
   }),
 );

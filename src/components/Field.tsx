@@ -137,7 +137,7 @@ const useStyles = makeStyles((c) =>
       paddingHorizontal: space[16],
       paddingVertical: space[12],
       color: c.ink,
-      ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}),
+      ...(Platform.OS === 'web' ? { outlineStyle: 'none' as 'solid' } : {}),
     },
     error: { ...type.meta, color: c.red },
   }),

@@ -1,350 +1,315 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { TopTitle } from '@/components/nav';
 import { useUser } from '@/auth/AuthContext';
-import { SwipeRow } from '@/components/SwipeRow';
-import { CancelVisit } from '@/components/doctors/cancel-visit';
-import { showToast, usePendingKeys } from '@/components/Toast';
-import { VerificationBanner } from '@/components/VerificationBanner';
-import { Button, Card, Empty, ErrorState, Icon, Muted, Pill, Screen, Skeleton } from '@/components/ui';
+import { addDays, dayMonth, longDate } from '@/components/doctors/dates';
+import { closedIn, dayCells, endOf, isClosedAllDay, isOpen, mergeSlots, shiftOf, stillFree, visitNow, type Gap } from '@/components/doctors/day';
+import { closeTime, earlierVisits, markVisit, openTime, visitCount, withPending, type Mark } from '@/components/doctors/visits';
+import { NotificationsButton } from '@/components/NotificationsButton';
+import { AppointmentStatusText } from '@/components/status';
+import { usePendingKeys } from '@/components/Toast';
 import {
-  countWaitlist, getDoctor, getUnreadCount, getWorkingHours, listDoctorAppointments, listFreeSlots, recipientOf,
-  setAppointmentStatus, startOfDay, type Appointment,
+  Button, ButtonPair, CountRow, DayBar, dayItem, DayStrip, ErrorState, Group, LoadingRows, Meta, NowBlock, OfflineNote, Row, RowTime,
+  Screen, Section, Title, TopBar,
+} from '@/components/ui';
+import { VerificationBanner } from '@/components/VerificationBanner';
+import {
+  countWaitlist, getDoctor, getWorkingHours, listDoctorAppointments, listFreeSlots, listTimeOff, startOfDay, type Appointment,
 } from '@/data/api';
-import { dayLabel, freeSlotsLabel, hhmm, timeLeft } from '@/lib/format';
-import { haptic } from '@/lib/haptics';
-import { showActions } from '@/lib/native';
-import { useQuery } from '@/lib/useApi';
+import { hhmm, timeLeft } from '@/lib/format';
+import { useOnline, useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { makeStyles, radius, sys, touch, type, useColors, useIsDark } from '@/theme';
+import { space } from '@/theme';
 
-const MINUTE = 60_000;
-const DAYS = ['Die', 'Hën', 'Mar', 'Mër', 'Enj', 'Pre', 'Sht'];
-const MARKS = { arrived: 'Erdhi', noshow: 'Nuk erdhi', done: 'Vizita përfundoi' } as const;
-type Mark = keyof typeof MARKS;
-type Gap = { start: number; end: number };
+const STRIP_DAYS = 14;
+const MIN = 60_000;
 
-function shiftDay(day: number, offset: number) {
-  const date = new Date(day);
-  date.setDate(date.getDate() + offset);
-  return date.getTime();
-}
+const openVisit = (a: Appointment) =>
+  router.push({ pathname: '/doctor/visit', params: { id: a.id, day: String(startOfDay(a.start)) } });
+const reasonOf = (a: Appointment) => a.reason || 'Pa arsye të shënuar';
 
-function mergeSlots(slots: number[], minutes: number): Gap[] {
-  const gaps: Gap[] = [];
-  for (const start of [...slots].sort((a, b) => a - b)) {
-    const end = start + minutes * MINUTE;
-    const last = gaps.at(-1);
-    if (last && last.end === start) last.end = end;
-    else gaps.push({ start, end });
-  }
-  return gaps;
-}
-
-function AppointmentHistory({ appointment }: { appointment: Appointment }) {
-  const { data, error, refresh } = useQuery(async () => {
-    const from = new Date(appointment.start);
-    from.setFullYear(from.getFullYear() - 1);
-    const previous = await listDoctorAppointments(appointment.doctorId, from.getTime(), appointment.start);
-    return previous.filter((a) => a.patientId === appointment.patientId && a.status === 'done').reverse();
-  }, [appointment.doctorId, appointment.patientId, appointment.start]);
-
-  return (
-    <View style={styles.history}>
-      <Muted>Vizitat e kryera me këtë mjek gjatë vitit të fundit</Muted>
-      {data ? (
-        data.length ? data.map((a) => (
-          <Muted key={a.id}>{dayLabel(a.start)} · {hhmm(a.start)}{a.reason ? ' · ' + a.reason : ''}</Muted>
-        )) : <Muted>Asnjë vizitë e mëparshme në këtë periudhë.</Muted>
-      ) : error ? <ErrorState actionVariant="blue" text="Vizitat e mëparshme nuk u ngarkuan." onRetry={() => void refresh()} /> : <Skeleton lines={2} />}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({ history: { gap: 8 } });
-
-export default function DoctorToday() {
-  const c = useColors();
-  const st = useStyles();
-  const dark = useIsDark();
-  const reduced = useReducedMotion();
-  const user = useUser();
-  const now = useNow();
+/** "Dita": the visit of this moment in the block, then what is still to come, then what is over. */
+export default function DoctorDay() {
+  const docId = useUser().linkedId ?? 'd1';
+  const now = useNow(15_000);
+  const online = useOnline();
   const today = startOfDay(now);
-  const { day: dayParam } = useLocalSearchParams<{ day?: string }>();
-  const parsed = dayParam ? Number(dayParam) : NaN;
-  const day = Number.isFinite(parsed) && startOfDay(parsed) === parsed ? parsed : today;
+  const params = useLocalSearchParams<{ day?: string }>();
+  const wanted = Number(params.day);
+  const day = params.day && Number.isFinite(wanted) && startOfDay(wanted) === wanted ? wanted : today;
   const isToday = day === today;
-  const weekday = new Date(day).getDay();
-  const monday = shiftDay(day, weekday === 0 ? (isToday ? 1 : -6) : 1 - weekday);
-  const strip = Array.from({ length: 6 }, (_, i) => shiftDay(monday, i));
-  const rangeStart = Math.min(day, monday);
-  const nextDayStart = shiftDay(day, 1);
-  const rangeEnd = Math.max(nextDayStart, shiftDay(monday, 6));
-  const docId = user.linkedId ?? 'd1';
-  const who = recipientOf(user);
-  const { data: unread = 0, refresh: refreshUnread } = useQuery(() => getUnreadCount(who), [who]);
-  const { data: waiting = 0, refresh: refreshWaiting } = useQuery(() => countWaitlist(docId), [docId]);
-  const { data: week, error: weekError, refresh: refreshWeek } = useQuery(async () => ({
-    docId, from: rangeStart, to: rangeEnd,
-    appointments: await listDoctorAppointments(docId, rangeStart, rangeEnd),
-  }), [docId, rangeStart, rangeEnd]);
-  const { data: availability, error: availabilityError, refresh: refreshAvailability } = useQuery(async () => {
-    const [slots, hours, doctor] = await Promise.all([listFreeSlots(docId, day), getWorkingHours(docId), getDoctor(docId)]);
-    return { docId, day, slots, slotMinutes: hours?.slotMinutes, doctor };
-  }, [docId, day, now]);
-  const { refreshing, onRefresh } = useRefresh(async () => {
-    await Promise.all([refreshWeek(), refreshAvailability(), refreshUnread(), refreshWaiting()]);
-  });
-  const [expanded, setExpanded] = useState<string>();
+  const [picking, setPicking] = useState(false);
   const pending = usePendingKeys();
 
-  const loadedWeek = week?.docId === docId && week.from <= rangeStart && week.to >= rangeEnd ? week : undefined;
-  const loadedSlots = availability?.docId === docId && availability.day === day ? availability : undefined;
-  const weekAppointments = loadedWeek?.appointments ?? [];
-  const appointments = weekAppointments.filter((a) => a.start >= day && a.start < nextDayStart).map((a) => {
-    const optimistic = (Object.keys(MARKS) as Mark[]).find((mark) => pending.has('doctor:' + mark + ':' + a.id));
-    return optimistic ? { ...a, status: optimistic } : a;
-  });
-  const active = appointments.filter((a) => a.status === 'booked' || a.status === 'arrived');
-  const next = active.find((a) => a.start > now);
-  const current = isToday ? active.findLast((a) => a.start <= now) : undefined;
-  const featured = isToday ? current ?? next : undefined;
-  const slots = loadedSlots?.slots ?? [];
-  const slotMinutes = loadedSlots?.slotMinutes;
-  const gaps = slotMinutes ? mergeSlots(slots, slotMinutes) : [];
-  const freeMinutes = slotMinutes ? slots.length * slotMinutes : 0;
-  const freeTime = freeMinutes
-    ? timeLeft(freeMinutes * MINUTE) + (freeMinutes === 60 ? ' e lirë' : ' të lira')
-    : freeSlotsLabel(slots.length);
+  const loaded = useQuery(async () => {
+    const next = addDays(day, 1);
+    const [visits, slots, hours, off, doctor, waiting] = await Promise.all([
+      listDoctorAppointments(docId, day, next), listFreeSlots(docId, day), getWorkingHours(docId), listTimeOff(docId, day, next),
+      getDoctor(docId), countWaitlist(docId),
+    ]);
+    return { docId, day, visits, slots, hours, off, doctor, waiting };
+  }, [docId, day]);
+  const { refreshing, onRefresh } = useRefresh(loaded.refresh);
 
-  function mark(a: Appointment, status: Mark) {
-    if (status === 'done') haptic.success();
-    else if (status === 'noshow') haptic.warning();
-    else haptic.tick();
-    showToast({
-      message: a.patientName + ' · ' + MARKS[status],
-      pendingKeys: ['doctor:' + status + ':' + a.id],
-      commit: async () => {
-        try {
-          const result = await setAppointmentStatus(a.id, status);
-          await refreshWeek();
-          if (result === 'ok') return;
-          haptic.error();
-          return 'Termini ka ndryshuar. Kontrollo gjendjen para se të provosh përsëri.';
-        } catch {
-          haptic.error();
-          return 'Termini nuk u përditësua. Provo përsëri.';
-        }
-      },
-    });
-  }
-
-  function visitCard(a: Appointment, focus = false) {
-    const open = expanded === a.id;
-    const saving = (Object.keys(MARKS) as Mark[]).some((status) => pending.has('doctor:' + status + ':' + a.id));
-    const duration = a.minutes ?? 30;
-    const quiet = a.status === 'done' || a.status === 'noshow';
-    const reason = a.reason || 'Pa arsye të shënuar';
-    const visitStatus = a.status === 'done' ? 'Kryer' : a.status === 'noshow' ? 'Nuk erdhi' : a.status === 'arrived' ? 'Erdhi' : 'I caktuar';
-    const actionsAvailable = a.start <= now && (a.status === 'booked' || a.status === 'arrived');
-    const shortcut = a.status === 'arrived' ? 'done' : 'arrived';
-    const shortcutLabel = shortcut === 'done' ? 'Përfundo vizitën' : 'Erdhi';
-    const canUseShortcut = actionsAvailable && !saving && Platform.OS !== 'web';
-    const footer = open || actionsAvailable ? (
-      <View style={st.footer}>
-        {actionsAvailable ? (
-          <View style={st.actions}>
-            {a.status === 'booked' ? (
-              <>
-                <Button label="Erdhi" variant="blue" style={st.action} onPress={() => mark(a, 'arrived')} />
-                <Button label="Nuk erdhi" variant="ghost" style={st.action} onPress={() => mark(a, 'noshow')} />
-              </>
-            ) : (
-              <Button label="Përfundo vizitën" variant="blue" disabled={saving} onPress={() => mark(a, 'done')} style={st.complete} />
-            )}
-          </View>
-        ) : null}
-        {open ? (
-          <View style={st.details}>
-            <Muted>{dayLabel(a.start)} · {hhmm(a.start)} · {duration} min</Muted>
-            <AppointmentHistory key={a.id} appointment={a} />
-            {a.status === 'booked' && a.start > now ? (
-              <CancelVisit key={'cancel-' + a.id} appointment={a}
-                onChanged={async () => { await Promise.all([refreshWeek(), refreshAvailability()]); }} />
-            ) : null}
-            {a.status === 'noshow' && startOfDay(a.start) === today && !saving ? (
-              <Button label="Erdhi me vonesë" variant="blue" small onPress={() => mark(a, 'arrived')} />
-            ) : null}
-            <Button label="Mbyll detajet" onPress={() => setExpanded(undefined)} small variant="ghost" />
-          </View>
-        ) : null}
-      </View>
-    ) : undefined;
-
-    const card = (
-      <Card
-        style={[st.visit, focus && st.featured, quiet && st.quiet]}
-        onPress={() => setExpanded(open ? undefined : a.id)}
-        onLongPress={canUseShortcut ? () => showActions(a.patientName + ' · ' + hhmm(a.start), [
-          { label: shortcutLabel, onPress: () => mark(a, shortcut) },
-          ...(a.status === 'booked' ? [{ label: 'Nuk erdhi', onPress: () => mark(a, 'noshow'), destructive: true }] : []),
-        ]) : undefined}
-        accessibilityLabel={[a.patientName, hhmm(a.start), reason, visitStatus, open ? 'Mbyll detajet' : 'Hap detajet'].join(', ')}
-        footer={footer}>
-        {focus ? (
-          <View style={st.split}>
-            <Pill label={(current ? 'Tani · ' : 'Në radhë · ') + hhmm(a.start)} color={c.blueText} bg={c.blueSoft} />
-            <Muted>{duration} min</Muted>
-          </View>
-        ) : null}
-        <View style={st.split}>
-          <Text style={[st.name, focus && st.featureName, quiet && st.quietText]}>{a.patientName}</Text>
-          {a.status === 'done' ? <Pill label="Kryer" color={c.greenText} bg={c.greenSoft} icon={{ ios: 'checkmark', md: 'check' }} /> : null}
-          {a.status === 'noshow' ? <Pill label="Nuk erdhi" color={c.muted} bg={c.line} /> : null}
-          {a.status === 'arrived' ? <Pill label="Erdhi" color={c.blueText} bg={c.blueSoft} /> : null}
-          {!focus && a.id === next?.id ? <Pill label="Pas" color={c.blueText} bg={c.blueSoft} /> : null}
-        </View>
-        <Muted>{reason}</Muted>
-      </Card>
-    );
-    if (focus) return card;
-    return (
-      <View style={st.visitColumn}>
-        {canUseShortcut && !reduced && !open ? (
-          <SwipeRow label={shortcut === 'done' ? 'Përfundo' : 'Erdhi'} color={dark ? c.blueSoft : c.blue}
-            onAction={() => mark(a, shortcut)}>
-            {card}
-          </SwipeRow>
-        ) : card}
-      </View>
-    );
-  }
-
-  const timeline = [
-    ...appointments.filter((a) => a.id !== featured?.id).map((a) => ({ start: a.start, kind: 'visit' as const, a })),
-    ...gaps.map((gap) => ({ start: gap.start, kind: 'gap' as const, gap })),
-    ...(isToday ? [{ start: now, kind: 'now' as const }] : []),
-  ].sort((a, b) => a.start - b.start);
-
-  function selectDay(nextDay: number) {
-    haptic.tick();
-    setExpanded(undefined);
-    router.setParams({ day: String(nextDay) });
-  }
+  const data = loaded.data?.docId === docId && loaded.data.day === day ? loaded.data : undefined;
+  const visits = (data?.visits ?? []).map((a) => withPending(a, pending));
+  const current = isToday ? visitNow(visits, now) : undefined;
+  // A visit that is over and was never marked is finished in one tap. A late patient ("Nuk erdhi") is only coming in now.
+  const mark = (a: Appointment, status: Mark) => markVisit(a, status, loaded.refresh, a.status === 'booked' && endOf(a) <= now);
 
   return (
-    <Screen large avoidKeyboard refreshing={refreshing} onRefresh={onRefresh}>
-      <TopTitle
-        title={user.name}
-        right={(
-      <Pressable accessibilityRole="button" accessibilityLabel={unread ? 'Njoftimet, ' + unread + ' të palexuara' : 'Njoftimet'}
-        onPress={() => router.push('/doctor/notifications')}
-        style={({ pressed }) => [st.bell, pressed && { backgroundColor: c.blueSoft }]}>
-        <Icon ios={unread ? 'bell.badge.fill' : 'bell'} md="notifications" size={24} />
-        {unread ? <View style={st.unread} /> : null}
-      </Pressable>
-        )}
-      />
-
-      <VerificationBanner status={loadedSlots?.doctor?.verification} note={loadedSlots?.doctor?.license?.note} who="doctor" />
-
-      <View style={st.week}>
-        {strip.map((date) => {
-          const d = new Date(date);
-          const count = weekAppointments.filter((a) => a.start >= date && a.start < shiftDay(date, 1)).length;
-          const selected = date === day;
-          return (
-            <Pressable key={date} accessibilityRole="button" accessibilityState={{ selected }} aria-pressed={selected}
-              accessibilityLabel={dayLabel(date) + (loadedWeek ? ', ' + count + (count === 1 ? ' termin' : ' termine') : '')}
-              onPress={() => selectDay(date)}
-              style={({ pressed }) => [st.day, selected && st.selected, pressed && !selected && { backgroundColor: c.blueSoft }]}>
-              <Text style={[st.dayText, selected && st.selectedText]} maxFontSizeMultiplier={1.3}>{DAYS[d.getDay()]}</Text>
-              <Text style={[st.dayNumber, selected && st.selectedText]} maxFontSizeMultiplier={1.3}>{d.getDate()}</Text>
-              <View style={[st.dot, { backgroundColor: count ? selected ? c.onBlue : c.blue : 'transparent' }]} />
-            </Pressable>
-          );
-        })}
-      </View>
-      {!strip.includes(day) ? <Muted>{dayLabel(day)}</Muted> : null}
-
-      {!loadedWeek || !loadedSlots ? (
-        weekError || availabilityError
-          ? <ErrorState actionVariant="blue" text="Dita nuk u ngarkua. Kontrollo lidhjen dhe provo përsëri." onRetry={() => void onRefresh()} />
-          : <><Skeleton lines={3} /><Skeleton lines={2} /></>
+    <Screen tone="blue" refreshing={refreshing} onRefresh={onRefresh}
+      bar={(
+        <DayPicker docId={docId} day={day} today={today} open={picking || !isToday} onToggle={() => setPicking((was) => !was)}
+          onPick={(next) => {
+            setPicking(next !== today);
+            router.setParams({ day: String(next) });
+          }} />
+      )}
+      block={current ? <CurrentVisit key={current.id} visit={current} now={now} onMark={(status) => mark(current, status)} /> : null}>
+      {data && (loaded.error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}
+      <VerificationBanner status={data?.doctor?.verification} note={data?.doctor?.license?.note} who="doctor" />
+      {!data ? (
+        loaded.error ? <ErrorState title="Dita nuk u ngarkua" text={loaded.failure?.message} onRetry={() => void loaded.retry()} /> : <LoadingRows count={5} />
       ) : (
-        <>
-          <Text style={st.summary}>
-            <Text style={st.total}>{appointments.length}{appointments.length === 1 ? ' termin' : ' termine'}</Text>
-            {' · '}{appointments.filter((a) => a.status === 'done').length} të kryera · {freeTime}
-          </Text>
-          {waiting ? <Muted>{waiting === 1 ? '1 pacient pret' : waiting + ' pacientë presin'} për një orë të lirë.</Muted> : null}
-          {featured ? visitCard(featured, true) : null}
-          {appointments.length === 0 ? (
-            <Empty actionVariant="blue" title="Asnjë termin këtë ditë" text="Shiko orarin për të parë kur mund të rezervojnë pacientët."
-              actionLabel="Shiko orarin" onAction={() => router.navigate('/doctor/hours')} />
-          ) : null}
-          <View style={st.timeline}>
-            {timeline.map((entry) => entry.kind === 'now' ? (
-              <View key="now" style={st.row} accessible accessibilityLabel={'Tani, ' + hhmm(now)}>
-                <Text style={[st.time, st.nowText]}>{hhmm(now)}</Text>
-                <View style={st.nowLine}><View style={st.nowDot} /></View>
-              </View>
-            ) : (
-              <View key={entry.kind === 'visit' ? 'visit-' + entry.a.id : 'free-' + entry.start} style={st.row}>
-                <Text style={[st.time, entry.kind === 'visit' && entry.a.status === 'done' && st.quietText]}>{hhmm(entry.start)}</Text>
-                {entry.kind === 'visit' ? visitCard(entry.a) : (
-                  <View style={st.gap}><Muted>E lirë {hhmm(entry.start)}–{hhmm(entry.gap.end)}</Muted></View>
-                )}
-              </View>
-            ))}
-          </View>
-        </>
+        <Day key={day} data={data} visits={visits} current={current} now={now} isToday={isToday} onMark={mark} />
       )}
     </Screen>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    bell: { minHeight: touch.min, minWidth: touch.min, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-    unread: { position: 'absolute', width: 7, height: 7, borderRadius: 4, borderCurve: 'continuous', right: 10, top: 10, backgroundColor: c.blue },
-    week: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    day: { flexBasis: 48, flexGrow: 1, minWidth: touch.min, minHeight: touch.min, paddingVertical: 8,
-      borderWidth: 1, borderColor: c.line, borderRadius: radius.button, borderCurve: 'continuous', backgroundColor: c.card,
-      alignItems: 'center', justifyContent: 'center', gap: 3 },
-    selected: { backgroundColor: c.blue, borderColor: c.blue },
-    dayText: { ...sys.bold, fontSize: 15, color: c.muted },
-    dayNumber: { ...sys.heavy, fontSize: 22, color: c.ink },
-    selectedText: { color: c.onBlue },
-    dot: { width: 6, height: 6, borderRadius: radius.pill, borderCurve: 'continuous' },
-    summary: { ...type.meta, color: c.ink, marginTop: -6 },
-    total: { ...sys.bold },
-    timeline: { gap: 10 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    time: { ...sys.heavy, fontSize: 18, fontVariant: ['tabular-nums'], color: c.ink, width: '18%', minWidth: 48 },
-    nowText: { color: c.red, fontSize: 15 },
-    nowLine: { flex: 1, justifyContent: 'center', height: 2, backgroundColor: c.red },
-    nowDot: { width: 10, height: 10, borderRadius: radius.pill, borderCurve: 'continuous', backgroundColor: c.red },
-    visitColumn: { flex: 1, minWidth: 0 },
-    visit: { padding: 14, gap: 4 },
-    featured: { borderColor: c.blue, borderWidth: 2, padding: 16, gap: 6 },
-    quiet: { backgroundColor: c.card2 },
-    quietText: { color: c.muted },
-    name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
-    featureName: { ...type.section },
-    split: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-    footer: { gap: 12, marginTop: 8 },
-    actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-    action: { flexBasis: 104, flexGrow: 1, paddingHorizontal: 8 },
-    complete: { width: '100%' },
-    details: { gap: 10, paddingTop: 12, borderTopColor: c.line, borderTopWidth: 1 },
-    gap: { flex: 1, minHeight: 60, borderWidth: 2, borderColor: c.field, borderStyle: 'dashed',
-      borderRadius: radius.card, borderCurve: 'continuous', padding: 12, justifyContent: 'center' },
-  }),
-);
+/** The date at the top. A tap folds out the next two weeks. */
+function DayPicker({ docId, day, today, open, onToggle, onPick }: {
+  docId: string;
+  day: number;
+  today: number;
+  open: boolean;
+  onToggle: () => void;
+  onPick: (day: number) => void;
+}) {
+  // A day from the week view may lie outside the two weeks.
+  const first = day < today || day >= addDays(today, STRIP_DAYS) ? day : today;
+  const { data } = useQuery(async () => {
+    if (!open) return null;
+    const visits = await listDoctorAppointments(docId, first, addDays(first, STRIP_DAYS));
+    return new Set(visits.map((a) => startOfDay(a.start)));
+  }, [docId, first, open]);
+  const title = longDate(day);
+  return (
+    <>
+      <TopBar title={title} accessibilityLabel={`${title}. Zgjidh ditën`} expanded={open} onPress={onToggle} right={<NotificationsButton />} />
+      {open ? (
+        <View style={styles.strip}>
+          <DayStrip selected={day} onSelect={onPick} markedLabel="ka vizita"
+            days={Array.from({ length: STRIP_DAYS }, (_, i) => addDays(first, i)).map((start) => ({
+              ...dayItem(start, today), marked: data?.has(start),
+            }))} />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/** The patient of this moment. Before the visit and after "Erdhi" the second button opens the visit itself. */
+function CurrentVisit({ visit, now, onMark }: { visit: Appointment & { saving: boolean }; now: number; onMark: (mark: Mark) => void }) {
+  const { data } = useQuery(() => earlierVisits(visit), [visit.doctorId, visit.patientId, visit.start]);
+  const last = data?.[0];
+  const time = `${hhmm(visit.start)} deri ${hhmm(endOf(visit))}`;
+  const here = visit.status === 'arrived';
+  const kicker = here ? `Erdhi, ${time}`
+    : visit.start > now ? `Pas ${timeLeft(visit.start - now)}, ${time}`
+    : endOf(visit) > now ? `Tani, ${time}`
+    : `${time}, ende pa shënuar`;
+  const details = { label: 'Detajet', accessibilityLabel: `Detajet e vizitës, ${visit.patientName}`, onPress: () => openVisit(visit) };
+  return (
+    <NowBlock kicker={kicker} title={visit.patientName}
+      lines={[reasonOf(visit), last && `Herën e fundit më ${dayMonth(last.start, now)}`]}
+      action={here
+        ? { label: 'Përfundo', accessibilityLabel: `Përfundo vizitën, ${visit.patientName}`, disabled: visit.saving, onPress: () => onMark('done') }
+        : { label: 'Erdhi', accessibilityLabel: `${visit.patientName} erdhi`, onPress: () => onMark('arrived') }}
+      secondary={here || visit.start > now ? details
+        : { label: 'Nuk erdhi', accessibilityLabel: `${visit.patientName} nuk erdhi`, onPress: () => onMark('noshow') }} />
+  );
+}
+
+type Loaded = {
+  docId: string; day: number; slots: number[]; waiting: number;
+  hours: Awaited<ReturnType<typeof getWorkingHours>>; off: Awaited<ReturnType<typeof listTimeOff>>;
+};
+type Visit = Appointment & { saving: boolean };
+
+function Day({ data, visits, current, now, isToday, onMark }: {
+  data: Loaded;
+  visits: Visit[];
+  current?: Visit;
+  now: number;
+  isToday: boolean;
+  onMark: (a: Appointment, mark: Mark) => void;
+}) {
+  const [showDone, setShowDone] = useState(false);
+  const [showMissed, setShowMissed] = useState(false);
+  const minutes = data.hours?.slotMinutes ?? 30;
+  const shift = shiftOf(data.hours, data.day);
+  const free = stillFree(data.slots, now);
+  const closed = closedIn(data.off, data.hours, data.day);
+  const allDay = isClosedAllDay(closed, shift);
+
+  const rest = visits.filter((a) => isOpen(a) && a.id !== current?.id);
+  const unmarked = rest.filter((a) => endOf(a) <= now);
+  const ahead = rest.filter((a) => endOf(a) > now);
+  const done = visits.filter((a) => a.status === 'done');
+  const missed = visits.filter((a) => a.status === 'noshow');
+  const timeline = [
+    ...ahead.map((visit) => ({ start: visit.start, visit })),
+    ...mergeSlots(free, minutes).map((gap) => ({ start: gap.start, gap })),
+    ...(allDay ? [] : closed.filter((o) => o.to > now).map((off) => ({ start: off.from, off }))),
+  ].sort((a, b) => a.start - b.start);
+
+  const cells = dayCells({ visits, free, closed: allDay ? [] : closed, slotMinutes: minutes, current: current?.id });
+  const list = (
+    <Group>
+      {timeline.map((entry) => 'visit' in entry ? (
+        <VisitRow key={entry.visit.id} visit={entry.visit} now={now} onMark={onMark} />
+      ) : 'gap' in entry ? (
+        <FreeRows key={`free-${entry.start}`} doctorId={data.docId} gap={entry.gap} minutes={minutes} />
+      ) : (
+        <Row key={entry.off.id} align="top" quiet leading={<RowTime quiet>{hhmm(entry.off.from)}</RowTime>} title="E mbyllur"
+          meta={[`deri ${hhmm(entry.off.to)}`, entry.off.note]}
+          action={entry.off.longer ? undefined : (
+            <Button label="Hape" variant="soft" tone="neutral" size="small" accessibilityLabel={`Hape kohën nga ${hhmm(entry.off.from)}`}
+              onPress={() => void openTime(entry.off)} />
+          )} />
+      ))}
+    </Group>
+  );
+
+  return (
+    <>
+      {current ? null : <DayTitle visits={visits} ahead={ahead} now={now} isToday={isToday} works={!!shift && !allDay} note={allDay ? closed[0]?.note : undefined} />}
+      {cells.length > 1 ? (
+        <View style={styles.bar}>
+          <DayBar slots={cells} from={hhmm(cells[0].key)} to={hhmm(Math.max(...cells.map((cell) => cell.end)))}
+            note={!free.length ? undefined : isToday ? `${hhmm(free[0])} e lirë` : `${free.length} të lira`} />
+        </View>
+      ) : null}
+
+      {unmarked.length ? (
+        <Section title="Erdhën apo jo?">
+          <Group>
+            {unmarked.map((a) => (
+              <Row key={a.id} align="top" leading={<RowTime>{hhmm(a.start)}</RowTime>} title={a.patientName} meta={reasonOf(a)}
+                onPress={() => openVisit(a)}
+                footer={a.status === 'arrived' ? (
+                  <Button label="Përfundo vizitën" variant="soft" tone="blue" size="small" disabled={a.saving}
+                    accessibilityLabel={`Përfundo vizitën, ${a.patientName}`} onPress={() => onMark(a, 'done')} />
+                ) : (
+                  <ButtonPair>
+                    <Button label="Erdhi" variant="soft" tone="blue" size="small" accessibilityLabel={`${a.patientName} erdhi`} onPress={() => onMark(a, 'arrived')} />
+                    <Button label="Nuk erdhi" variant="soft" tone="neutral" size="small" accessibilityLabel={`${a.patientName} nuk erdhi`} onPress={() => onMark(a, 'noshow')} />
+                  </ButtonPair>
+                )} />
+            ))}
+          </Group>
+        </Section>
+      ) : null}
+
+      {timeline.length ? (
+        isToday ? (
+          <Section title="Në vijim" right={ahead.length ? <Meta>{current ? 'edhe ' : ''}{visitCount(ahead.length)}</Meta> : undefined}>{list}</Section>
+        ) : list
+      ) : null}
+
+      {done.length || missed.length || data.waiting ? (
+        <Group>
+          {done.length ? (
+            <CountRow label={isToday ? 'Të kryera sot' : 'Të kryera'} count={done.length} expanded={showDone} onPress={() => setShowDone((was) => !was)} />
+          ) : null}
+          {showDone ? done.map((a) => <PastRow key={a.id} visit={a} />) : null}
+          {missed.length ? (
+            <CountRow label="Nuk erdhën" count={missed.length} expanded={showMissed} onPress={() => setShowMissed((was) => !was)} />
+          ) : null}
+          {showMissed ? missed.map((a) => (
+            <PastRow key={a.id} visit={a} action={isToday ? (
+              <Button label="Erdhi me vonesë" variant="soft" tone="blue" size="small" disabled={a.saving}
+                accessibilityLabel={`${a.patientName} erdhi me vonesë`} onPress={() => onMark(a, 'arrived')} />
+            ) : undefined} />
+          )) : null}
+          {data.waiting ? (
+            <Row title={data.waiting === 1 ? '1 pacient pret për një orë' : `${data.waiting} pacientë presin për një orë`}
+              meta={data.waiting === 1 ? 'Njoftohet vetë kur ka orë të lira.' : 'Njoftohen vetë kur ka orë të lira.'} />
+          ) : null}
+        </Group>
+      ) : null}
+    </>
+  );
+}
+
+/** Without a block the day still says in one line how it stands. */
+function DayTitle({ visits, ahead, now, isToday, works, note }: {
+  visits: Visit[]; ahead: Visit[]; now: number; isToday: boolean; works: boolean; note?: string;
+}) {
+  const next = isToday ? ahead[0] : undefined;
+  const title = next ? `Vizita tjetër në ${hhmm(next.start)}`
+    : !visits.length ? (works ? (isToday ? "Sot s'ke vizita" : 'Asnjë vizitë') : 'Ditë pushimi')
+    : isToday ? "Sot s'ka më vizita" : visitCount(visits.length);
+  const text = next ? `${next.patientName}, pas ${timeLeft(next.start - now)}`
+    : !visits.length && !works ? note ?? 'Pacientët nuk mund të caktojnë termin.'
+    : undefined;
+  return (
+    <View style={styles.title}>
+      <Title>{title}</Title>
+      {text ? <Meta>{text}</Meta> : null}
+      {!works && !visits.length ? (
+        <Button label="Shiko orarin" variant="soft" tone="blue" size="small" style={styles.toHours} onPress={() => router.navigate('/doctor/hours')} />
+      ) : null}
+    </View>
+  );
+}
+
+function VisitRow({ visit, now, onMark }: { visit: Visit; now: number; onMark: (a: Appointment, mark: Mark) => void }) {
+  return (
+    <Row align="top" leading={<RowTime>{hhmm(visit.start)}</RowTime>} title={visit.patientName} meta={reasonOf(visit)}
+      status={visit.status === 'arrived' ? <AppointmentStatusText status="arrived" /> : undefined} onPress={() => openVisit(visit)}
+      // Its time has come while the one before is still inside.
+      action={visit.status === 'booked' && visit.start <= now ? (
+        <Button label="Erdhi" variant="soft" tone="blue" size="small" accessibilityLabel={`${visit.patientName} erdhi`} onPress={() => onMark(visit, 'arrived')} />
+      ) : undefined} />
+  );
+}
+
+/** A free stretch. A long one folds out, to block only one of its hours. */
+function FreeRows({ doctorId, gap, minutes }: { doctorId: string; gap: Gap; minutes: number }) {
+  const [open, setOpen] = useState(false);
+  const many = gap.slots.length > 1;
+  const row = (start: number, end: number, whole: boolean) => (
+    <Row key={start + (whole ? '-all' : '')} align="top" quiet leading={<RowTime quiet>{hhmm(start)}</RowTime>} title="E lirë"
+      meta={whole ? `deri ${hhmm(end)}, ${gap.slots.length} termine` : `${minutes} min`}
+      expanded={whole ? open : undefined} onPress={whole ? () => setOpen(!open) : undefined}
+      action={whole && open ? undefined : (
+        <Button label="Blloko" variant="soft" tone="blue" size="small" accessibilityLabel={`Blloko ${hhmm(start)} deri ${hhmm(end)}`}
+          onPress={() => void closeTime(doctorId, start, end)} />
+      )} />
+  );
+  return (
+    <>
+      {row(gap.start, gap.end, many)}
+      {many && open ? gap.slots.map((start) => row(start, start + minutes * MIN, false)) : null}
+    </>
+  );
+}
+
+function PastRow({ visit, action }: { visit: Visit; action?: ReactNode }) {
+  return (
+    <Row align="top" quiet leading={<RowTime quiet>{hhmm(visit.start)}</RowTime>} title={visit.patientName} meta={reasonOf(visit)}
+      action={action} onPress={() => openVisit(visit)} />
+  );
+}
+
+const styles = StyleSheet.create({
+  strip: { paddingHorizontal: space[20], paddingBottom: space[12] },
+  bar: { paddingTop: space[4] },
+  title: { gap: space[4], paddingBottom: space[8] },
+  toHours: { alignSelf: 'flex-start', marginTop: space[8] },
+});
