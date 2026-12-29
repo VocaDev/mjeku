@@ -118,7 +118,7 @@ export function useOnline() {
 
 /**
  * Checks for expired reservations every 30 seconds while the app is open.
- * With Supabase, pg_cron expires them on the server and this only refreshes what is on screen.
+ * With Supabase, pg_cron expires them on the server and the change arrives like any other, so this does nothing there.
  */
 export function useReservationExpiry() {
   useEffect(() => {

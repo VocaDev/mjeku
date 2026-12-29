@@ -72,7 +72,7 @@ Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
-Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Çdo rezervim `pending` më i vjetër se 60 minuta bëhet `unanswered`, `closedAt = createdAt + 60 minuta`, dhe të dyja palët njoftohen. Në backend e bën `pg_cron` çdo minutë; aplikacioni e thërret çdo 30 sekonda vetëm për të rifreskuar.
+Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Çdo rezervim `pending` më i vjetër se 60 minuta bëhet `unanswered`, `closedAt = createdAt + 60 minuta`, dhe të dyja palët njoftohen. Në backend e bën `pg_cron` çdo minutë; ndryshimi mbërrin me Realtime, dhe thirrja e aplikacionit çdo 30 sekonda nuk bën asgjë.
 
 **`getReservation(id)`** · MVP 3, 8
 Merr: id. Kthen: rezervimin me barin, barnatoren dhe `freeUnits` (copat e lira tani te ajo barnatore), ose `null`.

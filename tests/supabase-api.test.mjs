@@ -83,6 +83,17 @@ test('a guest is told to sign in without asking the server', async () => {
   assert.deepEqual(calls, []);
 });
 
+test('the check for expired reservations makes no screen load again', async () => {
+  const { api, calls } = setup();
+  let changes = 0;
+  const stop = api.onDataChange(() => { changes += 1; });
+  assert.equal(await api.expireReservations(), 0);
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  stop();
+  assert.equal(changes, 0);
+  assert.equal(calls.length, 0);
+});
+
 test('stock writes return the new quantity', async () => {
   const { api, calls } = setup({
     set_stock: ok(4),
