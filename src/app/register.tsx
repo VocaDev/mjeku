@@ -57,7 +57,9 @@ export default function Register() {
   const { role } = useLocalSearchParams<{ role?: string }>();
   const [start] = useState(() => {
     const draft = registrationDraft();
-    const kind: RegisterKind = role === 'pharmacy' || role === 'doctor' ? role : 'patient';
+    const asked: RegisterKind = role === 'pharmacy' || role === 'doctor' ? role : 'patient';
+    // Pharmacy and doctor share this form: what was started comes back as it was left, whichever link opened it.
+    const kind = asked !== 'patient' && draft && draft.kind !== 'patient' ? draft.kind : asked;
     return {
       kind,
       step: draft?.kind === kind ? draft.step : 0,
