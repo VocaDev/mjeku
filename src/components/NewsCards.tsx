@@ -1,4 +1,4 @@
-// News cards with pictures: a large hero card and compact rows. Used by the home "Lajme" section and the news screen.
+// Health news as rows with the picture the source itself publishes. A story without a picture is only words: no tile in its place.
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
@@ -7,7 +7,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui';
 import type { NewsItem } from '@/data/news';
-import { cardShadow, makeStyles, radius, sys, type, useColors, type Palette } from '@/theme';
+import { makeStyles, palettes, radius, space, type } from '@/theme';
 
 export function newsAgo(t: number, now: number) {
   if (!t) return '';
@@ -29,150 +29,64 @@ export function openNews(item: NewsItem) {
 
 /** Stories with a picture first (up to `count`), then the rest, each group newest first. */
 export function pickMedia(items: NewsItem[], count: number): NewsItem[] {
-  const withMedia = items.filter(hasMedia);
-  const without = items.filter((n) => !hasMedia(n));
-  return [...withMedia, ...without].slice(0, count);
+  return [...items.filter(hasMedia), ...items.filter((n) => !hasMedia(n))].slice(0, count);
 }
 
-const meta = (item: NewsItem, now: number) => [item.source, newsAgo(item.publishedAt, now)].filter(Boolean).join(' · ');
+const facts = (item: NewsItem, now: number) =>
+  [item.video ? 'Video' : '', item.source, item.lang === 'en' ? 'anglisht' : '', newsAgo(item.publishedAt, now)].filter(Boolean).join(', ');
 
-const label = (item: NewsItem, now: number) =>
-  `${item.video ? 'Video: ' : ''}${item.title}, ${meta(item, now)}`;
-
-// A source without a picture gets a tile in a colour of its own, with its first letter.
-const TILES = (c: Palette) => [
-  { bg: c.greenSoft, fg: c.greenText },
-  { bg: c.blueSoft, fg: c.blueText },
-  { bg: c.amberSoft, fg: c.amberText },
-];
-const tileFor = (c: Palette, sourceId: string) => {
-  let h = 0;
-  for (const ch of sourceId) h = (h * 31 + ch.charCodeAt(0)) % 997;
-  return TILES(c)[h % 3];
-};
-
-/** The picture of a story: its photo or video thumbnail, or the source's tile when it has none (or the picture fails). */
-function Media({ item, compact }: { item: NewsItem; compact?: boolean }) {
-  const c = useColors();
+/** The story's photo or video still. Nothing when it has none, or when it doesn't load. */
+function Picture({ item, large }: { item: NewsItem; large?: boolean }) {
   const st = useStyles();
   const reducedMotion = useReducedMotion();
   const [broken, setBroken] = useState(false);
   const uri = item.image ?? item.video?.thumbnail;
-  const tile = tileFor(c, item.sourceId);
-
+  if (!uri || broken) return null;
   return (
-    <View style={[st.media, compact ? st.mediaCompact : st.mediaHero]}>
-      {uri && !broken ? (
-        <Image
-          source={{ uri }}
-          contentFit="cover"
-          transition={reducedMotion ? 0 : 220}
-          recyclingKey={item.id}
-          accessible={false}
-          onError={() => setBroken(true)}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : (
-        <View style={[StyleSheet.absoluteFill, st.tile, { backgroundColor: tile.bg }]}>
-          <Text style={[st.initial, { color: tile.fg, fontSize: compact ? 34 : 64 }]} aria-hidden>
-            {item.source.charAt(0).toUpperCase()}
-          </Text>
-        </View>
-      )}
+    <View style={[st.picture, large ? st.large : st.small]} aria-hidden importantForAccessibility="no-hide-descendants">
+      <Image source={{ uri }} contentFit="cover" transition={reducedMotion ? 0 : 160} recyclingKey={item.id}
+        onError={() => setBroken(true)} style={StyleSheet.absoluteFill} />
       {item.video ? (
-        <>
-          <View style={[st.play, compact ? st.playCompact : null]} aria-hidden>
-            <Icon ios="play.fill" md="play_arrow" size={compact ? 16 : 24} color="#FFFFFF" />
-          </View>
-          <View style={st.pill} aria-hidden>
-            <Text style={st.pillText} maxFontSizeMultiplier={1.2}>Video</Text>
-          </View>
-        </>
+        <View style={st.play}><Icon ios="play.fill" md="play_arrow" size={large ? 28 : 20} color={palettes.light.surface} /></View>
       ) : null}
     </View>
   );
 }
 
-/** The first story: a large 16:9 picture with the headline under it. */
-export function NewsHero({ item, now, onPress }: { item: NewsItem; now: number; onPress: () => void }) {
+/** One story. `large`: the picture over the words, for the first one of the news screen. */
+export function NewsStory({ item, now, large, onPress }: { item: NewsItem; now: number; large?: boolean; onPress: () => void }) {
   const st = useStyles();
   return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label(item, now)}
-      onPress={onPress}
-      style={({ pressed }) => [st.card, pressed && st.pressed]}>
-      <Media item={item} />
-      <View style={st.heroText}>
-        <Text style={st.heroTitle} numberOfLines={3} maxFontSizeMultiplier={1.3}>{item.title}</Text>
-        <Text style={st.meta} numberOfLines={1}>{meta(item, now)}</Text>
+    <Pressable accessibilityRole="link" accessibilityLabel={`${item.title}. ${facts(item, now)}`} onPress={onPress}
+      style={({ pressed }) => [large ? st.lead : st.row, pressed && st.pressed]}>
+      {large ? <Picture item={item} large /> : null}
+      <View style={large ? st.leadWords : st.words}>
+        <Text style={large ? st.leadTitle : st.title} numberOfLines={4} maxFontSizeMultiplier={1.4}>{item.title}</Text>
+        <Text style={st.facts}>{facts(item, now)}</Text>
       </View>
+      {large ? null : <Picture item={item} />}
     </Pressable>
   );
 }
 
-/** A story in a list: a 2-line headline on the left, a small picture on the right. */
-export function NewsRow({ item, now, onPress }: { item: NewsItem; now: number; onPress: () => void }) {
-  const st = useStyles();
-  return (
-    <Pressable
-      accessibilityRole="link"
-      accessibilityLabel={label(item, now)}
-      onPress={onPress}
-      style={({ pressed }) => [st.row, pressed && st.pressed]}>
-      <View style={st.rowText}>
-        <Text style={st.rowTitle} numberOfLines={2} maxFontSizeMultiplier={1.3}>{item.title}</Text>
-        <Text style={st.meta} numberOfLines={1}>{meta(item, now)}</Text>
-      </View>
-      <Media item={item} compact />
-    </Pressable>
-  );
-}
-
-/** A list of rows in one rounded surface, with hairlines between them. */
 export function NewsList({ items, now, onOpen }: { items: NewsItem[]; now: number; onOpen: (item: NewsItem) => void }) {
-  const st = useStyles();
-  if (!items.length) return null;
-  return (
-    <View style={st.list}>
-      {items.map((item, index) => (
-        <View key={item.id}>
-          {index > 0 ? <View style={st.divider} aria-hidden /> : null}
-          <NewsRow item={item} now={now} onPress={() => onOpen(item)} />
-        </View>
-      ))}
-    </View>
-  );
+  return <View>{items.map((item) => <NewsStory key={item.id} item={item} now={now} onPress={() => onOpen(item)} />)}</View>;
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({
-  card: {
-    backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', ...cardShadow(c),
-  },
-  pressed: { opacity: 0.7 },
-  media: { backgroundColor: c.skeleton, overflow: 'hidden' },
-  mediaHero: { width: '100%', aspectRatio: 16 / 9 },
-  mediaCompact: { width: 104, height: 78, borderRadius: 12, borderCurve: 'continuous', flexShrink: 0 },
-  tile: { alignItems: 'center', justifyContent: 'center' },
-  initial: { ...sys.heavy },
+  pressed: { opacity: 0.6 },
+  picture: { backgroundColor: c.raised, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  // The first picture goes from edge to edge, over the 20 of `Screen`.
+  large: { aspectRatio: 16 / 9, marginHorizontal: -space[20] },
+  small: { width: 96, height: 72, borderRadius: radius.rowButton, borderCurve: 'continuous' },
   play: {
-    position: 'absolute', top: '50%', left: '50%', width: 52, height: 52, marginTop: -26, marginLeft: -26,
-    borderRadius: 26, backgroundColor: 'rgba(0,0,0,0.58)', alignItems: 'center', justifyContent: 'center', paddingLeft: 3,
+    padding: space[8], borderRadius: radius.rowButton, borderCurve: 'continuous', backgroundColor: palettes.light.ink,
   },
-  playCompact: { width: 32, height: 32, marginTop: -16, marginLeft: -16, borderRadius: 16, paddingLeft: 2 },
-  pill: {
-    position: 'absolute', left: 8, bottom: 8, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.68)',
-    paddingHorizontal: 9, paddingVertical: 3,
-  },
-  pillText: { ...type.pill, fontSize: 12, color: '#FFFFFF' },
-  heroText: { padding: 16, gap: 6 },
-  heroTitle: { ...type.title, fontSize: 22, lineHeight: 28, color: c.ink },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, minHeight: 78 + 28 },
-  rowText: { flex: 1, minWidth: 0, gap: 4 },
-  rowTitle: { ...type.body, ...sys.bold, color: c.ink },
-  meta: { ...type.meta, color: c.muted },
-  list: {
-    backgroundColor: c.card, borderRadius: radius.card, borderCurve: 'continuous', overflow: 'hidden', ...cardShadow(c),
-  },
-  divider: { height: StyleSheet.hairlineWidth, backgroundColor: c.line, marginHorizontal: 14 },
+  lead: { borderBottomWidth: 1, borderColor: c.hairline },
+  leadWords: { paddingVertical: space[16], gap: space[4] },
+  leadTitle: { ...type.blockTitle, color: c.ink },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, paddingVertical: space[16], borderBottomWidth: 1, borderColor: c.hairline },
+  words: { flex: 1, minWidth: 0, gap: 2 },
+  title: { ...type.rowTitle, color: c.ink },
+  facts: { ...type.meta, color: c.secondary },
 }));

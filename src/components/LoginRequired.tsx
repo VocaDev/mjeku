@@ -39,6 +39,10 @@ export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
     title: 'Hyr për të ruajtur barnat',
     text: 'Barnat që i merr çdo muaj i ruan këtu dhe të tregojmë ku ka në stok. Pas hyrjes të kthejmë këtu.',
   },
+  favorite: {
+    title: 'Hyr për të ruajtur barnatoren',
+    text: 'Barnatoret e tua i gjen gjithmonë te “Të miat”. Pas hyrjes të kthejmë këtu.',
+  },
 };
 
 /**
