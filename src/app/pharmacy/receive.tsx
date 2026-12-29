@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 
 import { QuantityPad } from '@/components/pharmacy/quantity';
-import { boxes, medicineTitle, PharmacyMedicine, usePharmacyWork, useStockLine } from '@/components/PharmacyActions';
+import { boxes, medicineTitle, PharmacyMedicine, usePharmacyWork, useStockLine, type StockUnsure } from '@/components/PharmacyActions';
 import { Scanner } from '@/components/Scanner';
 import {
   Body, Button, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Notice, Row, Screen, SearchField, Section, StatusText, Title,
@@ -93,10 +93,11 @@ function AmountForm({ medicine, newBarcode, onSaved, onCancel }: {
   const [typed, setTyped] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
-  /** The answer was lost: the boxes may be in already. `qty` is missing until the stock could be read. */
-  const [unsure, setUnsure] = useState<{ qty?: number }>();
+  const [unsure, setUnsure] = useState<StockUnsure>();
   const amount = typed ?? 0;
   const unread = !!unsure && unsure.qty === undefined;
+  /** The stock grew by exactly this much, so going on is the likely answer and adding again the wrong one. */
+  const isIn = unsure?.qty !== undefined && unsure.before !== undefined && unsure.qty === unsure.before + amount;
 
   const done = (total: number) => {
     if (newBarcode) learnBarcode(medicine, newBarcode);
@@ -129,11 +130,11 @@ function AmountForm({ medicine, newBarcode, onSaved, onCancel }: {
         setUnsure(undefined);
       }} />
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <Button label={unread ? 'Kontrollo stokun' : !amount ? 'Shkruaj sa kuti erdhën' : `Shto ${unsure ? 'përsëri ' : ''}${boxes(amount)}`} variant="green"
-        busy={saving} disabled={!amount} onPress={() => void save()} />
       {unsure?.qty !== undefined ? (
-        <Button label="Janë shtuar, vazhdo" variant="tonal" disabled={saving} onPress={() => done(unsure.qty ?? 0)} />
+        <Button label="Janë shtuar, vazhdo" variant={isIn ? 'green' : 'tonal'} disabled={saving} onPress={() => done(unsure.qty ?? 0)} />
       ) : null}
+      <Button label={unread ? 'Kontrollo stokun' : !amount ? 'Shkruaj sa kuti erdhën' : `Shto ${unsure ? 'përsëri ' : ''}${boxes(amount)}`}
+        variant={isIn ? 'tonal' : 'green'} busy={saving} disabled={!amount} onPress={() => void save()} />
       <Button label="Anulo" variant="tonal" disabled={saving} onPress={onCancel} />
     </>
   );
@@ -145,7 +146,7 @@ function ReceivedRow({ entry: { medicine, amount, total }, onUndone }: { entry: 
   const line = useStockLine(medicine);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [unsure, setUnsure] = useState<{ qty?: number }>();
+  const [unsure, setUnsure] = useState<StockUnsure>();
   const unread = !!unsure && unsure.qty === undefined;
   const undo = async () => {
     setBusy(true);
