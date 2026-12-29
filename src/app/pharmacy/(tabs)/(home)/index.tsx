@@ -38,6 +38,9 @@ export default function PharmacyToday() {
   // What was just refused leaves the queue at once and comes back with "Zhbëj".
   const queue = loaded ? pharmacyQueue(loaded.requests, loaded.reservations, now).filter((task) => !pending.has(task.key)) : [];
   const [first, ...next] = queue;
+  // The task the screen opened with. Any other one has slid into its place.
+  const [opening, setOpening] = useState<string>();
+  if (first && !opening) setOpening(first.key);
   const answered = loaded?.requests.filter((r) => r.myAnswer).sort(byOldest) ?? [];
   const ready = loaded?.reservations.filter((r) => r.status === 'confirmed' && (r.expiresAt ?? Infinity) > now).length ?? 0;
   const hours = ph?.hours ? openStatus(ph.hours, new Date(now), ph.onDuty) : undefined;
@@ -52,7 +55,7 @@ export default function PharmacyToday() {
           </View>
         )} />
       )}
-      block={first ? <TaskBlock key={first.key} task={first} now={now} /> : null}>
+      block={first ? <TaskBlock key={first.key} task={first} now={now} replaced={!!opening && first.key !== opening} /> : null}>
       <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
       {stale && loaded ? <OfflineNote onRetry={onRefresh} /> : null}
       {!loaded ? (failed ? <ErrorState onRetry={onRefresh} busy={refreshing} /> : <LoadingRows leading="thumb" />) : (
@@ -101,10 +104,10 @@ export default function PharmacyToday() {
 /** A tap meant for the task before it must not answer this one, which has just taken its place under the finger. */
 const SETTLE_MS = 450;
 
-function TaskBlock({ task, now }: { task: Task; now: number }) {
+function TaskBlock({ task, now, replaced }: { task: Task; now: number; replaced: boolean }) {
   const { answer, confirm, refuse, saving, problems } = usePharmacyWork();
   const [since] = useState(() => Date.now());
-  const guard = (act: () => void) => () => { if (Date.now() - since > SETTLE_MS) act(); };
+  const guard = (act: () => void) => () => { if (!replaced || Date.now() - since > SETTLE_MS) act(); };
   const busy = saving.has(task.key);
   const problem = problems[task.key];
   const notice = problem ? <Notice tone="error" text={problem} /> : null;

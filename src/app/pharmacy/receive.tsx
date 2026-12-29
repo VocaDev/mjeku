@@ -108,6 +108,7 @@ function AmountForm({ medicine, barcode, onSaved, onCancel }: {
     <>
       <PharmacyMedicine medicine={medicine} note={`Tani ${boxes(line?.qty ?? 0)}`} />
       {barcode ? <Body>{`Barkodi ${barcode} do të ruhet për këtë bar.`}</Body> : null}
+      <View style={{ flexGrow: 1 }} />
       <QuantityPad typed={typed} quick disabled={saving} onChange={(next) => { setTyped(next); setFailure(undefined); }} />
       {failure ? <Notice tone="error" text={failure} /> : null}
       <Button label={amount ? `Shto ${boxes(amount)}` : 'Shkruaj sa kuti erdhën'} variant="green" busy={saving} disabled={!amount} onPress={() => void save()} />

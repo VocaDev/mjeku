@@ -156,6 +156,8 @@ export default function Handover() {
         )}
       </View>
       {message ? <Notice tone="error" text={message} /> : null}
+      {/* The keypad stays at the bottom, under the thumb: what appears above never moves it. */}
+      <View style={styles.space} />
       {scanned ? (
         <Body>QR-ja u lexua. Kodi nuk duhet.</Body>
       ) : (
@@ -189,8 +191,8 @@ function CodeBoxes({ code, wrong }: { code: string; wrong: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  // The keypad keeps its place while the medicine appears above it.
-  what: { minHeight: 104, justifyContent: 'center', gap: 10 },
+  what: { gap: 10 },
+  space: { flexGrow: 1 },
   code: { flexDirection: 'row', justifyContent: 'center', gap: 10, marginBottom: 6 },
   box: { minHeight: 64, flexBasis: 58, flexShrink: 1, borderWidth: 1.5, borderRadius: radius.control, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
   digit: { ...type.number, fontSize: 34, lineHeight: 42 },
