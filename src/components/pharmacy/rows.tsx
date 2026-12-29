@@ -42,7 +42,7 @@ function TaskRow({ id, medicine, meta, status, action, more, swipe }: {
   const problem = problems[id];
   const row = (
     <Row leading={<FormIcon form={medicine.form} />} title={name} meta={meta} status={status}
-      onPress={more ? () => setOpen((was) => !was) : undefined} accessibilityHint={more ? (open ? 'Mbyll zgjedhjet' : 'Hap zgjedhjet e tjera') : undefined}
+      expanded={more ? open : undefined} onPress={more ? () => setOpen((was) => !was) : undefined} accessibilityHint={more ? (open ? 'Mbyll zgjedhjet' : 'Hap zgjedhjet e tjera') : undefined}
       action={(
         <Button label={action.label} accessibilityLabel={`${action.label} ${name}`} variant={action.filled ? 'green' : 'soft'} size="small"
           busy={busy && !hidden} onPress={action.onPress} />

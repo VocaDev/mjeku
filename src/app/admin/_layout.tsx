@@ -9,7 +9,7 @@ import { touch } from '@/theme';
 const TAB_PATHS = ['/admin', '/admin/verify', '/admin/catalogue', '/admin/profile'];
 
 export default function AdminLayout() {
-  const options = useStackOptions(false);
+  const options = useStackOptions(false, '/admin');
   const reduced = useReducedMotion();
   const path = usePathname();
   const tabBarHeight = Platform.OS === 'web' ? 74 : touch.primary;

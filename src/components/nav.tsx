@@ -1,12 +1,29 @@
 // Native navigation chrome: large-title headers, tab stacks and sheet presentation.
-import { Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { HeaderAction } from '@/components/ui';
 import { radius, space, sys, touch, type, useColors } from '@/theme';
 
-/** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. */
-export function useStackOptions(large = true) {
+/**
+ * The way back in a header. Phones keep the system's own button, which is large enough. The browser's is 30 by 30, reads
+ * "(tabs), back" and is missing on a page opened by its address, so there it is ours and leads to `home`.
+ */
+export const headerBack = (home: Href) => ({
+  // Read by VoiceOver; the minimal button does not show it.
+  headerBackTitle: 'Kthehu',
+  ...(Platform.OS === 'web' ? {
+    headerBackVisible: false,
+    headerLeft: () => (
+      <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Kthehu"
+        onPress={() => (router.canGoBack() ? router.back() : router.replace(home))} />
+    ),
+  } : {}),
+});
+
+/** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. `home`: see `headerBack`. */
+export function useStackOptions(large = true, home: Href = '/') {
   const c = useColors();
   return {
     headerLargeTitleEnabled: large,
@@ -19,6 +36,7 @@ export function useStackOptions(large = true) {
     headerLargeTitleStyle: { ...sys.bold, fontSize: type.title.fontSize, color: c.ink },
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: c.page },
+    ...headerBack(home),
   };
 }
 

@@ -9,7 +9,7 @@ import { useColors } from '@/theme';
 
 export default function PharmacyLayout() {
   const path = usePathname();
-  const options = useStackOptions(false);
+  const options = useStackOptions(false, '/pharmacy');
   const sheet = useSheetOptions();
   const c = useColors();
   const reduced = useReducedMotion();
