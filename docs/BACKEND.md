@@ -51,8 +51,9 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 22. `20261228000100_waitlist_doctor_cancel.sql`
 23. `20261229000100_suspended_licences.sql`
 24. `20261229000200_waitlist_openings.sql`
-25. `20261230000100_waitlist_notice_limits.sql`
-26. `20261230000300_resubmit_license.sql`
+25. `20261230000100_account_profile.sql`
+26. `20261230000200_waitlist_notice_limits.sql`
+27. `20261230000300_resubmit_license.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
@@ -60,9 +61,10 @@ Në projektin joprodhues, ekzekuto secilin skedar te `supabase/tests/` në SQL E
 
 ## 5. Auth
 
-- Te **Authentication → Sign In / Providers**, aktivizo hyrjen me email dhe fjalëkalim. Mbaje **Confirm email** të fikur për tani, sepse `src/app/register.tsx` ende s’mund t’i thotë përdoruesit të kontrollojë email-in. Para se ta aktivizosh, shto atë gjendje për `DataError('confirm-email')` dhe provo që lidhja e konfirmimit e kthen përdoruesin te aplikacioni.
+- Te **Authentication → Sign In / Providers**, aktivizo hyrjen me email dhe fjalëkalim. `register.tsx` dhe `login.tsx` e tregojnë gjendjen “Kontrollo emailin” për `DataError('confirm-email')`. Regjistrimi e dërgon `emailRedirectTo` te ekrani i hyrjes i build-it (`mjeku://login` ose `https://<host>/login`): pas konfirmimit personi hyn aty. Shtoje adresën te **Redirect URLs**, ndryshe vlen **Site URL**. Provoje para se ta aktivizosh **Confirm email**.
 - Vendos minimumin e fjalëkalimit në **6 shenja ose më shumë**. Vendos SMTP të posaçëm para se të ftosh përdorues realë. Dërguesi i integruar shërben për prova dhe ka kufi prej 2 email-esh në orë për projekt. [Kufijtë e Auth](https://supabase.com/docs/guides/auth/rate-limits)
-- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Pasi të ndërtohet ekrani i fjalëkalimit të ri, përdor p.sh. `mjeku://reset-password` në telefon dhe `https://<host>/reset-password` në web. Vendos të njëjtën adresë për build-in përkatës te `EXPO_PUBLIC_PASSWORD_RESET_URL`. Sot `forgot.tsx` vetëm kërkon email-in. Ekrani që merr lidhjen duhet të krijojë sesionin e rikuperimit dhe të thërrasë `updatePassword`. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Për fjalëkalimin e ri shto `mjeku://reset-password` për telefonin dhe `https://<host>/reset-password` për web-in. `forgot.tsx` e dërgon adresën e build-it vetë; `EXPO_PUBLIC_PASSWORD_RESET_URL`, nëse vendoset, ka përparësi. `reset-password.tsx` e merr lidhjen, krijon sesionin e rikuperimit dhe thërret `updatePassword`. Ende s’është provuar me projekt të vërtetë Supabase.
+- Lidhjet përdorin **PKCE** (`flowType: 'pkce'` te `supabase-client.ts`): lidhja sjell `?code=…`, jo sesionin. Kodi vlen një herë, 5 minuta, dhe vetëm në telefonin ose shfletuesin ku u kërkua. Lidhja që dërgohet nga Dashboard-i (**Send password recovery**) nuk hapet te ky ekran. React Native s’ka WebCrypto, prandaj klienti përdor metodën `plain` dhe `Math.random` për verifikuesin; për SHA-256 dhe rastësi të fortë duhet një paketë si `expo-crypto`. [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow) [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 6. Çelësat dhe URL-ja
 

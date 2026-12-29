@@ -14,6 +14,7 @@ export const GATE_REASONS = {
   notifications: 'Hyr për të parë njoftimet',
   reservation: 'Hyr për të parë rezervimin',
   save: 'Hyr për të ruajtur barnat',
+  favorite: 'Hyr për të ruajtur barnatoren',
 };
 
 export type GateReason = keyof typeof GATE_REASONS;

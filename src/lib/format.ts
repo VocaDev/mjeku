@@ -27,7 +27,7 @@ export const timeAgo = (t: number) => {
   if (min < 1) return 'tani';
   if (min < 60) return `para ${min} min`;
   const h = Math.floor(min / 60);
-  return h === 1 ? 'para 1 ore' : `para ${h} orësh`;
+  return h === 1 ? 'para 1 ore' : h < 48 ? `para ${h} orësh` : `para ${Math.floor(h / 24)} ditësh`;
 };
 
 /** How many appointments can still be booked: "1 termin i lirë", "5 termine të lira". A slot is not an hour. */

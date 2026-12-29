@@ -7,14 +7,15 @@ import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/te
 import {
   ALERT_RADIUS_OPTIONS, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours,
   fold, isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile, validLicenseNumber,
-  validWorkingHours, ANSWER_MS, RESCHEDULE_NOTICE_MS, REQUEST_MS,
+  validWorkingHours, ANSWER_MS, RESCHEDULE_NOTICE_MS, REQUEST_MS, mimeOfName, validPhone,
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult,
   Doctor, FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput,
   MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult, License,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
-  StockMovement, StockReason, TimeOff, UpdatePasswordResult, ResubmitLicenseResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
+  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
+  LicenseFile, ProfileInput, ProfileProblem, ResubmitLicenseResult,
 } from './data-contract';
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { CATALOGUE } from './catalogue';
@@ -868,9 +869,12 @@ export type Account = {
   password: string;
   /** The pharmacy or doctor record a pharmacy or doctor account manages. */
   linkedId?: string;
+  phone?: string;
   proposedLocation?: Coords;
 };
 const accounts: Account[] = [];
+/** The licence file of each registration made in this session: null until it is uploaded. */
+const licenseFiles = new Map<string, LicenseFile | null>();
 const fixtures = new Map(Object.values(TEST_USERS).map((user) => [user.role, { ...user, password: TEST_PASSWORD }]));
 
 export const findAccount = (email: string) => accounts.find((a) => a.email === email);
@@ -921,6 +925,7 @@ export function addPharmacyAccount(input: {
     proposedLocation,
   };
   accounts.push(account);
+  licenseFiles.set(pharmacy.id, null);
   setState((s) => ({ ...s, pharmacies: [...s.pharmacies, pharmacy] }));
   notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${pharmacy.name} pret verifikim.`, '/admin/verify');
   return { account, pharmacy };
@@ -965,6 +970,7 @@ export function addDoctorAccount(input: {
     proposedLocation,
   };
   accounts.push(account);
+  licenseFiles.set(doctor.id, null);
   setState((s) => ({ ...s, doctors: [...s.doctors, doctor] }));
   notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${doctor.name} pret verifikim.`, '/admin/verify');
   return { account, doctor };
@@ -1188,7 +1194,15 @@ export function findReservationByCode(pharmacyId: string, code: string): Reserva
   return found;
 }
 
-const barcodes = new Map<string, string>();
+/**
+ * Made-up barcodes for showing the scanner (docs/DEMO.md). They start with 20, which shops may use for
+ * themselves, so none belongs to a real pack.
+ */
+const barcodes = new Map<string, string>([
+  ['2000000000015', 'm1'],
+  ['2000000000022', 'm2'],
+  ['2000000000039', 'm3'],
+]);
 
 export function findMedicineByBarcode(barcode: string): Medicine | null {
   const id = barcodes.get(barcode.trim());
@@ -1385,6 +1399,7 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
   const provider = byId<Pharmacy | Doctor>(state[field], id);
   if (provider?.verification !== 'pending' || !provider.license || provider.license.decidedAt) return 'not-allowed';
   const license = { ...provider.license, fileName: file.name.trim() };
+  licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
   if (account.role === 'doctor') {
     setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, license } : d) }));
     return 'ok';
@@ -1410,8 +1425,44 @@ export function resubmitLicense(
     number: number.trim(), fileName: file.name.trim(), submittedAt: now, decidedAt: undefined, note: undefined,
   });
   if (!profile) return 'not-allowed';
+  licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
   refusals.set(id, { reason: refused?.note ?? '', at: refused?.decidedAt ?? now });
   notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${profile.name} e dërgoi përsëri licencën dhe pret verifikim.`, '/admin/verify');
+  return 'ok';
+}
+
+/** The sample profiles came with a licence but no file behind it: there is nothing to open. */
+export function licenseFile(account: Account | undefined, kind: VerificationKind, id: string): LicenseFile | null {
+  if (!account || (account.role !== 'admin' && account.linkedId !== id)) return null;
+  const provider = kind === 'pharmacy' ? byId(state.pharmacies, id) : byId(state.doctors, id);
+  if (!provider?.license) return null;
+  const uploaded = licenseFiles.get(id);
+  return uploaded === undefined ? { url: null, mimeType: mimeOfName(provider.license.fileName) } : uploaded;
+}
+
+/** The number a person sees on their profile: the one patients call for a doctor or a pharmacy, else their own. */
+export function accountPhone(account: Account): string {
+  if (account.role === 'doctor') return byId(state.doctors, account.linkedId ?? '')?.phone ?? '';
+  if (account.role === 'pharmacy') return byId(state.pharmacies, account.linkedId ?? '')?.phone ?? '';
+  return account.phone ?? '';
+}
+
+/** `update_my_profile` in the database has the same rules. */
+export function updateProfile(account: Account | undefined, input: ProfileInput): ProfileProblem | 'ok' {
+  if (!account || account.role === 'pharmacy') return 'not-allowed';
+  const name = input.name.trim();
+  const phone = input.phone.trim();
+  if (!name || name.length > 120) return 'missing-name';
+  if (!validPhone(phone)) return 'invalid-phone';
+  if (account.role === 'doctor') {
+    const id = account.linkedId;
+    if (name !== account.name || !id || !byId(state.doctors, id)) return 'not-allowed';
+    setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, phone } : d) }));
+    return 'ok';
+  }
+  account.name = name;
+  account.phone = phone;
+  changed();
   return 'ok';
 }
 

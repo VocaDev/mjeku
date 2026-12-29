@@ -1,23 +1,20 @@
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
-import { useAccountScreen } from '@/auth/gate';
 import { MedicinePack } from '@/components/MedicinePack';
 import { SaveButton } from '@/components/SaveButton';
 import { SheetFrame } from '@/components/SheetFrame';
-import { Button, Divider, Empty, ErrorState, formLabel, Icon, Muted, Pill, SheetBody, Skeleton, StockPill, Title } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine, rxStatus, setSavedMedicine, type Medicine } from '@/data/api';
-import { km } from '@/lib/format';
-import { distanceKm, sortByDistance } from '@/lib/location';
+import {
+  Body, Button, EmptyState, ErrorState, Footnote, formLabel, Group, LoadingRows, Meta, Notice, Row, rxLabel, Section, SheetBody,
+  StatusText, Title, ValueRow,
+} from '@/components/ui';
+import { getMedicine, rxStatus, setSavedMedicine, type Medicine } from '@/data/api';
 import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
-import { useLocation } from '@/lib/useLocation';
-import { makeStyles, sys, touch, type, useColors } from '@/theme';
-
-const RX_PILL = { yes: 'Me recetë', no: 'Pa recetë', unknown: 'Pyet farmacistin' };
+import { space } from '@/theme';
 
 export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin dhe pyet mjekun ose farmacistin.';
 
@@ -44,8 +41,6 @@ function sourceName(url: string) {
 }
 
 function InfoBody({ id, fromPage, saveOnOpen }: { id: string; fromPage: boolean; saveOnOpen: boolean }) {
-  const c = useColors();
-  const st = useStyles();
   const patient = usePatient();
   const saved = useSavedMedicines();
   // A guest who tapped Ruaj signs in and lands back here with `save=1`: the medicine is saved once, now.
@@ -54,166 +49,81 @@ function InfoBody({ id, fromPage, saveOnOpen }: { id: string; fromPage: boolean;
   useEffect(() => {
     if (!pendingSave.current || !patient || !saved.loaded) return;
     pendingSave.current = false;
-    router.setParams({ save: undefined });
     if (!alreadySaved) void setSavedMedicine(id, true).catch(() => {});
   }, [patient, saved.loaded, alreadySaved, id]);
-  const { coords } = useLocation();
-  const openAccountScreen = useAccountScreen();
-  const query = useQuery(async () => {
-    const [medicine, found] = await Promise.all([getMedicine(id), pharmaciesWithMedicine(id)]);
-    return { medicine, found };
-  }, [id]);
-  const med = query.data?.medicine;
-  const nearby = sortByDistance(query.data?.found ?? [], coords, (item) => item.pharmacy);
+  const { data: medicine, failure, retry } = useQuery(() => getMedicine(id), [id]);
 
-  const reserve = (pharmacyId: string) =>
-    openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: id, pharmacyId } });
-  const openPage = () => {
-    if (fromPage) dismiss();
-    else router.replace({ pathname: '/patient/medicine/[id]', params: { id } });
-  };
-
+  const close = <Button label="Mbyll" variant="text" tone="neutral" onPress={dismiss} />;
+  if (!medicine) {
+    return (
+      <SheetBody>
+        {medicine === null ? <EmptyState title="Bari nuk u gjet" text="Mund të jetë hequr nga lista. Kërkoje me emër." />
+          : failure ? <ErrorState text={failure.message} onRetry={() => void retry()} /> : <LoadingRows />}
+        {close}
+      </SheetBody>
+    );
+  }
+  const { purpose, storage, leafletUrl, sourceUrl, substances, manufacturer } = medicine;
   return (
     <SheetBody>
-      {query.error && !query.data ? (
-        <ErrorState onRetry={query.refresh} />
-      ) : !query.data ? (
-        <Skeleton />
-      ) : !med ? (
-        <Empty title="Bari nuk u gjet" text="Kthehu te kërkimi për të gjetur një bar." />
-      ) : (
-        <>
-          <View style={st.hero}>
-            <MedicinePack name={med.name} strength={med.strength} form={med.form} rx={rxStatus(med) === 'yes'}
-              imageUrl={med.imageUrl} />
-          </View>
-          <View style={st.heading}>
-            <Title style={st.title}>{med.name} {med.strength}</Title>
-            <View style={st.pills}>
-              <Pill label={RX_PILL[rxStatus(med)]}
-                color={rxStatus(med) === 'yes' ? c.amberText : c.muted}
-                bg={rxStatus(med) === 'yes' ? c.amberSoft : c.card2} />
-            </View>
-          </View>
+      <View style={styles.head}>
+        <View style={styles.words}>
+          <Title>{medicine.name}</Title>
+          <Body>{[medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', ')}</Body>
+          <Meta>{rxStatus(medicine) === 'yes' ? 'Vetëm me recetë' : rxLabel(medicine)}</Meta>
+        </View>
+        <MedicinePack name={medicine.name} strength={medicine.strength} form={medicine.form} imageUrl={medicine.imageUrl} width={104} />
+      </View>
+      {saveOnOpen && alreadySaved ? <StatusText tone="ok" label="U ruajt. E gjen te “Të miat”." /> : null}
 
-          <Facts med={med} />
-          {med.purpose ? <Section title="Për çfarë shërben" text={med.purpose} /> : null}
-          {med.storage ? <Section title="Si ruhet" text={med.storage} /> : null}
-          {!med.purpose && !med.manufacturer && !med.storage && !med.substances ? (
-            <Muted>Të dhënat zyrtare për këtë bar nuk janë shtuar ende. Lexo fletëudhëzuesin në kuti.</Muted>
-          ) : null}
-          {med.leafletUrl ? (
-            <LinkRow label="Fletëudhëzuesi zyrtar" url={med.leafletUrl} />
-          ) : null}
-          {med.sourceUrl ? (
-            <Muted>Burimi: {sourceName(med.sourceUrl)}. Paketa që merr mund të vijë nga prodhues tjetër: shiko kutinë.</Muted>
-          ) : null}
+      {purpose ? <Section title="Për çfarë shërben"><Body>{purpose}</Body></Section> : null}
+      {storage ? <Section title="Si ruhet"><Body>{storage}</Body></Section> : null}
+      <Facts medicine={medicine} />
+      {!purpose && !manufacturer && !storage && !substances ? (
+        <Meta>Të dhënat zyrtare për këtë bar nuk janë shtuar ende. Lexo fletëudhëzuesin në kuti.</Meta>
+      ) : null}
+      {leafletUrl ? <Leaflet url={leafletUrl} /> : null}
+      <Footnote>
+        {sourceUrl ? `Burimi: ${sourceName(sourceUrl)}. Paketa që merr mund të vijë nga prodhues tjetër: shiko kutinë. ` : ''}{DISCLAIMER}
+      </Footnote>
 
-          <Divider />
-          <View style={st.whereRow}>
-            <Text style={st.sectionTitle} maxFontSizeMultiplier={1.4}>Ku ta gjej</Text>
-            <Pressable accessibilityRole="button" onPress={openPage} style={st.more}>
-              <Text style={st.moreText} maxFontSizeMultiplier={1.4}>Hap faqen e barit</Text>
-            </Pressable>
-          </View>
-          {nearby.length ? (
-            nearby.slice(0, 3).map((item) => (
-              <View key={item.pharmacy.id} style={st.pharmacy}>
-                <View style={st.pharmacyText}>
-                  <Text style={st.pharmacyName} maxFontSizeMultiplier={1.4}>{item.pharmacy.name}</Text>
-                  <Muted>{km(distanceKm(coords, item.pharmacy))}</Muted>
-                </View>
-                <StockPill qty={item.qty} />
-              </View>
-            ))
-          ) : (
-            <Muted>Asnjë barnatore afër nuk e ka në sistem. Mund t&apos;i pyesësh nga faqja e barit.</Muted>
-          )}
-
-          <View style={st.buttons}>
-            <Button label={nearby.length ? `Rezervo te ${nearby[0].pharmacy.name}` : 'Pyet barnatoret afër'} variant="green"
-              onPress={nearby.length ? () => reserve(nearby[0].pharmacy.id) : openPage} />
-            <SaveButton medId={id} name={med.name} saved={alreadySaved} variant="button" />
-          </View>
-          <Muted style={st.disclaimer}>{DISCLAIMER}</Muted>
-        </>
-      )}
-      <Button label="Mbyll" variant="link" small onPress={dismiss} />
+      <View style={styles.actions}>
+        {fromPage ? null : (
+          <Button label="Ku e gjej" variant="green" onPress={() => router.replace({ pathname: '/patient/medicine/[id]', params: { id } })} />
+        )}
+        {fromPage || saveOnOpen || !saved.loaded ? null : <SaveButton medId={id} name={medicine.name} saved={alreadySaved} />}
+        {close}
+      </View>
     </SheetBody>
   );
 }
 
-function Facts({ med }: { med: Medicine }) {
-  const st = useStyles();
-  const rows: [string, string | undefined][] = [
-    ['Lënda vepruese', med.substances?.join(' + ')],
-    ['Forma dhe paketimi', formLabel(med.form)],
-    ['Prodhuesi', med.manufacturer],
-    ['Vendi', med.country],
-    ['Recetë', { yes: 'Vetëm me recetë', no: 'Pa recetë', unknown: 'Pyet farmacistin' }[rxStatus(med)]],
+function Facts({ medicine }: { medicine: Medicine }) {
+  const facts: [string, string | undefined][] = [
+    ['Lënda vepruese', medicine.substances?.join(' + ')],
+    ['Prodhuesi', medicine.manufacturer],
+    ['Vendi', medicine.country],
   ];
-  const shown = rows.filter((row): row is [string, string] => !!row[1]);
-  return (
-    <View style={st.facts}>
-      {shown.map(([label, value], index) => (
-        <View key={label} style={[st.fact, index > 0 && st.factLine]}>
-          <Text style={st.factLabel} maxFontSizeMultiplier={1.4}>{label}</Text>
-          <Text style={st.factValue} maxFontSizeMultiplier={1.4}>{value}</Text>
-        </View>
-      ))}
-    </View>
-  );
+  return <Group>{facts.map(([label, value]) => (value ? <ValueRow key={label} label={label} value={value} /> : null))}</Group>;
 }
 
-function Section({ title, text }: { title: string; text: string }) {
-  const st = useStyles();
-  return (
-    <View style={st.section}>
-      <Text style={st.sectionTitle} maxFontSizeMultiplier={1.4}>{title}</Text>
-      <Text style={st.sectionText} maxFontSizeMultiplier={1.4}>{text}</Text>
-    </View>
-  );
-}
-
-function LinkRow({ label, url }: { label: string; url: string }) {
-  const c = useColors();
-  const st = useStyles();
+function Leaflet({ url }: { url: string }) {
   const [failed, setFailed] = useState(false);
   return (
-    <View>
-      <Pressable accessibilityRole="link" onPress={() => {
-        setFailed(false);
-        WebBrowser.openBrowserAsync(url).catch(() => setFailed(true));
-      }} style={st.link}>
-        <Icon ios="doc.text" md="description" color={c.greenText} size={20} />
-        <Text style={st.linkText} maxFontSizeMultiplier={1.4}>{label}</Text>
-      </Pressable>
-      {failed ? <Muted>Lidhja nuk u hap. Provo përsëri.</Muted> : null}
-    </View>
+    <>
+      <Group>
+        <Row title="Fletëudhëzuesi zyrtar" meta={hostOf(url)} chevron accessibilityRole="link" onPress={() => {
+          setFailed(false);
+          WebBrowser.openBrowserAsync(url).catch(() => setFailed(true));
+        }} />
+      </Group>
+      {failed ? <Notice tone="error" text="Fletëudhëzuesi nuk u hap. Provo përsëri." /> : null}
+    </>
   );
 }
 
-const useStyles = makeStyles((c) => StyleSheet.create({
-  hero: { alignItems: 'center', paddingVertical: 4 },
-  heading: { gap: 8 },
-  title: { fontSize: 24, lineHeight: 30 },
-  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  facts: { backgroundColor: c.card2, borderColor: c.line, borderWidth: 1, borderRadius: 16, borderCurve: 'continuous', paddingHorizontal: 14 },
-  fact: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, paddingVertical: 10 },
-  factLine: { borderTopWidth: 1, borderTopColor: c.line },
-  factLabel: { ...type.meta, color: c.muted },
-  factValue: { ...type.meta, ...sys.bold, color: c.ink, flexShrink: 1, textAlign: 'right' },
-  section: { gap: 4 },
-  sectionTitle: { ...type.body, ...sys.bold, color: c.ink },
-  sectionText: { ...type.body, color: c.ink },
-  link: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: touch.min },
-  linkText: { ...type.body, ...sys.bold, color: c.greenText, textDecorationLine: 'underline' },
-  whereRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  more: { minHeight: touch.min, justifyContent: 'center' },
-  moreText: { ...type.meta, ...sys.bold, color: c.greenText },
-  pharmacy: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  pharmacyText: { flexShrink: 1 },
-  pharmacyName: { ...type.body, ...sys.bold, color: c.ink },
-  buttons: { gap: 10, marginTop: 4 },
-  disclaimer: { textAlign: 'center' },
-}));
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12] },
+  words: { flex: 1 },
+  actions: { gap: space[8], marginTop: space[8] },
+});

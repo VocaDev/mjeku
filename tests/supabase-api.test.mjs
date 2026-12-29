@@ -182,3 +182,37 @@ test('a licence sent again is uploaded first, and a bad one is not uploaded', as
   assert.equal(await signedOut.api.resubmitLicense('L-1', file), 'not-allowed');
   assert.deepEqual(signedOut.uploads, []);
 });
+
+test('the reset link is a one-time code, and a link that carries a session is refused', async () => {
+  const exchanged = [];
+  const session = { user: { id: 'u1' } };
+  const profile = { id: 'u1', role: 'patient', name: 'Provë', email: 'prove@example.test' };
+  const client = {
+    rpc: async (name) => ok(name === 'get_my_profile' ? profile : null),
+    auth: {
+      getSession: async () => ({ data: { session }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signOut: async () => ({ error: null }),
+      exchangeCodeForSession: async (code) => {
+        exchanged.push(code);
+        return code === 'good' ? { data: { session }, error: null } : { data: { session: null }, error: { message: 'expired', code: 'flow_state_expired' } };
+      },
+    },
+  };
+  const api = createSupabaseApi(() => client);
+  assert.deepEqual(await api.openRecoveryLink('mjeku://reset-password?code=good'), { ok: true, user: profile });
+  assert.deepEqual(await api.openRecoveryLink('mjeku://reset-password?code=old'), { ok: false, reason: 'invalid' });
+  for (const url of ['', 'mjeku://reset-password#error_code=otp_expired',
+    'mjeku://reset-password#access_token=a&refresh_token=b&type=recovery']) {
+    assert.deepEqual(await api.openRecoveryLink(url), { ok: false, reason: 'invalid' });
+  }
+  assert.deepEqual(exchanged, ['good', 'old']);
+});
+
+test('registration says where the confirmation link comes back to', async () => {
+  let sent;
+  const client = { auth: { signUp: async (input) => { sent = input; return { data: { user: { id: 'u1', identities: [{}] }, session: null }, error: null }; } } };
+  const api = createSupabaseApi(() => client, () => 'mjeku://login');
+  await rejectsWith(api.register({ name: 'Provë', email: 'prove@example.test', password: crypto.randomUUID() }), 'confirm-email');
+  assert.equal(sent.options.emailRedirectTo, 'mjeku://login');
+});

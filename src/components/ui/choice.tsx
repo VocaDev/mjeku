@@ -30,7 +30,7 @@ export function Segmented({
   /** For use on dark surfaces (news feed) regardless of the system theme. */
   forceDark?: boolean;
   /** What is being chosen: "Për kë?". */
-  accessibilityLabel?: string;
+  accessibilityLabel: string;
 }) {
   const st = useStyles();
   const theme = useColors();

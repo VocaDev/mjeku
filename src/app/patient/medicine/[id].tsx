@@ -1,342 +1,253 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+// "Ku e gjej këtë bar?": the nearest open pharmacy that has it in the block, the others as rows. When nobody has it, the
+// next step is to ask them all.
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { openLogin, useAccountScreen } from '@/auth/gate';
-import { openStatus } from '@/components/hours';
 import { LocationNote } from '@/components/LocationNote';
-import { PulseRings, SlideIn } from '@/components/motion';
-import { SaveButton } from '@/components/SaveButton';
-import { showToast, ToastHost, usePendingKeys } from '@/components/Toast';
-import { BigNumber, Button, Card, Divider, Empty, ErrorState, Icon, MedLabel, Muted, Notice, Pill, Screen, SectionTitle, Segmented, Skeleton, StockPill } from '@/components/ui';
-import { broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, rxStatus, type PharmacyAvailability } from '@/data/api';
-import { km, shortName } from '@/lib/format';
+import { MedicinePack } from '@/components/MedicinePack';
+import { Offline, PageHeader, stockWords, StockWords } from '@/components/patient/parts';
+import { pharmacyLine, pharmacyNow } from '@/components/patient/words';
+import { MyMedicine } from '@/components/SavedMedicines';
+import {
+  Body, Button, ButtonPair, distanceLabel, EmptyState, ErrorState, formLabel, Group, HeaderAction, LoadingRows, Meta, Notice,
+  NowBlock, Row, rxLabel, Screen, Section, StatusText, Title,
+} from '@/components/ui';
+import {
+  broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, rxStatus,
+  type Medicine, type PharmacyAvailability,
+} from '@/data/api';
+import { shortName, timeAgo } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { distanceKm, sortByDistance, type Coords } from '@/lib/location';
-import { call, directions, showActions } from '@/lib/native';
-import { useSavedMedicines } from '@/lib/saved';
-import { useQuery } from '@/lib/useApi';
+import { useMutation, useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
-import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
+import { useRefresh } from '@/lib/useRefresh';
+import { space } from '@/theme';
 
-const askLabel = 'Pyet barnatoret afër';
 const home = () => router.replace('/patient');
+const openPharmacy = (id: string) => router.push({ pathname: '/patient/pharmacy/[id]', params: { id } });
 
 export default function MedicineScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <MedicineDetails key={id} id={id} />;
+  return <MedicinePage key={id} id={id} />;
 }
 
-function MedicineDetails({ id }: { id: string }) {
-  const c = useColors();
-  const st = useStyles();
-  const patient = usePatient();
+function MedicinePage({ id }: { id: string }) {
+  const patientId = usePatient()?.id;
   const openAccountScreen = useAccountScreen();
   const { coords } = useLocation();
   const now = useNow();
-  const saved = useSavedMedicines();
-  const pending = usePendingKeys();
-  const sending = useRef(false);
-  const [busy, setBusy] = useState(false);
-  const [confirmAsk, setConfirmAsk] = useState(false);
-  const [sendError, setSendError] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [closedId, setClosedId] = useState<string>();
-  const [stoppingKey, setStoppingKey] = useState<string>();
-
-  const availability = useQuery(async () => {
+  const places = useQuery(async () => {
     const [medicine, found] = await Promise.all([getMedicine(id), pharmaciesWithMedicine(id)]);
     return { medicine, found };
   }, [id]);
-  const requestQuery = useQuery(async () => {
-    const request = patient && (await listPatientRequests(patient.id)).find((item) => item.medId === id);
-    if (!request) return null;
-    const entries = Object.entries(request.answers);
-    const replies = await Promise.all(entries.map(async ([pharmacyId, answer]) => ({
-      pharmacy: await getPharmacy(pharmacyId),
-      answer,
-    })));
-    return { request, replies, answered: entries.length > 0 };
-  }, [id, patient?.id]);
+  const question = useQuery(() => openQuestion(patientId, id), [patientId, id]);
+  const { refreshing, onRefresh } = useRefresh(() => Promise.all([places.refresh(), question.refresh()]));
 
-  const patientRequest = patient && requestQuery.data?.request.patientId === patient.id ? requestQuery.data : null;
-  const current = patientRequest?.request.id === closedId ? null : patientRequest;
-  const requestKey = patientRequest ? `request:${patientRequest.request.id}` : undefined;
-  const stopping = (requestKey !== undefined && pending.has(requestKey)) ||
-    (stoppingKey !== undefined && pending.has(stoppingKey));
-  const list = sortByDistance(availability.data?.found ?? [], coords, (item) => item.pharmacy);
-  const med = availability.data?.medicine;
+  const medicine = places.data?.medicine;
+  const all = sortByDistance(places.data?.found ?? [], coords, (line) => line.pharmacy);
+  const open = all.filter((line) => pharmacyNow(line.pharmacy, now).open);
+  const closed = all.filter((line) => !open.includes(line));
+  const [nearest, ...others] = open;
+  const asked = patientId ? question.data : null;
 
-  const reserve = (pharmacyId: string) =>
-    openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: id, pharmacyId } });
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await Promise.all([availability.refresh(), requestQuery.refresh()]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
-  const ask = () => {
+  const reserve = (pharmacyId: string) => openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: id, pharmacyId } });
+
+  return (
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <PageHeader right={all.length ? (
+        <HeaderAction icon={{ ios: 'map', md: 'map' }} label="Harta" onPress={() => router.push({ pathname: '/patient/medicine/map', params: { medId: id } })} />
+      ) : undefined} />
+      {!places.data ? (
+        places.failure ? <ErrorState text={places.failure.message} onRetry={onRefresh} busy={refreshing} /> : <LoadingRows />
+      ) : !medicine ? (
+        <EmptyState title="Bari nuk u gjet" text="Mund të jetë hequr nga lista. Kërkoje me emër." actionLabel="Kërko një bar" onAction={home} />
+      ) : (
+        <>
+          <Offline failed={!!places.failure} onRetry={onRefresh} />
+          <Heading medicine={medicine} />
+          {nearest ? (
+            <>
+              <Nearest line={nearest} coords={coords} now={now} skipped={all[0] !== nearest} onReserve={() => reserve(nearest.pharmacy.id)} />
+              <Group style={styles.underBlock}>
+                <Row title="Adresa, orari dhe telefoni" meta={nearest.pharmacy.name} chevron onPress={() => openPharmacy(nearest.pharmacy.id)} />
+              </Group>
+            </>
+          ) : asked === undefined && patientId && !question.failure ? <LoadingRows count={1} /> : asked ? null : (
+            <AskBlock medicine={medicine} closed={closed} now={now} />
+          )}
+          {asked ? <Question asked={asked} alone={!nearest} /> : null}
+          {others.length || closed.length ? (
+            <Section title={!nearest ? 'E kanë, por janë mbyllur' : `Edhe ${all.length - 1} ${all.length === 2 ? 'tjetër' : 'të tjera'}`}>
+              <Group>
+                {[...others, ...closed].map((line) => (
+                  <PharmacyLine key={line.pharmacy.id} line={line} coords={coords} now={now} onReserve={() => reserve(line.pharmacy.id)} />
+                ))}
+                {nearest && !asked ? <AskRow medicine={medicine} /> : null}
+              </Group>
+            </Section>
+          ) : nearest && !asked ? <Group style={styles.askAlone}><AskRow medicine={medicine} /></Group> : null}
+          {all.length ? <LocationNote /> : null}
+          <MyMedicine medicine={medicine} available={open.length > 0} />
+        </>
+      )}
+    </Screen>
+  );
+}
+
+// ---------- the medicine ----------
+
+function Heading({ medicine }: { medicine: Medicine }) {
+  const rx = rxStatus(medicine) === 'yes' ? 'Me recetë. Merre me vete.' : rxLabel(medicine);
+  return (
+    <View style={styles.heading}>
+      <View style={styles.words}>
+        <Title>{medicine.name}</Title>
+        <Body>{[medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', ')}</Body>
+        <Meta>{rx}</Meta>
+        <Button label="Rreth barit" variant="text" size="small" style={styles.about}
+          onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id: medicine.id, from: 'medicine' } })} />
+      </View>
+      <MedicinePack name={medicine.name} strength={medicine.strength} form={medicine.form} imageUrl={medicine.imageUrl} width={104} />
+    </View>
+  );
+}
+
+// ---------- the pharmacies ----------
+
+function Nearest({ line: { pharmacy, qty, updatedAt }, coords, now, skipped, onReserve }: {
+  line: PharmacyAvailability;
+  coords: Coords;
+  now: number;
+  /** A nearer one has it too, but is closed. */
+  skipped: boolean;
+  onReserve: () => void;
+}) {
+  return (
+    <NowBlock kicker={skipped ? 'Më e afërta e hapur' : 'Më e afërta që e ka'} title={pharmacy.name}
+      lines={[
+        pharmacyLine(pharmacy, coords, now),
+        `${stockWords(qty)}${updatedAt ? `, përditësuar ${timeAgo(updatedAt)}` : ''}`,
+      ]}
+      action={{ label: 'Rezervo këtu', accessibilityLabel: `Rezervo te ${pharmacy.name}`, onPress: onReserve }} />
+  );
+}
+
+function PharmacyLine({ line: { pharmacy, qty, updatedAt }, coords, now, onReserve }: {
+  line: PharmacyAvailability;
+  coords: Coords;
+  now: number;
+  onReserve: () => void;
+}) {
+  const { open, opens } = pharmacyNow(pharmacy, now);
+  return (
+    <Row title={pharmacy.name} onPress={() => openPharmacy(pharmacy.id)}
+      meta={[open ? pharmacyLine(pharmacy, coords, now) : distanceLabel(distanceKm(coords, pharmacy)), updatedAt ? `Përditësuar ${timeAgo(updatedAt)}` : null]}
+      status={<StockWords qty={qty} />}
+      trailing={open ? undefined : opens}
+      action={open ? (
+        <Button label="Rezervo" variant="soft" size="small" accessibilityLabel={`Rezervo te ${pharmacy.name}`} onPress={onReserve} />
+      ) : undefined} />
+  );
+}
+
+// ---------- asking them all ----------
+
+type Asked = { id: string; createdAt: number; answers: { name: string; pharmacyId: string; has: boolean }[] };
+
+/** The patient's open question for this medicine, or null. */
+async function openQuestion(patientId: string | undefined, medId: string): Promise<Asked | null> {
+  const request = patientId && (await listPatientRequests(patientId)).find((item) => item.medId === medId);
+  if (!request) return null;
+  const answers = await Promise.all(Object.entries(request.answers).map(async ([pharmacyId, answer]) => ({
+    pharmacyId, has: answer === 'has', name: (await getPharmacy(pharmacyId))?.name ?? 'Një barnatore',
+  })));
+  return { id: request.id, createdAt: request.createdAt, answers };
+}
+
+function useAsk(medicine: Medicine) {
+  const patient = usePatient();
+  const { run, pending, failure } = useMutation(broadcastRequest);
+  const ask = async () => {
     if (!patient) {
       openLogin('request');
       return;
     }
-    setSendError(false);
-    setConfirmAsk(true);
+    const sent = await run({ medId: medicine.id, patientId: patient.id, patientName: shortName(patient.name) });
+    if (sent.ok) haptic.success();
+    else haptic.error();
   };
-  const send = async () => {
-    if (!patient || sending.current) return;
-    sending.current = true;
-    setBusy(true);
-    setSendError(false);
-    try {
-      await broadcastRequest({ medId: id, patientId: patient.id, patientName: shortName(patient.name) });
-      haptic.success();
-      setConfirmAsk(false);
-      await requestQuery.refresh();
-    } catch {
-      setSendError(true);
-    } finally {
-      sending.current = false;
-      setBusy(false);
-    }
-  };
-  const stop = () => {
-    if (!current || !requestKey || stopping) return;
-    setStoppingKey(requestKey);
-    showToast({
-      message: 'Kërkesa u ndal',
-      pendingKeys: [requestKey],
-      commit: async () => {
-        try {
-          if (await closeRequest(current.request.id) === 'ok') {
-            setClosedId(current.request.id);
-            return;
-          }
-        } catch {
-          // The request becomes visible again when the pending key clears.
-        }
-        return 'Kërkesa nuk u ndal. Provo përsëri.';
-      },
-    });
-  };
+  return { ask: () => void ask(), pending, failure };
+}
 
+/** Nobody can give it now. */
+function AskBlock({ medicine, closed, now }: { medicine: Medicine; closed: PharmacyAvailability[]; now: number }) {
+  const { ask, pending, failure } = useAsk(medicine);
+  // "Hapet në 08:00" sorts before "Hapet nesër në 08:00" by the hour alone, so today's come first.
+  const opens = closed.flatMap(({ pharmacy }) => pharmacyNow(pharmacy, now).opens ?? [])
+    .sort((a, b) => Number(a.includes('nesër')) - Number(b.includes('nesër')) || a.slice(-5).localeCompare(b.slice(-5)))[0];
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false, title: med?.name ?? 'Bari' }} />
-      <Screen header={false} refreshing={refreshing} onRefresh={refresh}>
-        <View style={st.header}>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.canGoBack() ? router.back() : home()}
-            style={st.back}>
-            <Icon ios="arrow.backward" md="arrow_back" color={c.ink} size={20} />
-            <Text style={st.controlText} maxFontSizeMultiplier={1.4}>Kërko</Text>
-          </Pressable>
-          <View style={st.switch}>
-            <Segmented values={['Lista', 'Harta']} index={0} onChange={() =>
-              router.push({ pathname: '/patient/medicine/map', params: { medId: id, fromList: '1' } })
-            } />
-          </View>
-        </View>
-        {availability.error && !availability.data ? (
-          <ErrorState onRetry={refresh} />
-        ) : med === undefined ? (
-          <><Skeleton /><Skeleton lines={2} /></>
-        ) : !med ? (
-          <Empty title="Bari nuk u gjet" text="Kthehu te kërkimi për të gjetur një bar." actionLabel="Kërko një bar" onAction={home} />
-        ) : (
-          <>
-            <MedLabel name={med.name} strength={med.strength} form={med.form}
-              rx={rxStatus(med) === 'yes'} otc={rxStatus(med) === 'no'} large
-              stripe={list.length ? c.green : c.amber}
-              note={rxStatus(med) === 'unknown'
-                ? 'Recetë: pyet farmacistin. Prekë për më shumë për barin'
-                : 'Prekë për më shumë të dhëna për barin'}
-              onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id, from: 'medicine' } })} />
-            <SaveButton medId={id} name={med.name} saved={saved.ids.has(id)} variant="button" />
-            <LocationNote />
-            {stopping && !list.length ? <Muted>Kërkesa u ndal.</Muted> : null}
-
-            {patient && !current && requestQuery.error && requestQuery.data === undefined ? (
-              <ErrorState title="Kërkesa nuk u ngarkua" onRetry={requestQuery.refresh} />
-            ) : null}
-            {patient && requestQuery.loading ? <Skeleton lines={1} /> : null}
-
-            {current && !stopping ? (
-              <View style={st.request}>
-                <View style={st.requestHero}>
-                  <PulseRings color={c.amber} size={116} active={!current.answered}>
-                    <View style={st.megaphone}>
-                      <Icon ios="megaphone.fill" md="campaign" color={c.amberText} size={36} />
-                    </View>
-                  </PulseRings>
-                  <Text style={st.requestTitle} maxFontSizeMultiplier={1.4}>Po pyesim barnatoret afër</Text>
-                  <Muted style={st.center}>{med.name} {med.strength}</Muted>
-                </View>
-                <SectionTitle>Përgjigjet</SectionTitle>
-                {sortByDistance(current.replies.flatMap(({ pharmacy, answer }) => pharmacy ? [{ pharmacy, answer }] : []), coords, (item) => item.pharmacy)
-                  .map(({ pharmacy, answer }) => (
-                    <SlideIn key={pharmacy.id}>
-                      <Card>
-                        <View style={st.row}>
-                          <View style={st.replyName}>
-                            <Text style={st.name}>{pharmacy.name}</Text>
-                            <Muted>{km(distanceKm(coords, pharmacy))}</Muted>
-                          </View>
-                          {answer === 'has' ? (
-                            <Pill label="E kemi" color={c.greenText} bg={c.greenSoft} icon={{ ios: 'checkmark.circle.fill', md: 'check_circle' }} />
-                          ) : (
-                            <Pill label="Nuk e kanë" color={c.muted} bg={c.card2} />
-                          )}
-                        </View>
-                        {answer === 'has' ? <Button label={`Rezervo te ${pharmacy.name}`} variant="green" onPress={() => reserve(pharmacy.id)} /> : null}
-                      </Card>
-                    </SlideIn>
-                  ))}
-                <Muted style={st.center}>{current.answered
-                  ? 'Të njoftojmë kur përgjigjen të tjerat.'
-                  : 'Ende s’ka përgjigje. Të njoftojmë kur të përgjigjen.'}</Muted>
-                <Pressable accessibilityRole="button" onPress={stop} style={st.stop}>
-                  <Text style={st.stopText} maxFontSizeMultiplier={1.4}>Ndalo kërkesën</Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            {list.length > 0 ? (
-              <>
-                <View style={st.summary}>
-                  <Icon ios="storefront.fill" md="storefront" color={c.greenText} size={22} />
-                  <Text style={st.name}>{list.length === 1 ? '1 barnatore afër e ka' : `${list.length} barnatore afër e kanë`}</Text>
-                </View>
-                {list.map((item) => <AvailabilityCard key={item.pharmacy.id} item={item} coords={coords} now={now} onReserve={reserve} />)}
-              </>
-            ) : null}
-
-            {!current && !stopping && (!patient || requestQuery.data !== undefined) ? (
-              confirmAsk ? (
-                <Card style={st.amber}>
-                  <Text style={st.name}>Pyet të gjitha barnatoret afër</Text>
-                  <Muted>Të njoftojmë kur përgjigjen.</Muted>
-                  {sendError ? <Notice tone="error" text="Pyetja nuk u dërgua. Provo përsëri." /> : null}
-                  <Button label="Dërgo pyetjen" variant="amber" disabled={busy} onPress={send} />
-                  <Button label="Jo tani" variant="link" small disabled={busy} onPress={() => setConfirmAsk(false)} />
-                </Card>
-              ) : list.length ? (
-                <Card style={st.amber}>
-                  <Text style={st.name}>S&apos;të përshtatet asnjë?</Text>
-                  <Muted>Pyet të gjitha barnatoret afër. Të njoftojmë kur përgjigjen.</Muted>
-                  <Button label={askLabel} variant="amber" onPress={ask}
-                    icon={<Icon ios="megaphone.fill" md="campaign" color={c.onAmber} size={20} />} />
-                </Card>
-              ) : (
-                <Empty actionVariant="amber" title="Asnjë barnatore afër nuk e ka në sistem"
-                  text="Pyet barnatoret afër: shumë e kanë barin në raft por ende s'e kanë shënuar."
-                  actionLabel={askLabel} onAction={ask} />
-              )
-            ) : null}
-          </>
-        )}
-      </Screen>
-      <ToastHost bottomOffset={0} />
-    </>
+    <NowBlock title={closed.length ? 'Barnatoret që e kanë janë mbyllur' : "Asnjë barnatore s'e ka tani"}
+      lines={closed.length
+        ? [opens ? `E para ${opens.charAt(0).toLowerCase()}${opens.slice(1)}.` : null, 'Pyeti edhe të tjerat. Të njoftojmë kur njëra e ka.']
+        : ['Shumë e kanë në raft pa e shënuar këtu. Pyeti të gjitha njëherësh. Të njoftojmë kur njëra e ka.']}
+      action={{ label: 'Pyet barnatoret', busy: pending, onPress: ask }}>
+      {failure ? <Notice tone="error" text={failure.message} /> : null}
+    </NowBlock>
   );
 }
 
-function AvailabilityCard({ item, coords, now, onReserve }: {
-  item: PharmacyAvailability;
-  coords: Coords;
-  now: number;
-  onReserve: (id: string) => void;
-}) {
-  const c = useColors();
-  const st = useStyles();
-  const [expanded, setExpanded] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const { pharmacy, qty } = item;
-  const verified = pharmacy.verification === 'verified';
-  const status = openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty).label;
-  const reserve = () => onReserve(pharmacy.id);
-  const phone = () => call(pharmacy.phone);
-  const map = () => directions(pharmacy.name, pharmacy.address);
-  const longPress = () => {
-    if (Platform.OS === 'web') {
-      setMenu(true);
-    } else {
-      showActions(pharmacy.name, [
-        { label: 'Rezervo', onPress: reserve },
-        { label: 'Telefono', onPress: phone },
-        { label: 'Udhëzime', onPress: map },
-      ]);
-    }
-  };
-
+/** Some have it, but none suits: too far, too few boxes. It explains before it sends anything. */
+function AskRow({ medicine }: { medicine: Medicine }) {
+  const { ask, pending, failure } = useAsk(medicine);
+  const [open, setOpen] = useState(false);
   return (
-    <Card>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded }}
-        accessibilityLabel={`${pharmacy.name}, ${km(distanceKm(coords, pharmacy))}, adresa dhe telefoni`}
-        onPress={() => setExpanded(!expanded)} onLongPress={longPress} delayLongPress={350}
-        style={({ pressed }) => [st.cardBody, pressed && { opacity: 0.75 }]}>
-        <View style={st.row}>
-          <Text style={st.name}>{pharmacy.name}</Text>
-          <BigNumber style={st.distance}>{km(distanceKm(coords, pharmacy))}</BigNumber>
+    <Row title="Asnjëra s'të përshtatet?" meta="Pyeti të gjitha barnatoret afër" chevron={!open} onPress={() => setOpen(!open)}
+      footer={open ? (
+        <View style={styles.confirm}>
+          <Meta>E marrin pyetjen të gjitha njëherësh. Të njoftojmë kur njëra thotë se e ka.</Meta>
+          {failure ? <Notice tone="error" text={failure.message} /> : null}
+          <ButtonPair>
+            <Button label="Dërgo pyetjen" variant="tonal" busy={pending} onPress={ask} />
+            <Button label="Jo tani" variant="text" tone="neutral" disabled={pending} onPress={() => setOpen(false)} />
+          </ButtonPair>
         </View>
-        {verified || status ? (
-          <View style={st.summary}>
-            {verified ? <Icon ios="checkmark.seal.fill" md="verified" color={c.blueText} size={18} /> : null}
-            <Muted>{[verified ? 'E verifikuar' : '', status].filter(Boolean).join(' · ')}</Muted>
-          </View>
-        ) : null}
-        <View style={st.expand}>
-          <Text style={st.controlText} maxFontSizeMultiplier={1.4}>Adresa dhe telefoni</Text>
-          <Icon ios={expanded ? 'chevron.up' : 'chevron.down'} md={expanded ? 'expand_less' : 'expand_more'} color={c.muted} size={20} />
-        </View>
-      </Pressable>
-      {expanded || menu ? (
-        <>
-          <Divider />
-          <Muted>{pharmacy.address}</Muted>
-          {pharmacy.hours ? <Muted>Orari: {pharmacy.hours}</Muted> : null}
-          <Muted>{pharmacy.phone}</Muted>
-          <View style={st.actions}>
-            <Button label="Udhëzime" variant="ghost" small style={st.action} onPress={map} />
-            <Button label="Telefono" variant="ghost" small style={st.action} onPress={phone} />
-          </View>
-          {menu ? <Button label="Anulo" variant="link" small onPress={() => setMenu(false)} /> : null}
-        </>
-      ) : null}
-      <View style={st.stock}>
-        <StockPill qty={qty} />
-        <Button label="Rezervo" small variant="green" onPress={reserve} />
-      </View>
-    </Card>
+      ) : undefined} />
   );
 }
 
-const useStyles = makeStyles((c) => StyleSheet.create({
-  header: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-  back: { flexDirection: 'row', alignItems: 'center', minHeight: touch.min, minWidth: touch.min, gap: 6 },
-  switch: { width: 150, maxWidth: '100%' },
-  controlText: { ...type.meta, color: c.ink, ...sys.bold, flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-  name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
-  distance: { fontSize: 20 },
-  summary: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardBody: { gap: 4 },
-  expand: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch.min, gap: 8 },
-  stock: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  action: { flexGrow: 1, flexBasis: 110 },
-  amber: { backgroundColor: c.amberSoft, borderColor: c.amberSoft, gap: 10 },
-  request: { gap: 10 },
-  requestHero: { alignItems: 'center', paddingTop: 36, paddingBottom: 12, gap: 4 },
-  megaphone: { width: 84, height: 84, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card + 6, borderCurve: 'continuous', backgroundColor: c.amberSoft },
-  requestTitle: { ...type.section, color: c.ink, textAlign: 'center', marginTop: 38 },
-  center: { textAlign: 'center' },
-  replyName: { flexShrink: 1 },
-  stop: { minWidth: touch.min, minHeight: touch.min, alignItems: 'center', justifyContent: 'center' },
-  stopText: { ...type.body, ...sys.bold, color: c.red, textAlign: 'center' },
-}));
+/** The question is out: who has answered, and the way to stop it. */
+function Question({ asked, alone }: { asked: Asked; /** No pharmacy has it yet, so this is the main thing on the page. */ alone: boolean }) {
+  const { run, pending, failure } = useMutation(closeRequest);
+  const yes = asked.answers.some((answer) => answer.has);
+  const sent = `Dërguar ${timeAgo(asked.createdAt)}.`;
+  return (
+    <Section title={yes ? 'Përgjigjet' : alone ? 'Po presim përgjigje' : 'Pyetja jote'}>
+      <Meta>{yes ? `${sent} Të njoftojmë edhe për të tjerat.`
+        : asked.answers.length ? `${sent} Deri tani askush s'e ka. Të njoftojmë sapo njëra ta ketë.`
+        : `${sent} Ende s'ka përgjigje. Mund ta mbyllësh aplikacionin: të njoftojmë sapo njëra e ka.`}</Meta>
+      <Group>
+        {asked.answers.map((answer) => (
+          <Row key={answer.pharmacyId} title={answer.name} onPress={() => openPharmacy(answer.pharmacyId)}
+            trailing={answer.has ? <StatusText tone="ok" label="E ka" /> : "S'e ka"} />
+        ))}
+      </Group>
+      {failure ? <Notice tone="error" text={failure.message} /> : null}
+      <Button label="Ndalo pyetjen" variant="text" tone="neutral" size="small" busy={pending} style={styles.stop} onPress={() => void run(asked.id)} />
+    </Section>
+  );
+}
+
+const styles = StyleSheet.create({
+  heading: { flexDirection: 'row', alignItems: 'flex-start', gap: space[12], marginTop: -space[8] },
+  words: { flex: 1 },
+  about: { alignSelf: 'flex-start' },
+  confirm: { gap: space[12] },
+  stop: { alignSelf: 'flex-start' },
+  askAlone: { marginTop: -space[8] },
+  underBlock: { marginTop: -space[8] },
+});

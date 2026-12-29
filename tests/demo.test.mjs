@@ -1,5 +1,6 @@
 // The demo layer follows the database's rules, so a screen behaves the same with either one.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 
 const demo = await import('../src/data/demo.ts');
@@ -247,7 +248,7 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
     email: 'riderguar@example.invalid', password: 'prove-prove', ownerName: 'Provë', name: 'Ridërguar', address: 'Rruga 1', phone: '1',
     license: { number: 'RD-1', fileName: 'e-vjeter.pdf', responsible: 'Provë' },
   });
-  const file = { name: 'e-re.pdf', mimeType: 'application/pdf', data: new ArrayBuffer(8) };
+  const file = { uri: 'file:///e-re.pdf', name: 'e-re.pdf', mimeType: 'application/pdf', data: new ArrayBuffer(8) };
   const now = () => demo.getState().pharmacies.find((p) => p.id === pharmacy.id);
   const told = () => demo.getState().notifications.filter((n) => n.body.startsWith('Ridërguar e dërgoi përsëri')).length;
   assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
@@ -264,6 +265,8 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
   const { number, fileName, note, decidedAt } = now().license;
   assert.deepEqual([now().verification, number, fileName, note, decidedAt, told()], ['pending', 'RD-2', 'e-re.pdf', undefined, undefined, 1]);
   assert.equal(demo.refusedBefore(now()).reason, 'Numri nuk është në regjistër');
+  // What the admin opens is the new file.
+  assert.deepEqual(demo.licenseFile(account, 'pharmacy', pharmacy.id), { url: 'file:///e-re.pdf', mimeType: 'application/pdf' });
 
   assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'verified'), true);
   assert.equal(demo.refusedBefore(now()), undefined);
@@ -271,4 +274,16 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
   demo.suspendProvider('pharmacy', pharmacy.id, 'Provë');
   assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
   assert.equal(now().verification, 'suspended');
+});
+
+test('the demo barcodes in docs/DEMO.md are real EAN-13 numbers and find their medicines', () => {
+  const doc = fs.readFileSync(new URL('../docs/DEMO.md', import.meta.url), 'utf8');
+  const rows = [...doc.matchAll(/^\| `(\d{13})` \| (.+) \|$/gm)];
+  assert.equal(rows.length, 3);
+  for (const [, code, name] of rows) {
+    const sum = [...code].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+    assert.equal(sum % 10, 0, code);
+    const medicine = demo.findMedicineByBarcode(code);
+    assert.equal(`${medicine.name} ${medicine.strength}`, name);
+  }
 });

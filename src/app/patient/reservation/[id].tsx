@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { openLogin, openRegister } from '@/auth/gate';
-import { openStatus } from '@/components/hours';
 import { GateCard } from '@/components/LoginRequired';
+import { pharmacyNow } from '@/components/patient/words';
 import { EmptyState, ErrorState, LoadingRows, TicketFrame, TicketScreen, ticketState, type Offer } from '@/components/ui';
 import {
   cancelReservation, DataError, getReservation, pharmaciesWithMedicine, pickupQrPayload, reserve,
@@ -46,9 +46,9 @@ export default function ReservationScreen() {
 /** Pharmacies that have the medicine and are open now, nearest first. */
 function openOffers(found: PharmacyAvailability[], coords: Coords, now: number): Offer[] {
   return sortByDistance(found, coords, (line) => line.pharmacy).flatMap(({ pharmacy, qty, updatedAt }) => {
-    const { open, known, label } = openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty);
-    if (qty <= 0 || (known && !open)) return [];
-    return [{ pharmacyId: pharmacy.id, name: pharmacy.name, km: distanceKm(coords, pharmacy), hours: label, qty, seenAt: updatedAt }];
+    const { open, hours } = pharmacyNow(pharmacy, now);
+    if (qty <= 0 || !open) return [];
+    return [{ pharmacyId: pharmacy.id, name: pharmacy.name, km: distanceKm(coords, pharmacy), hours, qty, seenAt: updatedAt }];
   });
 }
 

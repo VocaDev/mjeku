@@ -36,3 +36,14 @@ function statusOf(hours: string, now: Date): { open: boolean; known: boolean; la
   const open = end < start ? current >= start || current < end : current >= start && current < end;
   return { open, known: true, label: open ? `hapur deri ${until}` : `mbyllur tani · ${hours}` };
 }
+
+/**
+ * When a closed pharmacy opens next: "Hapet në 08:00", or "Hapet nesër në 08:00". Undefined while it is open, and when its
+ * hours can't be read. On duty it is open anyway: ask `openStatus` first.
+ */
+export function opensLabel(hours: string, now: Date): string | undefined {
+  const range = hoursRange.exec(hours);
+  if (!range || openStatus(hours, now).open) return undefined;
+  const today = now.getHours() * 60 + now.getMinutes() < minutes(range[1]);
+  return `Hapet ${today ? '' : 'nesër '}në ${range[1]}`;
+}

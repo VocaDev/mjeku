@@ -80,7 +80,8 @@ export function createSupabaseObservers(
     currentUser = user;
     updateChannelUser(id);
     if (previous === undefined || previous?.id !== user?.id || previous?.role !== user?.role ||
-      previous?.linkedId !== user?.linkedId || previous?.name !== user?.name || previous?.email !== user?.email) {
+      previous?.linkedId !== user?.linkedId || previous?.name !== user?.name || previous?.email !== user?.email ||
+      previous?.phone !== user?.phone) {
       for (const listener of [...sessionListeners]) {
         if (sessionListeners.has(listener)) listener(user);
       }

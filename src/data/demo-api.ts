@@ -1,5 +1,5 @@
 // Async adapter for the in-memory demo.
-import { TEST_USERS, normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
+import { normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
 import { MEDICINE_SEARCH_LIMIT, STOCK_SEARCH_LIMIT, accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
 import type {
   AccountProblem,
@@ -24,6 +24,7 @@ import type {
   MedicineInput,
   MedicineWrite,
   PasswordResetResult,
+  RecoveryResult,
   PatientRequest,
   PatientSummary,
   Pharmacy,
@@ -425,7 +426,9 @@ async function listPatientAppointments(patientId: string): Promise<AppointmentDe
 
 const ROLES: Role[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
-const toUser = (a: demo.Account): User => ({ id: a.id, role: a.role, name: a.name, email: a.email, linkedId: a.linkedId });
+const toUser = (a: demo.Account): User => ({
+  id: a.id, role: a.role, name: a.name, email: a.email, linkedId: a.linkedId, phone: demo.accountPhone(a) || undefined,
+});
 
 /** Sign in with email + password. The message for a wrong email and a wrong password is the same on purpose. */
 async function signIn({ email, password, role }: Credentials): Promise<SignInResult> {
@@ -433,7 +436,7 @@ async function signIn({ email, password, role }: Credentials): Promise<SignInRes
   const test = role ? demo.findFixtureAccount(role, mail) : ROLES.map((r) => demo.findFixtureAccount(r, mail)).find((u) => !!u);
   if (test && password === test.password) {
     activeAccount = test;
-    return { ok: true, user: TEST_USERS[test.role] };
+    return { ok: true, user: toUser(test) };
   }
 
   const account = demo.findAccount(mail);
@@ -514,7 +517,22 @@ async function registerDoctor(input: RegisterDoctorInput): Promise<RegisterProvi
  * Supabase: `auth.resetPasswordForEmail` (the built-in email sender allows only 2 an hour, see PROPOZIMI-001 section 2).
  */
 async function requestPasswordReset(email: string): Promise<PasswordResetResult> {
-  return looksLikeEmail(email) ? { ok: true } : { ok: false, reason: 'invalid-email' };
+  if (!looksLikeEmail(email)) return { ok: false, reason: 'invalid-email' };
+  resetFor = normalizeEmail(email);
+  return { ok: true };
+}
+
+/** Who asked for a reset link last. The demo sends no email, so its "link" is `…/reset-password?demo=1`. */
+let resetFor: string | undefined;
+
+async function openRecoveryLink(url: string): Promise<RecoveryResult> {
+  const mail = resetFor;
+  if (!mail || !/[?&]demo=1(&|#|$)/.test(url)) return { ok: false, reason: 'invalid' };
+  const account = ROLES.map((r) => demo.findFixtureAccount(r, mail)).find(Boolean) ?? demo.findAccount(mail);
+  if (!account) return { ok: false, reason: 'invalid' };
+  resetFor = undefined;
+  activeAccount = account;
+  return { ok: true, user: toUser(account) };
 }
 
 /**
@@ -727,6 +745,13 @@ export const demoApi = {
   registerPharmacy,
   registerDoctor,
   requestPasswordReset,
+  openRecoveryLink,
+  async updateMyProfile(input) {
+    const outcome = demo.updateProfile(activeAccount, input);
+    return outcome === 'ok' && activeAccount ? { ok: true, user: toUser(activeAccount) }
+      : { ok: false, reason: outcome === 'ok' ? 'not-allowed' : outcome };
+  },
+  async getLicenseFile(kind, id) { return demo.licenseFile(activeAccount, kind, id); },
   attachLicense,
   signOut,
   getDemoAccount,

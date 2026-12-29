@@ -1,25 +1,22 @@
+// Admin home: the oldest request waiting for a decision in the block, then the numbers of the platform.
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
 
-import { TopTitle } from '@/components/nav';
-import { useUser } from '@/auth/AuthContext';
 import { verificationKey } from '@/components/admin/keys';
+import { TopTitle } from '@/components/nav';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { usePendingKeys } from '@/components/Toast';
-import { Body, Button, Card, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton, Stat } from '@/components/ui';
+import {
+  CountRow, ErrorState, Footnote, Group, LoadingRows, Meta, NowBlock, OfflineNote, Screen, Section, TopBar,
+} from '@/components/ui';
 import { getAdminSummary, listVerifications } from '@/data/api';
-import { firstName, greeting, timeAgo } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { makeStyles, sys, type, useColors } from '@/theme';
 
 const LATE_MS = 24 * 3_600_000;
 
 export default function AdminHome() {
-  const c = useColors();
-  const st = useStyles();
-  const user = useUser();
   const now = useNow();
   const pendingKeys = usePendingKeys();
   const { data, error, refresh } = useQuery(() => Promise.all([getAdminSummary(), listVerifications('pending')]), []);
@@ -28,71 +25,53 @@ export default function AdminHome() {
 
   // A request that is being approved or refused is already off the list, before the write is done.
   const queue = all.filter((item) => !pendingKeys.has(verificationKey(item.kind, item.id)));
-  const waiting = queue.length;
-  const oldest = queue[0];
-  const late = queue.filter((item) => now - item.submittedAt > LATE_MS).length;
-  const pharmacies = queue.filter((item) => item.kind === 'pharmacy').length;
-  const doctors = waiting - pharmacies;
+  const [oldest] = queue;
+  const others = queue.length - 1;
   const openQueue = () => router.navigate('/admin/verify');
 
-  return (
-    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
-      <TopTitle title="Paneli" right={<NotificationsButton />}>
-        <Muted>{greeting()}, {firstName(user.name)}</Muted>
-      </TopTitle>
+  const block = oldest ? (
+    <NowBlock
+      kicker={now - oldest.submittedAt > LATE_MS ? 'Pret më shumë se një ditë' : 'Pret vendimin tënd'}
+      title={oldest.name}
+      lines={[
+        `${oldest.kind === 'pharmacy' ? 'Barnatore' : 'Mjek'}, ${oldest.subtitle}`,
+        `Dorëzuar ${timeAgo(oldest.submittedAt)}`,
+        others > 0 ? (others === 1 ? 'Edhe 1 kërkesë në pritje' : `Edhe ${others} kërkesa në pritje`) : null,
+      ]}
+      action={{
+        label: 'Shqyrto',
+        accessibilityLabel: `Shqyrto ${oldest.name}`,
+        onPress: () => router.push({ pathname: '/admin/verification', params: { kind: oldest.kind, id: oldest.id } }),
+      }}
+      secondary={others > 0 ? { label: 'Gjithë radha', onPress: openQueue } : undefined}
+    />
+  ) : null;
 
+  return (
+    <Screen
+      refreshing={refreshing}
+      onRefresh={onRefresh}
+      bar={block ? <TopBar title="Paneli" right={<NotificationsButton />} /> : undefined}
+      block={block ?? undefined}
+      large={!block}>
+      {block ? null : <TopTitle title="Paneli" right={<NotificationsButton />} />}
       {!data ? (
-        error ? <ErrorState onRetry={() => void onRefresh()} /> : <><Skeleton lines={3} /><Skeleton lines={2} /></>
+        error ? <ErrorState onRetry={onRefresh} /> : <LoadingRows count={4} />
       ) : (
         <>
-          <SectionTitle>Çka kërkon veprim</SectionTitle>
-          <Card style={waiting ? { borderColor: c.amber, borderWidth: 2 } : undefined}>
-            {waiting ? (
-              <>
-                <View style={st.row}>
-                  <Text style={st.count} maxFontSizeMultiplier={1.4}>
-                    {waiting} {waiting === 1 ? 'verifikim' : 'verifikime'} në pritje
-                  </Text>
-                  {late ? <Pill label={`${late} me vonesë`} color={c.red} bg={c.redSoft} /> : null}
-                </View>
-                <Muted>{pharmacies} barnatore · {doctors} mjekë</Muted>
-                {oldest ? <Muted>Më e vjetra: {oldest.name}, {timeAgo(oldest.submittedAt)}</Muted> : null}
-                <Button label="Hap radhën" variant="green" onPress={openQueue} style={st.action} />
-              </>
-            ) : (
-              <View style={st.row}>
-                <Icon ios="checkmark.circle.fill" md="check_circle" color={c.greenText} size={28} />
-                <View style={st.heading}>
-                  <Body style={{ ...sys.bold }}>Asgjë nuk pret</Body>
-                  <Muted>Kur një barnatore ose mjek regjistrohet, shfaqet këtu.</Muted>
-                </View>
-              </View>
-            )}
-          </Card>
-
-          <SectionTitle>Platforma</SectionTitle>
-          <View style={st.stats}>
-            <Stat value={summary?.activePharmacies ?? '–'} label="Barnatore aktive" color={c.greenText} />
-            <Stat value={summary?.activeDoctors ?? '–'} label="Mjekë aktivë" color={c.blueText} />
-          </View>
-          <View style={st.stats}>
-            <Stat value={summary?.openRequests ?? '–'} label="Kërkesa të hapura" color={c.amberText} />
-            <Stat value={summary?.medicines ?? '–'} label="Barna në katalog" />
-          </View>
-          <Muted>Vetëm numra të grumbulluar, pa të dhëna pacientësh.</Muted>
+          {error ? <OfflineNote onRetry={onRefresh} /> : null}
+          {oldest ? null : <Meta>Asnjë kërkesë nuk pret vendim.</Meta>}
+          <Section title="Sot në Mjeku" footnote={<Footnote>Vetëm numra, pa të dhëna të pacientëve.</Footnote>}>
+            <Group>
+              <CountRow label="Barnatore aktive" count={summary?.activePharmacies ?? 0} />
+              <CountRow label="Mjekë aktivë" count={summary?.activeDoctors ?? 0} />
+              <CountRow label="Kërkesa për barna, të hapura" count={summary?.openRequests ?? 0} />
+              <CountRow label="Barna në katalog" count={summary?.medicines ?? 0}
+                onPress={() => router.navigate('/admin/catalogue')} />
+            </Group>
+          </Section>
         </>
       )}
     </Screen>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-    heading: { flex: 1, flexShrink: 1 },
-    row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 },
-    count: { ...type.section, color: c.ink, flexShrink: 1 },
-    action: { marginTop: 8 },
-    stats: { flexDirection: 'row', gap: 10 },
-  }),
-);

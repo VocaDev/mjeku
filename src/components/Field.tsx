@@ -1,9 +1,9 @@
 import { Stack, router } from 'expo-router';
-import { useId, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { useEffect, useId, useImperativeHandle, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { BrandMark, Button, Icon, Screen } from '@/components/ui';
+import { BrandMark, Button, Screen } from '@/components/ui';
 import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme';
 
 export const EMAIL_ERROR = 'Email-i duhet të ketë @ dhe domenin, p.sh. emri@shembull.com.';
@@ -17,7 +17,6 @@ export function AccountScreen({
   back: () => void;
   brand?: boolean;
 }) {
-  const c = useColors();
   const st = useStyles();
   const reducedMotion = useReducedMotion();
 
@@ -27,10 +26,10 @@ export function AccountScreen({
       <Screen header={false}>
         <Button
           label="Kthehu"
-          variant="link"
-          small
+          variant="text"
+          size="small"
           style={st.back}
-          icon={<Icon ios="chevron.left" md="arrow_back" size={18} color={c.greenText} />}
+          icon={{ ios: 'chevron.left', md: 'arrow_back' }}
           onPress={back}
         />
         {brand ? (
@@ -55,6 +54,8 @@ type FieldProps = TextInputProps & {
   invalid?: boolean;
   error?: string;
   ref?: Ref<ComponentRef<typeof TextInput>>;
+  /** The field takes the focus each time this changes to a number: a form points at its first problem. */
+  focusRequest?: number;
 };
 
 export function Field({
@@ -65,6 +66,8 @@ export function Field({
   onFocus,
   onBlur,
   style,
+  ref,
+  focusRequest,
   ...props
 }: FieldProps) {
   const c = useColors();
@@ -72,6 +75,11 @@ export function Field({
   const errorId = useId();
   const [focused, setFocused] = useState(false);
   const [visible, setVisible] = useState(false);
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  useImperativeHandle(ref, () => input.current as ComponentRef<typeof TextInput>, []);
+  useEffect(() => {
+    if (focusRequest !== undefined) input.current?.focus();
+  }, [focusRequest]);
   const borderColor = invalid || error ? c.red : focused ? c.greenText : c.field;
 
   return (
@@ -79,6 +87,7 @@ export function Field({
       <Text style={st.label}>{label}</Text>
       <View style={[st.frame, { borderColor }, focused && { boxShadow: '0 0 0 1px ' + borderColor }]}>
         <TextInput
+          ref={input}
           placeholderTextColor={c.muted}
           accessibilityLabel={label}
           accessibilityHint={error}
@@ -98,8 +107,9 @@ export function Field({
         {secureTextEntry ? (
           <Button
             label={visible ? 'Fshih' : 'Shfaq'}
-            variant="link"
-            small
+            variant="text"
+            size="small"
+            style={st.reveal}
             onPress={() => setVisible((previous) => !previous)}
           />
         ) : null}
@@ -116,7 +126,7 @@ export function Field({
 const useStyles = makeStyles((c) =>
   StyleSheet.create({
     screen: { flex: 1 },
-    back: { alignSelf: 'flex-start', paddingHorizontal: space[8] },
+    back: { alignSelf: 'flex-start' },
     brand: { flexDirection: 'row', alignItems: 'center', gap: space[8] },
     wordmark: { ...type.section, color: c.ink, flexShrink: 1 },
     field: { gap: space[4] },
@@ -137,8 +147,9 @@ const useStyles = makeStyles((c) =>
       paddingHorizontal: space[16],
       paddingVertical: space[12],
       color: c.ink,
-      ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}),
+      ...(Platform.OS === 'web' ? { outlineStyle: 'none' as 'solid' } : {}),
     },
     error: { ...type.meta, color: c.red },
+    reveal: { marginEnd: space[12] },
   }),
 );

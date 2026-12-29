@@ -1,90 +1,42 @@
-// react-native-maps has no web support. On web, the same pharmacies are listed by distance.
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+// react-native-maps has no web version. In the browser each pharmacy opens in the browser's own map instead.
+import { useLocalSearchParams } from 'expo-router';
 
-import { useAccountScreen } from '@/auth/gate';
 import { LocationNote } from '@/components/LocationNote';
-import { BigNumber, Button, Card, Empty, ErrorState, Icon, Muted, Screen, SectionTitle, Segmented, Skeleton, StockPill } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine } from '@/data/api';
-import { km } from '@/lib/format';
-import { distanceKm, sortByDistance } from '@/lib/location';
+import { Offline, PageHeader, StockWords } from '@/components/patient/parts';
+import { pharmacyLine } from '@/components/patient/words';
+import { Button, EmptyState, ErrorState, Group, LoadingRows, Meta, Row, Screen } from '@/components/ui';
+import { pharmaciesWithMedicine } from '@/data/api';
+import { sortByDistance } from '@/lib/location';
+import { directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { makeStyles, sys, type, useColors } from '@/theme';
+import { useNow } from '@/lib/useNow';
+import { useRefresh } from '@/lib/useRefresh';
 
 export default function PharmacyMap() {
-  const c = useColors();
-  const st = useStyles();
-  const { medId, fromList } = useLocalSearchParams<{ medId: string; fromList?: string }>();
+  const { medId } = useLocalSearchParams<{ medId: string }>();
   const { coords } = useLocation();
-  const openAccountScreen = useAccountScreen();
-  const [refreshing, setRefreshing] = useState(false);
-
-  const query = useQuery(async () => {
-    const [med, found] = await Promise.all([getMedicine(medId), pharmaciesWithMedicine(medId)]);
-    return { med, found };
-  }, [medId]);
-  const list = sortByDistance(query.data?.found ?? [], coords, (item) => item.pharmacy);
-
-  const showList = () => {
-    if (fromList === '1' && router.canGoBack()) router.back();
-    else if (medId) router.replace({ pathname: '/patient/medicine/[id]', params: { id: medId } });
-    else router.replace('/patient');
-  };
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await query.refresh();
-    } finally {
-      setRefreshing(false);
-    }
-  };
-
+  const now = useNow();
+  const { data, failure, refresh } = useQuery(() => pharmaciesWithMedicine(medId), [medId]);
+  const { refreshing, onRefresh } = useRefresh(refresh);
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false, title: 'Harta' }} />
-      <Screen header={false} refreshing={refreshing} onRefresh={refresh}>
-        <View style={st.row}>
-          <Button label="Kërko" small variant="link" onPress={() => router.dismissTo('/patient')}
-            icon={<Icon ios="arrow.backward" md="arrow_back" size={20} color={c.greenText} />} />
-          <View style={st.switch}><Segmented values={['Lista', 'Harta']} index={1} onChange={showList} /></View>
-        </View>
-        {query.error && !query.data ? (
-          <ErrorState onRetry={refresh} />
-        ) : !query.data ? (
-          <Skeleton />
-        ) : !query.data.med || !list.length ? (
-          <Empty title="Asnjë barnatore për hartë" text="Kthehu te lista për të pyetur barnatoret afër."
-            actionLabel="Shih listën" onAction={showList} />
-        ) : (
+    <Screen refreshing={refreshing} onRefresh={onRefresh}>
+      <PageHeader title="Harta" />
+      {!data ? (failure ? <ErrorState text={failure.message} onRetry={onRefresh} busy={refreshing} /> : <LoadingRows />)
+        : !data.length ? <EmptyState title="Asnjë barnatore për hartë" text="Kthehu te bari për t'i pyetur barnatoret." /> : (
           <>
-            <Muted>Harta hapet në aplikacionin e telefonit. Këtu i sheh barnatoret sipas distancës.</Muted>
+            <Offline failed={!!failure} onRetry={onRefresh} />
+            <Meta>Harta me të gjitha barnatoret është në aplikacionin e telefonit. Këtu e hap rrugën për secilën.</Meta>
+            <Group>
+              {sortByDistance(data, coords, (item) => item.pharmacy).map(({ pharmacy, qty }) => (
+                <Row key={pharmacy.id} title={pharmacy.name} meta={[pharmacy.address, pharmacyLine(pharmacy, coords, now)]} status={<StockWords qty={qty} />}
+                  action={<Button label="Rruga" variant="soft" size="small" accessibilityLabel={`Rruga te ${pharmacy.name}`}
+                    onPress={() => directions(pharmacy.name, pharmacy.address)} />} />
+              ))}
+            </Group>
             <LocationNote />
-            <SectionTitle>{query.data.med.name} · {list.length === 1 ? '1 barnatore afër e ka' : `${list.length} barnatore afër e kanë`}</SectionTitle>
-            {list.map(({ pharmacy, qty }) => (
-              <Card key={pharmacy.id}>
-                <View style={st.row}>
-                  <Text style={st.name}>{pharmacy.name}</Text>
-                  <BigNumber style={st.distance}>{km(distanceKm(coords, pharmacy))}</BigNumber>
-                </View>
-                <Muted>{pharmacy.address}</Muted>
-                <StockPill qty={qty} />
-                <Button label="Rezervo" variant="green" onPress={() =>
-                  openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId, pharmacyId: pharmacy.id } })
-                } />
-              </Card>
-            ))}
           </>
         )}
-      </Screen>
-    </>
+    </Screen>
   );
 }
-
-const useStyles = makeStyles((c) => StyleSheet.create({
-  switch: { width: 150, maxWidth: '100%' },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 },
-  name: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
-  distance: { fontSize: 20 },
-}));

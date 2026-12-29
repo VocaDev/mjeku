@@ -1,7 +1,11 @@
-import { router } from 'expo-router';
-
+import { PageHeader } from '@/components/patient/parts';
 import { NewsFeed } from '@/components/NewsFeed';
 
 export default function PatientNews() {
-  return <NewsFeed onBack={() => router.canGoBack() ? router.back() : router.replace('/patient/(tabs)/(home)')} />;
+  return (
+    <>
+      <PageHeader title="Lajmet" />
+      <NewsFeed />
+    </>
+  );
 }
