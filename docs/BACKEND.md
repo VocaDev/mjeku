@@ -56,9 +56,9 @@ Në projektin joprodhues, ekzekuto secilin skedar te `supabase/tests/` në SQL E
 
 ## 5. Auth
 
-- Te **Authentication → Sign In / Providers**, aktivizo hyrjen me email dhe fjalëkalim. Mbaje **Confirm email** të fikur për tani, sepse `src/app/register.tsx` ende s’mund t’i thotë përdoruesit të kontrollojë email-in. Para se ta aktivizosh, shto atë gjendje për `DataError('confirm-email')` dhe provo që lidhja e konfirmimit e kthen përdoruesin te aplikacioni.
+- Te **Authentication → Sign In / Providers**, aktivizo hyrjen me email dhe fjalëkalim. `register.tsx` dhe `login.tsx` e tregojnë gjendjen “Kontrollo emailin” për `DataError('confirm-email')`. Para se ta aktivizosh **Confirm email**, provo që lidhja e konfirmimit e kthen përdoruesin te aplikacioni: regjistrimi ende s’dërgon `emailRedirectTo`, prandaj vlen **Site URL**.
 - Vendos minimumin e fjalëkalimit në **6 shenja ose më shumë**. Vendos SMTP të posaçëm para se të ftosh përdorues realë. Dërguesi i integruar shërben për prova dhe ka kufi prej 2 email-esh në orë për projekt. [Kufijtë e Auth](https://supabase.com/docs/guides/auth/rate-limits)
-- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Pasi të ndërtohet ekrani i fjalëkalimit të ri, përdor p.sh. `mjeku://reset-password` në telefon dhe `https://<host>/reset-password` në web. Vendos të njëjtën adresë për build-in përkatës te `EXPO_PUBLIC_PASSWORD_RESET_URL`. Sot `forgot.tsx` vetëm kërkon email-in. Ekrani që merr lidhjen duhet të krijojë sesionin e rikuperimit dhe të thërrasë `updatePassword`. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
+- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Për fjalëkalimin e ri shto `mjeku://reset-password` për telefonin dhe `https://<host>/reset-password` për web-in. `forgot.tsx` e dërgon adresën e build-it vetë; `EXPO_PUBLIC_PASSWORD_RESET_URL`, nëse vendoset, ka përparësi. `reset-password.tsx` e merr lidhjen, krijon sesionin e rikuperimit dhe thërret `updatePassword`. Ende s’është provuar me projekt të vërtetë Supabase. [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 6. Çelësat dhe URL-ja
 

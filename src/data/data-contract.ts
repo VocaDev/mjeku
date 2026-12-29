@@ -430,6 +430,8 @@ export type VerificationItem = {
   decidedAt?: number;
   /** Why it was refused or suspended. */
   note?: string;
+  /** The same licence was suspended on another profile, maybe one that has been deleted. Shown before the admin decides. */
+  suspendedBefore?: { name?: string; reason: string; at: number };
   /** Whether the admin has confirmed the map location. Approval waits for it. */
   locationConfirmed: boolean;
   /** The confirmed point, or the one suggested at signup. Missing when there is neither. */

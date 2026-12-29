@@ -85,7 +85,7 @@ export default function Verifications() {
                   `${pharmacy ? 'Barnatore' : 'Mjek'}, ${item.subtitle}`,
                   item.status === 'pending'
                     ? `Dorëzuar ${timeAgo(item.submittedAt)}`
-                    : `${DECIDED[item.status]} ${dayLabel(item.decidedAt ?? item.submittedAt).toLowerCase()}`,
+                    : `${DECIDED[item.status]}: ${dayLabel(item.decidedAt ?? item.submittedAt).toLowerCase()}`,
                 ]}
                 status={item.status === 'suspended' ? <StatusText tone="out" label="Pezulluar" />
                   : late ? <StatusText tone="low" label="Me vonesë" /> : undefined}

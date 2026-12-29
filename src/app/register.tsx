@@ -357,11 +357,11 @@ export default function Register() {
               else set({ latitude: text });
               setErrors({});
             }}
-            placeholder="42,8914"
+            placeholder="p.sh. 42,8914"
             keyboardType="decimal-pad"
             autoCorrect={false}
           />
-          <Field label="Gjatësia (opsionale)" {...field('longitude')} placeholder="20,8660" keyboardType="decimal-pad"
+          <Field label="Gjatësia (opsionale)" {...field('longitude')} placeholder="p.sh. 20,8660" keyboardType="decimal-pad"
             autoCorrect={false} />
           <Footnote>
             Nëse nuk je aty, lëre bosh: vendndodhja shënohet para se të miratohet profili.
@@ -399,7 +399,7 @@ export default function Register() {
               {errors.license ? <Notice tone="error" text={errors.license} /> : null}
             </>
           )}
-          <Footnote>Llogaria del për pacientët pasi ta kontrollojë administratori licencën.</Footnote>
+          <Footnote>Pacientët e shohin profilin pasi administratori ta kontrollojë licencën.</Footnote>
         </>
       ) : null}
 
