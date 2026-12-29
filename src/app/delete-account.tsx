@@ -2,19 +2,18 @@
 // It sits outside every role guard in `_layout.tsx`: the session ends here, and the last step still has to be on screen.
 import { router, Stack } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { openLogin } from '@/auth/gate';
 import { flushToasts } from '@/components/Toast';
-import { Button, Card, Icon, Muted, Notice, Screen, Title } from '@/components/ui';
+import { Body, Button, Meta, Notice, Screen, Section, Title } from '@/components/ui';
 import {
   isOpenReservation, listDoctorAppointments, listPatientAppointments, listPatientReservations, listPharmacyReservations,
   type User,
 } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { makeStyles, type, useColors } from '@/theme';
 
 const YEARS_AHEAD = 5 * 366 * 86_400_000;
 
@@ -98,7 +97,7 @@ export default function DeleteAccount() {
       <Screen>
         <Stack.Screen options={{ headerBackVisible: false, headerLeft: () => null, gestureEnabled: false }} />
         <Title>Llogaria u fshi</Title>
-        <Muted>Ke dalë nga aplikacioni. Mund të kërkosh barna dhe mjekë edhe pa llogari.</Muted>
+        <Body>Ke dalë nga llogaria. Mund të kërkosh barna dhe mjekë edhe pa llogari.</Body>
         <Button label="Vazhdo pa llogari" variant="green" onPress={() => router.replace('/')} />
       </Screen>
     );
@@ -108,7 +107,7 @@ export default function DeleteAccount() {
     return (
       <Screen>
         <Title>Fshije llogarinë</Title>
-        <Muted>Hyr në llogarinë që do të fshish, pastaj hape &quot;Fshije llogarinë&quot; te Profili.</Muted>
+        <Body>Hyr në llogarinë që do të fshish, pastaj hape &quot;Fshije llogarinë&quot; te Profili.</Body>
         <Button label="Hyr në llogari" variant="green" onPress={() => openLogin()} />
       </Screen>
     );
@@ -118,7 +117,7 @@ export default function DeleteAccount() {
     return (
       <Screen>
         <Title>Fshije llogarinë</Title>
-        <Muted>Llogaria e administratorit nuk fshihet nga aplikacioni.</Muted>
+        <Body>Llogaria e administratorit nuk fshihet nga aplikacioni.</Body>
       </Screen>
     );
   }
@@ -130,10 +129,10 @@ export default function DeleteAccount() {
   return (
     <Screen>
       <Title>Fshije llogarinë</Title>
-      {user ? <Muted>{user.email}</Muted> : null}
+      {user ? <Meta>{user.email}</Meta> : null}
       {effects ? (
         <>
-          <Lines title="Çfarë fshihet" lines={effects.gone} removed />
+          <Lines title="Çfarë fshihet" lines={effects.gone} />
           <Lines title="Çfarë mbetet" lines={effects.stays} />
         </>
       ) : null}
@@ -145,45 +144,28 @@ export default function DeleteAccount() {
       {failed ? <Notice tone="error" text="Llogaria nuk u fshi. Kontrollo lidhjen dhe provo përsëri." /> : null}
 
       {step === 'read' ? (
-        <Button label="Vazhdo te fshirja" variant="danger" disabled={!!user && !open && !error} onPress={() => setStep('confirm')} />
+        <Button label="Vazhdo te fshirja" variant="destructive" disabled={!!user && !open && !error}
+          onPress={() => setStep('confirm')} />
       ) : (
-        <Card style={{ gap: 12 }}>
+        <>
           <View accessibilityLiveRegion="polite">
-            <Muted>Fshirja nuk kthehet më. Nëse ndërron mendje, duhet të hapësh llogari të re.</Muted>
+            <Body>Fshirja nuk kthehet më. Nëse ndërron mendje, duhet të hapësh llogari të re.</Body>
           </View>
           {/* The safe choice sits where "Vazhdo te fshirja" was, so a double tap deletes nothing. */}
-          <Button label="Mbaje llogarinë" variant="ghost" disabled={deleting} onPress={() => { setFailed(false); setStep('read'); }} />
-          <Button label={deleting ? 'Po fshihet…' : 'Fshije përgjithmonë'} variant="danger" disabled={deleting}
+          <Button label="Mbaje llogarinë" variant="tonal" disabled={deleting}
+            onPress={() => { setFailed(false); setStep('read'); }} />
+          <Button label={deleting ? 'Po fshihet…' : 'Fshije përgjithmonë'} variant="destructive" disabled={deleting}
             onPress={() => void remove()} />
-        </Card>
+        </>
       )}
     </Screen>
   );
 }
 
-function Lines({ title, lines, removed }: { title: string; lines: string[]; removed?: boolean }) {
-  const c = useColors();
-  const st = useStyles();
+function Lines({ title, lines }: { title: string; lines: string[] }) {
   return (
-    <Card style={{ gap: 8 }}>
-      <Text style={st.heading} accessibilityRole="header">{title}</Text>
-      {lines.map((line) => (
-        <View key={line} style={st.line}>
-          <View aria-hidden style={st.icon}>
-            {removed ? <Icon ios="xmark" md="close" size={18} color={c.red} /> : <Icon ios="archivebox" md="inventory_2" size={18} color={c.muted} />}
-          </View>
-          <Text style={st.text}>{line}</Text>
-        </View>
-      ))}
-    </Card>
+    <Section title={title}>
+      {lines.map((line) => <Body key={line}>{line}</Body>)}
+    </Section>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    heading: { ...type.body, fontWeight: '700', color: c.ink },
-    line: { flexDirection: 'row', gap: 10 },
-    icon: { paddingTop: 2 },
-    text: { ...type.meta, color: c.ink, flex: 1 },
-  }),
-);

@@ -1,11 +1,19 @@
 import { router } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 
-import { TopTitle } from '@/components/nav';
 import { useAuth, useUser } from '@/auth/AuthContext';
+import { TopTitle } from '@/components/nav';
+import { PhoneNotifications } from '@/components/NotificationSettings';
 import { flushToasts } from '@/components/Toast';
-import { Avatar, Group, Notice, Row, Screen, Section } from '@/components/ui';
-import { ROLE_LABEL } from '@/data/api';
+import { Avatar, Footnote, Group, Notice, Row, Screen, Section } from '@/components/ui';
+import { DATA_SOURCE, ROLE_LABEL } from '@/data/api';
+
+/** What arrives on the phone of each staff role. The patient has this inside their own section. */
+const STAFF_NOTIFICATIONS = {
+  doctor: 'Terminet e reja dhe të anuluara',
+  pharmacy: 'Kërkesat dhe rezervimet e reja',
+  admin: 'Kërkesat për verifikim',
+};
 
 export function ProfileScreen({ children }: { children?: ReactNode }) {
   const user = useUser();
@@ -32,18 +40,34 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
     }
   };
 
+  const staff = user.role === 'patient' ? undefined : STAFF_NOTIFICATIONS[user.role];
+
   return (
     <Screen large>
       <TopTitle title="Profili" />
       <Group>
-        <Row leading={<Avatar name={user.name} />} title={user.name} meta={[user.email, ROLE_LABEL[user.role]]} />
+        <Row
+          leading={<Avatar name={user.name} />}
+          title={user.name}
+          meta={[user.email, user.phone, staff ? ROLE_LABEL[user.role] : null]}
+        />
+        {user.role !== 'pharmacy' ? (
+          <Row title="Emri dhe telefoni" chevron onPress={() => router.push('/edit-profile')} />
+        ) : null}
       </Group>
 
       {children}
 
-      <Section footnote="Të dhënat janë demo dhe rikthehen kur rihapet aplikacioni.">
+      {staff ? (
+        <Section title="Njoftimet">
+          <PhoneNotifications what={staff} />
+        </Section>
+      ) : null}
+
+      <Section footnote={DATA_SOURCE === 'demo' ? <Footnote>Provë: të dhënat janë demo dhe fshihen kur rihapet aplikacioni.</Footnote> : null}>
         <Group>
-          <Row title="Dil nga llogaria" destructive busy={busy} onPress={() => void leave()} />
+          <Row title="Privatësia dhe kushtet" chevron onPress={() => router.push('/legal')} />
+          <Row title="Dil nga llogaria" busy={busy} onPress={() => void leave()} />
           {user.role !== 'admin' ? (
             <Row title="Fshije llogarinë" destructive disabled={busy} onPress={() => router.push('/delete-account')} />
           ) : null}

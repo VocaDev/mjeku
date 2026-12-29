@@ -58,6 +58,7 @@ export interface SupabaseClientLike {
     };
     resetPasswordForEmail(email: string, options?: { redirectTo: string }): Promise<Response<unknown>>;
     updateUser(attributes: { password: string }): Promise<Response<{ user: AuthUser | null }>>;
+    setSession(tokens: { access_token: string; refresh_token: string }): Promise<Response<{ session: SupabaseSessionLike | null }>>;
   };
   channel(name: string): SupabaseChannelLike;
   removeChannel(channel: SupabaseChannelLike): PromiseLike<unknown>;
@@ -68,6 +69,7 @@ export interface SupabaseClientLike {
         data: ArrayBuffer,
         options: { contentType: string; upsert: false },
       ): Promise<Response<{ path: string } | null>>;
+      createSignedUrl(path: string, expiresInSeconds: number): Promise<Response<{ signedUrl: string } | null>>;
     };
   };
 }
