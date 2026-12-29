@@ -71,6 +71,7 @@ language sql stable security definer set search_path = '' as $$
   where a.patient_id = auth.uid() and app_private.has_role('patient')
 $$;
 
+revoke all on function app_private.forget_cancel_reason() from public, anon, authenticated;
 revoke all on function public.cancel_appointment_by_doctor(uuid, text), public.list_patient_appointments()
   from public, anon, authenticated;
 grant execute on function public.cancel_appointment_by_doctor(uuid, text), public.list_patient_appointments()
