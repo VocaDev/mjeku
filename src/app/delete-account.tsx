@@ -56,13 +56,13 @@ const EFFECTS: Record<'patient' | 'doctor' | 'pharmacy', { gone: string[]; stays
   doctor: {
     gone: ['Email-i dhe hyrja në llogari.', 'Profili yt nuk u shfaqet më pacientëve.'],
     stays: ['Emri yt mbetet te vizitat e kaluara të pacientëve.', 'Skedarin e licencës e heq veçmas administratori.',
-      'Nëse profili është i pezulluar, numri i licencës dhe arsyeja ruhen 2 vjet për administratorin.'],
+      'Nëse profili është i pezulluar, numri i licencës, emri i profilit, data dhe arsyeja ruhen 2 vjet për administratorin.'],
   },
   pharmacy: {
     gone: ['Email-i dhe hyrja në llogari.', 'Barnatorja nuk u shfaqet më pacientëve.'],
     stays: ['Emri i barnatores mbetet te rezervimet e kaluara, dhe emri yt te historiku i stokut.',
       'Skedarin e licencës e heq veçmas administratori.',
-      'Nëse profili është i pezulluar, numri i licencës dhe arsyeja ruhen 2 vjet për administratorin.'],
+      'Nëse profili është i pezulluar, numri i licencës, emri i profilit, data dhe arsyeja ruhen 2 vjet për administratorin.'],
   },
 };
 

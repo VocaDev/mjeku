@@ -42,6 +42,7 @@ export function Segmented({
         values={values}
         selectedIndex={index}
         appearance={dark ? 'dark' : 'light'}
+        accessibilityLabel={accessibilityLabel}
         onChange={(e) => {
           haptic.tick();
           onChange(e.nativeEvent.selectedSegmentIndex);
