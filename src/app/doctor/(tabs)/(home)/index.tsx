@@ -238,7 +238,7 @@ function Day({ data, visits, current, now, isToday, onMark }: {
           )) : null}
           {data.waiting ? (
             <Row title={data.waiting === 1 ? '1 pacient pret për një orë' : `${data.waiting} pacientë presin për një orë`}
-              meta="Njoftohen vetë sapo të lirohet një." />
+              meta={data.waiting === 1 ? 'Njoftohet vetë kur ka orë të lira.' : 'Njoftohen vetë kur ka orë të lira.'} />
           ) : null}
         </Group>
       ) : null}

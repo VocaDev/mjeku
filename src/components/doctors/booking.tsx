@@ -33,7 +33,7 @@ export const dayWord = (t: number, today: number) => {
 };
 
 /** "Mjeke familjare" → "mjeke familjare", but "ORL" stays. */
-export const inSentence = (words: string) => (/^\p{Lu}\p{Ll}/u.test(words) ? words[0].toLowerCase() + words.slice(1) : words);
+export const inSentence = (words: string) => (/^\p{Lu}[\p{Ll} ]/u.test(words) ? words[0].toLowerCase() + words.slice(1) : words);
 
 /** "Vizita 15 €", or nothing when the doctor gave no price. */
 export const priceLabel = (doctor: Pick<Doctor, 'price'>) => (doctor.price > 0 ? `Vizita ${doctor.price}\u00a0€` : undefined);

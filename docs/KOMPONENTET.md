@@ -164,7 +164,7 @@ Te `block` i `Screen` ngjitet në krye. Kudo tjetër bëhet brez nga skaji në s
 
 | Komponenti | Props | Shembull |
 |---|---|---|
-| `CountRow` | `label`, `count`, `onPress`, `tone` (`neutral`, `low`), `accessibilityHint` | `<CountRow label="Gati për marrje" count={4} onPress={…} />`. Zeroja zbehet vetë |
+| `CountRow` | `label`, `count`, `onPress`, `tone` (`neutral`, `low`), `expanded`, `accessibilityHint` | `<CountRow label="Gati për marrje" count={4} onPress={…} />`. Zeroja zbehet vetë. Me `expanded` lista hapet poshtë rreshtit |
 | `RowTime` | `children`, `quiet` | `<Row align="top" leading={<RowTime>10:30</RowTime>} title="Ardit M." meta="Dhimbje fyti" />` |
 | `ValueRow` | `label`, `value`, `strong`, `chevron`, `busy`, `disabled`, `onPress`, `accessibilityHint` | `<ValueRow label="Prodhuesi" value="GSK" />`. Vlera e gjatë zbret nën etiketë |
 | `SwitchRow` | `title`, `meta`, `value`, `onChange`, `disabled`, `tone` | `<SwitchRow title="Kujdestare sot" value={on} onChange={setOn} />` |

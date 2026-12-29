@@ -43,7 +43,7 @@ export function Waitlist({ doctorId, full, onCall }: { doctorId: string; full: b
   const problem = failed ? <Notice tone="error" text={failed} /> : null;
   if (!joined) {
     return (
-      <NowBlock tone="blue" title="Këtë javë s'ka orë të lirë" lines={['Të njoftojmë sapo të lirohet një.']}
+      <NowBlock tone="blue" title="Këtë javë s’ka orë të lirë" lines={['Të njoftojmë kur ka orë të lira.']}
         action={{ label: 'Më njofto', busy, onPress: () => void change(joinWaitlist) }}
         secondary={{ label: 'Telefono', icon: { ios: 'phone', md: 'call' }, onPress: onCall }}>
         {problem}
@@ -52,10 +52,9 @@ export function Waitlist({ doctorId, full, onCall }: { doctorId: string; full: b
   }
   return (
     <Section title="Je në listën e pritjes">
-      <Meta>Të njoftojmë kur lirohet një orë. E merr ai që e cakton i pari. Vlen 30 ditë.</Meta>
+      <Meta>Të njoftojmë kur ka orë të lira. E merr ai që e cakton i pari. Vlen 30 ditë.</Meta>
       {problem}
-      <View style={styles.actions}>
-        {full ? <Button label="Telefono" variant="soft" tone="blue" size="small" icon={{ ios: 'phone', md: 'call' }} onPress={onCall} /> : null}
+      <View style={styles.leave}>
         <Button label="Hiqmë nga lista" variant="text" tone="neutral" size="small" busy={busy} onPress={() => void change(leaveWaitlist)} />
       </View>
     </Section>
@@ -63,5 +62,5 @@ export function Waitlist({ doctorId, full, onCall }: { doctorId: string; full: b
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[16], marginTop: space[8] },
+  leave: { alignItems: 'flex-start', marginTop: space[8] },
 });

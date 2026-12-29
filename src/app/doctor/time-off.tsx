@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
+import { inSentence } from '@/components/doctors/booking';
 import { addDays, atMinute, longDate } from '@/components/doctors/dates';
 import { endOf, isOpen } from '@/components/doctors/day';
 import { closedLabel, DayRangePicker, HORIZON_DAYS } from '@/components/doctors/time-off';
@@ -143,7 +144,7 @@ export default function AddTimeOff() {
           {failed ? <Notice tone="error" text={failed} /> : null}
 
           <View style={styles.save} accessibilityLiveRegion="polite">
-            {label ? <Meta>{label.join(', ')}</Meta> : null}
+            {label ? <Meta>{label[0]}, {inSentence(label[1])}</Meta> : null}
             <Button label={isBreak ? 'Ruaje pushimin' : 'Mbylle këtë kohë'} variant="blue" busy={saving}
               disabled={!found || !!problem || !todo.length} onPress={() => void save()} />
             <Footnote>E hap përsëri te Orari.</Footnote>

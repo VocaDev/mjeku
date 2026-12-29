@@ -76,7 +76,7 @@ function DoctorScreen({ id, day: dayParam, reason, who, move, from }: Params) {
       }} />
       {doctor && week && (details.error || times.error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}
       {doctor === undefined ? (
-        details.error ? <ErrorState title="Mjeku nuk u ngarkua" text={details.failure?.message} onRetry={() => void details.retry()} /> : <LoadingRows leading="avatar" />
+        details.error ? <ErrorState title="Mjeku nuk u ngarkua" text={details.failure?.message} onRetry={() => void Promise.all([details.retry(), times.retry()])} /> : <LoadingRows leading="avatar" />
       ) : doctor === null ? (
         <EmptyState tone="blue" title="Mjeku nuk u gjet" text="Ndoshta nuk pranon më termine këtu." actionLabel="Shfaq mjekët" onAction={() => router.replace('/patient/doctors')} />
       ) : (
