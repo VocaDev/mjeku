@@ -99,6 +99,7 @@ export const {
   deleteAccount,
   updatePassword,
   uploadLicense,
+  resubmitLicense,
   setProfileLocation,
   restoreSession,
   onSessionChange,
@@ -171,6 +172,7 @@ export type {
   UpdatePasswordResult,
   LicenseUpload,
   UploadLicenseResult,
+  ResubmitLicenseResult,
   DataErrorCode,
   DataSource,
 } from './data-contract';

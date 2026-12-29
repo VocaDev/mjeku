@@ -216,7 +216,7 @@ Rregulla: njësoj; mjeku nuk del te `listDoctors` derisa të miratohet.
 Merr: `'pharmacy'` ose `'doctor'`. Kthen: `{ fileName }`. Demo: nuk ngarkon asgjë, kthen një emër skedari sikur personi të kishte zgjedhur foto. Me Supabase: ngarkon skedarin e zgjedhur në një bucket Storage **privat** dhe kthen rrugën e tij; vetëm admini dhe pronari e lexojnë.
 
 **`listVerifications(status?)`** · MVP 14
-Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit, dhe `suspendedBefore` = `{ name, reason, at }` kur licenca me të njëjtin numër është pezulluar te një profil tjetër). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
+Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit, dhe `suspendedBefore` = `{ name, reason, at }` kur licenca me të njëjtin numër është pezulluar te një profil tjetër, dhe `refusedBefore` = `{ reason, at }` kur licenca në pritje është ridërguar pas një refuzimi). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
 Rregulla: vetëm admini.
 
 **`getVerification(kind, id)`** · MVP 14
@@ -295,6 +295,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | lirohet një orë | të gjithë në listën e pritjes së mjekut, përveç atij që e liroi | "U lirua një orë", me ditën dhe orën |
 | mjeku hap orë pasi s'kishte asnjë | të gjithë në listën e pritjes së mjekut | "Ka orë të lira", me orën e parë; së paku 6 orë pas njoftimit të fundit për atë mjek |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
+| `resubmitLicense` | admini | "Verifikim i ri", me emrin e profilit |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 | `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
 | `restoreProvider` | pronari i profilit | "Profili u rikthye" |
@@ -429,7 +430,11 @@ Rregulla: Kërkon sesion, përfshi sesionin e rikuperimit. Minimumi i aplikacion
 
 **`uploadLicense(file)`**
 Merr: emrin, tipin MIME dhe përmbajtjen. Kthen: `'ok'`, `'invalid-file'` ose `'not-allowed'`.
-Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën në pritje. Ofruesi i refuzuar s’mund të ridorëzojë.
+Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën në pritje. I refuzuari përdor `resubmitLicense`.
+
+**`resubmitLicense(number, file)`**
+Merr: numrin e licencës (1 deri 100 shenja) dhe skedarin, si te `uploadLicense`. Kthen: `'ok'`, `'invalid-number'`, `'invalid-file'` ose `'not-allowed'`.
+Rregulla: vetëm barnatorja ose mjeku i kyçur, dhe vetëm kur profili është `rejected`. Numri dhe skedari ndryshojnë bashkë, profili kthehet në `pending` dhe hyn në fund të radhës. Admini njoftohet. I pezulluari nuk e përdor dot. `'not-allowed'` vjen edhe kur licenca është dërguar tashmë (p.sh. prekja e dytë, ose përgjigjja e parë humbi): ngarkoje profilin përsëri para se të tregosh gabim.
 
 **`setProfileLocation(kind, id, lat, lng)`**
 Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.

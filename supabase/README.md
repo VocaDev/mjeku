@@ -26,6 +26,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 23. `20261229000100_suspended_licences.sql`
 24. `20261229000200_waitlist_openings.sql`
 25. `20261230000100_waitlist_notice_limits.sql`
+26. `20261230000300_resubmit_license.sql`
 
 Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.

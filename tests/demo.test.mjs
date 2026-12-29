@@ -241,3 +241,34 @@ test('whoever gives an hour up while on the list counts as told', () => {
   assert.ok(demo.waiting(doctor.id).find((w) => w.patientId === 't-gives').notifiedAt);
   demo.leaveWaitlist(doctor.id, 't-gives');
 });
+
+test('a refused licence is corrected and sent again, a suspended one is not', () => {
+  const { account, pharmacy } = demo.addPharmacyAccount({
+    email: 'riderguar@example.invalid', password: 'prove-prove', ownerName: 'Provë', name: 'Ridërguar', address: 'Rruga 1', phone: '1',
+    license: { number: 'RD-1', fileName: 'e-vjeter.pdf', responsible: 'Provë' },
+  });
+  const file = { name: 'e-re.pdf', mimeType: 'application/pdf', data: new ArrayBuffer(8) };
+  const now = () => demo.getState().pharmacies.find((p) => p.id === pharmacy.id);
+  const told = () => demo.getState().notifications.filter((n) => n.body.startsWith('Ridërguar e dërgoi përsëri')).length;
+  assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
+  demo.decideVerification('pharmacy', pharmacy.id, 'rejected', 'Numri nuk është në regjistër');
+  assert.equal(demo.refusedBefore(now()), undefined);
+  assert.equal(demo.resubmitLicense(account, '  ', file), 'invalid-number');
+  assert.equal(demo.resubmitLicense(account, '9'.repeat(101), file), 'invalid-number');
+  assert.equal(demo.resubmitLicense(account, 'RD-2', { ...file, mimeType: 'text/plain' }), 'invalid-file');
+  assert.equal(demo.resubmitLicense(undefined, 'RD-2', file), 'not-allowed');
+  assert.deepEqual([now().verification, now().license.number, told()], ['rejected', 'RD-1', 0]);
+
+  assert.equal(demo.resubmitLicense(account, ' RD-2 ', file), 'ok');
+  assert.equal(demo.resubmitLicense(account, 'RD-3', file), 'not-allowed');
+  const { number, fileName, note, decidedAt } = now().license;
+  assert.deepEqual([now().verification, number, fileName, note, decidedAt, told()], ['pending', 'RD-2', 'e-re.pdf', undefined, undefined, 1]);
+  assert.equal(demo.refusedBefore(now()).reason, 'Numri nuk është në regjistër');
+
+  assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'verified'), true);
+  assert.equal(demo.refusedBefore(now()), undefined);
+  assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
+  demo.suspendProvider('pharmacy', pharmacy.id, 'Provë');
+  assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
+  assert.equal(now().verification, 'suspended');
+});

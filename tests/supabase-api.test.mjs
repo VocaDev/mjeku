@@ -13,6 +13,7 @@ const fail = (error, status = 400) => ({ data: null, error: { message: '', ...er
 /** A client that records every RPC and answers from `answers` (a value, or a function of the parameters). */
 function setup(answers = {}, { signedIn = true } = {}) {
   const calls = [];
+  const uploads = [];
   const session = signedIn ? { user: { id: 'u1' } } : null;
   const client = {
     async rpc(name, params) {
@@ -26,8 +27,16 @@ function setup(answers = {}, { signedIn = true } = {}) {
       signInWithPassword: async () => answers.signIn,
       signOut: async () => ({ error: null }),
     },
+    storage: {
+      from: (bucket) => ({
+        async upload(path, _data, options) {
+          uploads.push([bucket, path, options]);
+          return answers.upload ?? { data: { path }, error: null };
+        },
+      }),
+    },
   };
-  return { api: createSupabaseApi(() => client), calls };
+  return { api: createSupabaseApi(() => client), calls, uploads };
 }
 
 const rejectsWith = (promise, code) =>
@@ -150,4 +159,26 @@ test('a failed request marks the app offline and the next answer brings it back'
     globalThis.fetch = real;
     stop();
   }
+});
+
+test('a licence sent again is uploaded first, and a bad one is not uploaded', async () => {
+  const file = { name: 'licenca e re.pdf', mimeType: 'application/pdf', data: new ArrayBuffer(8) };
+  const { api, calls, uploads } = setup({ resubmit_license: ok('ok') });
+  assert.equal(await api.resubmitLicense(' ', file), 'invalid-number');
+  assert.equal(await api.resubmitLicense('L-1', { ...file, mimeType: 'text/plain' }), 'invalid-file');
+  assert.deepEqual([calls.length, uploads.length], [0, 0]);
+
+  assert.equal(await api.resubmitLicense(' L-1 ', file), 'ok');
+  const [[bucket, path, options]] = uploads;
+  assert.equal(bucket, 'licenses');
+  assert.match(path, /^u1\/[^/]+-licenca-e-re\.pdf$/);
+  assert.deepEqual(options, { contentType: 'application/pdf', upsert: false });
+  assert.deepEqual(calls, [['resubmit_license', { p_number: 'L-1', p_path: path }]]);
+
+  const refused = setup({ upload: { data: null, error: { message: 'denied', statusCode: '403', status: 403 } } });
+  assert.equal(await refused.api.resubmitLicense('L-1', file), 'not-allowed');
+  assert.deepEqual(refused.calls, []);
+  const signedOut = setup({}, { signedIn: false });
+  assert.equal(await signedOut.api.resubmitLicense('L-1', file), 'not-allowed');
+  assert.deepEqual(signedOut.uploads, []);
 });

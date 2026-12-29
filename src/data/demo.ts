@@ -6,7 +6,7 @@ import { distanceKm } from '../lib/location';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
   ALERT_RADIUS_OPTIONS, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours,
-  fold, isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile,
+  fold, isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile, validLicenseNumber,
   validWorkingHours, ANSWER_MS, RESCHEDULE_NOTICE_MS, REQUEST_MS,
 } from './data-contract';
 import type {
@@ -14,7 +14,7 @@ import type {
   Doctor, FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput,
   MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult, License,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
-  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
+  StockMovement, StockReason, TimeOff, UpdatePasswordResult, ResubmitLicenseResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
 } from './data-contract';
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { CATALOGUE } from './catalogue';
@@ -1002,7 +1002,7 @@ export function decideVerification(
   return true;
 }
 
-/** Moves a profile with a licence between `verified` and `suspended`. */
+/** Moves a profile with a licence from one status to another. */
 function changeProviderStatus(
   kind: VerificationKind, id: string, from: VerificationStatus, to: VerificationStatus, license: Partial<License>,
 ): Pharmacy | Doctor | null {
@@ -1390,6 +1390,29 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
     return 'ok';
   }
   return changePharmacy(id, { license });
+}
+
+/** Why each profile was refused the last time it was sent again. Only the admin sees it, while the licence waits. */
+const refusals = new Map<string, { reason: string; at: number }>();
+export const refusedBefore = (profile: Pharmacy | Doctor) =>
+  (profile.verification === 'pending' ? refusals.get(profile.id) : undefined);
+
+/** A refused pharmacy or doctor sends the licence again, corrected. A suspended one can't: it waits for the admin. */
+export function resubmitLicense(
+  account: Account | undefined, number: string, file: LicenseUpload, now = Date.now(),
+): ResubmitLicenseResult {
+  if (!validLicenseNumber(number)) return 'invalid-number';
+  if (!validLicenseFile(file)) return 'invalid-file';
+  const id = account?.linkedId;
+  if (!id || (account.role !== 'pharmacy' && account.role !== 'doctor')) return 'not-allowed';
+  const refused = byId<Pharmacy | Doctor>(account.role === 'doctor' ? state.doctors : state.pharmacies, id)?.license;
+  const profile = changeProviderStatus(account.role, id, 'rejected', 'pending', {
+    number: number.trim(), fileName: file.name.trim(), submittedAt: now, decidedAt: undefined, note: undefined,
+  });
+  if (!profile) return 'not-allowed';
+  refusals.set(id, { reason: refused?.note ?? '', at: refused?.decidedAt ?? now });
+  notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${profile.name} e dërgoi përsëri licencën dhe pret verifikim.`, '/admin/verify');
+  return 'ok';
 }
 
 export function deleteAccount(account?: Account): ActionResult {

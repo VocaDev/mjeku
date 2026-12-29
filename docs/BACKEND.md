@@ -52,6 +52,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 23. `20261229000100_suspended_licences.sql`
 24. `20261229000200_waitlist_openings.sql`
 25. `20261230000100_waitlist_notice_limits.sql`
+26. `20261230000300_resubmit_license.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
@@ -151,7 +152,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server. Ekranet e dërgojnë kodin 4-shifror ose QR-në; provoje me dy telefona para përdoruesve realë.
 - Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
-- Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
+- Ofruesi i refuzuar e ridërgon licencën me `resubmitLicense`; ekrani mungon ende. Skedari i mëparshëm mbetet në Storage, dhe rruga e tij ruhet te `audit_logs` (`resubmit-license`, `oldFile`). Emri dhe adresa e profilit nuk ndryshohen kështu. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 
 ## 11. Push në telefon
 
