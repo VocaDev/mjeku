@@ -15,6 +15,7 @@ export const {
   listMedicines,
   getMedicine,
   searchMedicines,
+  suggestMedicines,
   pharmaciesWithMedicine,
   listOnDutyPharmacies,
   getPharmacy,

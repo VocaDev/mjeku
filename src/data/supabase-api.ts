@@ -301,6 +301,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     async listMedicines() { return rows<Medicine>(await rpc('list_medicines')); },
     async getMedicine(id) { return optionalRow<Medicine>(await rpc('get_medicine', { p_id: id })); },
     async searchMedicines(query) { return rows<MedicineHit>(await rpc('search_medicines', { p_query: query })); },
+    async suggestMedicines(query) {
+      const names = await rpc('suggest_medicines', { p_query: query });
+      return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : [];
+    },
     async pharmaciesWithMedicine(medId) {
       const value = await scopedRead('pharmacies_with_medicine', { p_med_id: medId, ...location });
       return rows<PharmacyAvailability>(value).map((item) =>

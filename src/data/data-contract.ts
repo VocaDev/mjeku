@@ -182,6 +182,10 @@ export type Appointment = {
   minutes?: number;
   reason: string;
   status: AppointmentStatus;
+  /** Only in the patient's own list. `profile`: the doctor was suspended or left. Missing: nobody recorded who it was. */
+  cancelledBy?: 'patient' | 'doctor' | 'profile';
+  /** What the doctor wrote to the patient. */
+  cancelReason?: string;
 };
 
 /** Why the stock of a medicine changed: the pharmacy set it, a handover took one box, or an "E kemi" answer put one box in. */
@@ -602,6 +606,8 @@ export interface DataSource {
   listMedicines(): Promise<Medicine[]>;
   getMedicine(id: string): Promise<Medicine | null>;
   searchMedicines(query: string): Promise<MedicineHit[]>;
+  /** For a search that found nothing: at most three names that look like what was typed, the closest first. */
+  suggestMedicines(query: string): Promise<string[]>;
   pharmaciesWithMedicine(medId: string): Promise<PharmacyAvailability[]>;
   listOnDutyPharmacies(): Promise<Pharmacy[]>;
   getPharmacy(id: string): Promise<Pharmacy | null>;

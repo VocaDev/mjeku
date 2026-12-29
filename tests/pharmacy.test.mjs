@@ -6,7 +6,7 @@ import {
 } from '../src/components/pharmacy/logic.ts';
 import { barcodeProblem, validPhone, wholeBarcode } from '../src/data/data-contract.ts';
 import { connectionLost, SourceError } from '../src/data/news.ts';
-import { isStrayTap } from '../src/lib/taps.ts';
+import { buttonName, isStrayTap, tapWatch } from '../src/lib/taps.ts';
 import { openStatus } from '../src/components/hours.ts';
 
 const MIN = 60_000;
@@ -40,6 +40,7 @@ test('a handover is refused with the reason', () => {
 test('a stock change with a lost answer says what is known, and asks to look first when nothing is', () => {
   assert.equal(stockUnsure(5, 17), 'Lidhja u ndërpre dhe nuk dihet nëse u ruajt. Para kësaj ishin 5 kuti, tani në sistem janë 17 kuti.');
   assert.match(stockUnsure(undefined, 17), /Tani në sistem janë 17 kuti\.$/);
+  assert.match(stockUnsure(1, 1), /Para kësaj ishte 1 kuti, tani në sistem është 1 kuti\.$/);
   assert.match(stockUnsure(5, undefined), /Kontrollo stokun para se ta provosh përsëri\.$/);
 });
 
@@ -78,13 +79,29 @@ test('a barcode with a wrong or swapped digit is refused: EAN-13, EAN-8 and UPC-
   assert.equal(wholeBarcode('96385074'), '96385074');
 });
 
-test('the second half of a double tap is recognised only when the screen changed under it', () => {
-  const first = { x: 100, y: 400, at: 1000, path: '/register' };
-  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1200, path: '/patient' }), true);
-  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1200, path: '/register' }), false);
-  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1600, path: '/patient' }), false);
-  assert.equal(isStrayTap(first, { x: 180, y: 398, at: 1200, path: '/patient' }), false);
-  assert.equal(isStrayTap(undefined, first), false);
+test('the second half of a double tap is stray only when something else came under the finger', () => {
+  const gone = { x: 100, y: 400, at: 1000, stillThere: () => false };
+  const second = { x: 103, y: 398, at: 1200 };
+  assert.equal(isStrayTap(gone, second), true);
+  assert.equal(isStrayTap({ ...gone, stillThere: () => true }, second), false, 'two quick taps on "+"');
+  assert.equal(isStrayTap(gone, { ...second, at: 1600 }), false, 'a new decision');
+  assert.equal(isStrayTap(gone, { ...second, x: 180 }), false, 'another button');
+  assert.equal(isStrayTap(undefined, second), false);
+});
+
+test('a button that turns into its opposite is pressed once, however often it is tapped', () => {
+  let label = 'Më njofto';
+  const isStray = tapWatch();
+  const tap = (at) => {
+    const pressed = label;
+    if (isStray({ x: 10, y: 10, at, stillThere: () => label === pressed })) return;
+    label = label === 'Më njofto' ? 'Hiqmë nga lista' : 'Më njofto';
+  };
+  for (const at of [0, 150, 300, 600]) tap(at);
+  assert.equal(label, 'Hiqmë nga lista');
+  tap(2000);
+  assert.equal(label, 'Më njofto');
+  assert.equal(buttonName('Edhe 3 orë'), buttonName('Edhe 12 orë'));
 });
 
 test('news that did not load blames the connection only when nothing answered', () => {
