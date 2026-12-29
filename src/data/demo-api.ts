@@ -612,6 +612,7 @@ async function approveVerification(
   if (!checks.registry || !checks.address) return 'not-allowed';
   const item = allVerificationItems().find((i) => i.kind === kind && i.id === id);
   if (item?.status === 'pending' && !item.locationConfirmed) return 'needs-location';
+  if (item?.status === 'pending' && demo.licenseFile(activeAccount, kind, id) === null) return 'needs-license';
   return result(demo.decideVerification(kind, id, 'verified'));
 }
 

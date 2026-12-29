@@ -151,7 +151,7 @@ Rregulla: vetëm mjeku i vet. E vlefshme: gjatësia është një nga 15/20/30/45
 
 **`bookAppointment(input)`** · MVP 7
 Merr: `doctorId`, `start`, `reason` (deri 120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
-Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut.
+Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut. Një pacient ka deri në 5 termine të ardhshme dhe cakton deri në 10 në orë, edhe nëse i anulon; pastaj `'limit-reached'`.
 
 **`rescheduleAppointment(id, start)`** · issue #26
 Merr: id dhe orën e re. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason }` me `'slot-taken'` ose `'not-allowed'`.
@@ -223,8 +223,8 @@ Rregulla: vetëm admini.
 Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
 
 **`approveVerification(kind, id, checks)`** · MVP 14
-Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'` ose `'needs-location'`.
-Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'`, `'needs-location'` ose `'needs-license'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Skedari i licencës duhet të jetë ngarkuar; ndryshe kthen `'needs-license'`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
 
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.

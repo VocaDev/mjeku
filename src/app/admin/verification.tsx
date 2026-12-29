@@ -14,7 +14,7 @@ import {
   Row, Screen, Section, StatusText, SwitchRow, Title, ValueRow,
 } from '@/components/ui';
 import {
-  approveVerification, getVerification, rejectVerification, restoreProvider, setProfileLocation, suspendProvider,
+  approveVerification, getLicenseFile, getVerification, rejectVerification, restoreProvider, setProfileLocation, suspendProvider,
   type VerificationItem, type VerificationKind,
 } from '@/data/api';
 import { checkCoords, parsePair } from '@/lib/coords';
@@ -77,6 +77,7 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
 
 function Request({ item, stale, refresh }: { item: VerificationItem; stale: boolean; refresh: () => unknown }) {
   const pendingKeys = usePendingKeys();
+  const license = useQuery(() => getLicenseFile(item.kind, item.id), [item.kind, item.id]);
   const [registry, setRegistry] = useState(false);
   const [address, setAddress] = useState(false);
   const [deciding, setDeciding] = useState<'reject' | 'suspend'>();
@@ -86,7 +87,8 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
   const saving = pendingKeys.has(key);
   const pending = item.status === 'pending';
   const located = item.locationConfirmed;
-  const ready = registry && address && located;
+  const noLicense = license.data === null;
+  const ready = registry && address && located && !noLicense;
 
   /** Shows the message with "Zhbëj", writes when the time is up, and goes back to the list at once. */
   const decide = (message: string, failed: string, write: () => Promise<string | void>) => {
@@ -111,6 +113,7 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
     decide(`${item.name} u miratua`, failed, async () => {
       const res = await approveVerification(item.kind, item.id, { registry, address });
       if (res === 'needs-location') return `${item.name} nuk u miratua: konfirmo vendndodhjen dhe provo përsëri.`;
+      if (res === 'needs-license') return `${item.name} nuk u miratua: licenca nuk është ngarkuar ende.`;
       if (res !== 'ok') return failed;
     });
   };
@@ -156,7 +159,7 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
       </Group>
 
       <Section title="Licenca">
-        <LicenseViewer kind={item.kind} id={item.id} fileName={item.licenseFile} />
+        <LicenseViewer file={license.data} error={license.error} refresh={license.refresh} fileName={item.licenseFile} />
       </Section>
 
       {saving ? (
@@ -189,7 +192,8 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
           ) : (
             <Section>
               <Button label="Mirato dhe publiko" variant="green" disabled={!ready} onPress={approve} />
-              {!registry || !address ? <Footnote>Ndiz të dy kontrollet për ta miratuar.</Footnote>
+              {noLicense ? <Footnote>Miratohet pasi të ngarkohet licenca.</Footnote>
+                : !registry || !address ? <Footnote>Ndiz të dy kontrollet për ta miratuar.</Footnote>
                 : !located ? <Footnote>Konfirmo vendndodhjen për ta miratuar.</Footnote> : null}
               {/* Air between the two decisions, so one is never tapped for the other. */}
               <Button label="Refuzo" variant="destructive" onPress={() => setDeciding('reject')} style={{ marginTop: 12 }} />

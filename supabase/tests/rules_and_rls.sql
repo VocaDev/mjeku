@@ -98,6 +98,8 @@ select set_config('mjeku_test.doc_b', d.id::text, true) from public.doctors as d
   where d.owner_id = '10000000-0000-4000-8000-000000000022';
 select set_config('mjeku_test.doc_pending', d.id::text, true) from public.doctors as d
   where d.owner_id = '10000000-0000-4000-8000-000000000023';
+-- An approval needs a licence file; these fixtures have none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000031","role":"authenticated"}';

@@ -127,7 +127,7 @@ const ZERO_ADMIN: AdminSummary = {
 };
 const ACTIONS = ['ok', 'not-allowed'] as const;
 const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
-const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
+const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license'] as const;
 const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
 
 /** The parameters of an auth link, from the query or after the "#". */

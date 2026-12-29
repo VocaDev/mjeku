@@ -441,8 +441,11 @@ export type VerificationItem = {
 
 export type VerificationChecks = { registry: boolean; address: boolean };
 
-/** `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. */
-export type ApproveResult = ActionResult | 'needs-location';
+/**
+ * `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. `needs-license`: the
+ * owner has not uploaded the licence yet.
+ */
+export type ApproveResult = ActionResult | 'needs-location' | 'needs-license';
 
 export type AdminSummary = {
   pendingPharmacies: number;

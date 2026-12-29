@@ -20,6 +20,8 @@ insert into ids select 'med-' || right(name, 1), id from m;
 -- Open at any hour: the suspension takes it off duty, and it has to take a reservation after it is restored.
 update public.pharmacies set location_confirmed = true, on_duty = true, hours = '24 orë' where id = (select id from ids where key = 'ph');
 update public.doctors set location_confirmed = true where id = (select id from ids where key = 'doc');
+-- An approval needs a licence file; these fixtures have none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 insert into public.doctor_hours (doctor_id, weekday, from_minute, to_minute)
   select i.id, d, 540, 960 from ids as i, generate_series(0, 6) as d where i.key = 'doc'
   on conflict (doctor_id, weekday) do update set from_minute = 540, to_minute = 960;

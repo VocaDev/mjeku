@@ -80,7 +80,8 @@ from (values
 cross join generate_series(0, 6) as days(day)
 on conflict (pharmacy_id, weekday) do nothing;
 
--- These filenames represent demo documents. The seed creates no Storage objects.
+-- These filenames represent demo documents. The seed creates no Storage objects: to see one in the admin screen, upload
+-- a sample as licenses/demo/<file name> from the Dashboard. The path alone is enough to try an approval.
 insert into public.provider_licenses (id, kind, pharmacy_id, doctor_id, number, file_name, responsible, submitted_at)
 values
   ('00000000-0000-4000-8000-000000000901', 'pharmacy', '00000000-0000-4000-8000-000000000206', null, 'BL-0000-2023', 'licenca-ilirida.jpg', 'Mr. Ph. Arben Zeqiri', now() - interval '26 hours'),
@@ -89,6 +90,11 @@ values
   ('00000000-0000-4000-8000-000000000904', 'doctor', null, '00000000-0000-4000-8000-000000000306', 'OMK-04127', 'licenca-omk.jpg', 'Dr. Blerta Krasniqi', now() - interval '7 hours'),
   ('00000000-0000-4000-8000-000000000905', 'doctor', null, '00000000-0000-4000-8000-000000000307', 'OMK-03385', 'licenca-hoxha.pdf', 'Dr. Arben Hoxha', now() - interval '30 hours')
 on conflict (id) do nothing;
+
+update public.provider_licenses set object_path = 'demo/' || file_name
+where object_path is null and decided_at is null and id in ('00000000-0000-4000-8000-000000000901',
+  '00000000-0000-4000-8000-000000000902', '00000000-0000-4000-8000-000000000903',
+  '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000905');
 
 insert into public.pharmacy_stock (id, pharmacy_id, medicine_id, qty, updated_at)
 values
