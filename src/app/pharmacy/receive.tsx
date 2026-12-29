@@ -18,7 +18,8 @@ type Step =
   | { kind: 'start' }
   /** The barcode is new: the pharmacist says once which medicine it is. */
   | { kind: 'which'; barcode: string }
-  | { kind: 'amount'; medicine: Medicine; scanned: boolean; barcode?: string };
+  /** `barcode` is what was scanned, `isNew` when it still has to be remembered for this medicine. */
+  | { kind: 'amount'; medicine: Medicine; barcode?: string; isNew?: boolean };
 
 /**
  * "Pranim": scan, type how many, save, and the camera is ready for the next pack. Boxes are added to what the server has,
@@ -31,10 +32,13 @@ export default function Receive() {
   const [received, setReceived] = useState<Received[]>([]);
   const nextId = useRef(0);
   const last = received[0];
+  const justAdded = useRef<{ barcode: string; at: number }>(undefined);
 
   const onScan = async (barcode: string) => {
+    // The pack that was just counted is often still in front of the camera.
+    if (justAdded.current?.barcode === barcode && Date.now() - justAdded.current.at < 2500) return 'Kjo paketë sapo u shtua. Skano tjetrën.';
     const medicine = await findBarcode(barcode);
-    setStep(medicine ? { kind: 'amount', medicine, scanned: true } : { kind: 'which', barcode });
+    setStep(medicine ? { kind: 'amount', medicine, barcode } : { kind: 'which', barcode });
     setScanning(false);
   };
   const restart = () => setStep({ kind: 'start' });
@@ -46,24 +50,26 @@ export default function Receive() {
           done={last ? `U shtuan ${boxes(last.amount)} ${last.medicine.name}` : undefined} />
       ) : null}
       {step.kind === 'amount' ? (
-        <AmountForm key={step.medicine.id} medicine={step.medicine} barcode={step.barcode} onCancel={restart}
+        <AmountForm key={step.medicine.id} medicine={step.medicine} newBarcode={step.isNew ? step.barcode : undefined} onCancel={restart}
           onSaved={(entry) => {
             setReceived((rows) => [{ ...entry, id: ++nextId.current }, ...rows]);
             restart();
-            if (step.scanned && CAMERA) setScanning(true);
+            if (!step.barcode || !CAMERA) return;
+            justAdded.current = { barcode: step.barcode, at: Date.now() };
+            setScanning(true);
           }} />
       ) : step.kind === 'which' ? (
         <>
           <Title>Cili bar është ky?</Title>
           <Body>{`Barkodi ${step.barcode} është i ri. Gjeje barin një herë, herën tjetër njihet vetë.`}</Body>
-          <MedicineSearch autoFocus onPick={(medicine) => setStep({ kind: 'amount', medicine, scanned: true, barcode: step.barcode })} />
+          <MedicineSearch autoFocus onPick={(medicine) => setStep({ kind: 'amount', medicine, barcode: step.barcode, isNew: true })} />
           <Button label="Anulo" variant="tonal" onPress={restart} />
         </>
       ) : (
         <>
           <Button label={CAMERA ? 'Skano barkodin' : 'Shkruaj barkodin'} variant="green" icon={{ ios: 'barcode.viewfinder', md: 'barcode_scanner' }}
             onPress={() => setScanning(true)} />
-          <MedicineSearch onPick={(medicine) => setStep({ kind: 'amount', medicine, scanned: false })} />
+          <MedicineSearch onPick={(medicine) => setStep({ kind: 'amount', medicine })} />
           {received.length ? (
             <Section title="Pranuar tani">
               <Group>
@@ -79,8 +85,8 @@ export default function Receive() {
   );
 }
 
-function AmountForm({ medicine, barcode, onSaved, onCancel }: {
-  medicine: Medicine; barcode?: string; onSaved: (entry: Omit<Received, 'id'>) => void; onCancel: () => void;
+function AmountForm({ medicine, newBarcode, onSaved, onCancel }: {
+  medicine: Medicine; newBarcode?: string; onSaved: (entry: Omit<Received, 'id'>) => void; onCancel: () => void;
 }) {
   const { receiveStock, learnBarcode } = usePharmacyWork();
   const line = useStockLine(medicine);
@@ -100,14 +106,14 @@ function AmountForm({ medicine, barcode, onSaved, onCancel }: {
       return;
     }
     // The boxes are in. Whether the barcode was kept is only worth a line in the list.
-    const kept = !barcode || await learnBarcode(medicine, barcode);
+    const kept = !newBarcode || await learnBarcode(medicine, newBarcode);
     onSaved({ medicine, amount, total: result.qty, unsaved: !kept });
   };
 
   return (
     <>
       <PharmacyMedicine medicine={medicine} note={`Tani ${boxes(line?.qty ?? 0)}`} />
-      {barcode ? <Body>{`Barkodi ${barcode} do të ruhet për këtë bar.`}</Body> : null}
+      {newBarcode ? <Body>{`Barkodi ${newBarcode} do të ruhet për këtë bar.`}</Body> : null}
       <View style={{ flexGrow: 1 }} />
       <QuantityPad typed={typed} quick disabled={saving} onChange={(next) => { setTyped(next); setFailure(undefined); }} />
       {failure ? <Notice tone="error" text={failure} /> : null}
@@ -119,6 +125,8 @@ function AmountForm({ medicine, barcode, onSaved, onCancel }: {
 
 function ReceivedRow({ entry: { medicine, amount, total, unsaved }, onUndone }: { entry: Received; onUndone: () => void }) {
   const { receiveStock } = usePharmacyWork();
+  // What the shelf holds now: the same medicine can be received twice, or taken back.
+  const line = useStockLine(medicine);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
   const undo = async () => {
@@ -131,7 +139,7 @@ function ReceivedRow({ entry: { medicine, amount, total, unsaved }, onUndone }: 
   };
   return (
     <Row leading={<FormIcon form={medicine.form} />} title={medicineTitle(medicine)}
-      meta={[`Gjithsej ${boxes(total)}`, unsaved ? 'Barkodin e mban mend vetëm ky telefon' : undefined]}
+      meta={[`Tani ${boxes(line?.qty ?? total)}`, unsaved ? 'Barkodin e mban mend vetëm ky telefon' : undefined]}
       status={<StatusText tone="ok" label={`+${boxes(amount)}`} icon={null} />}
       action={<Button label="Hiqe" accessibilityLabel={`Hiqe pranimin e ${medicineTitle(medicine)}`} variant="soft" tone="neutral" size="small" busy={busy} onPress={() => void undo()} />}
       footer={failure ? <Notice tone="error" text={failure} /> : undefined} />

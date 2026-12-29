@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { Collapse } from '@/components/motion';
-import { answerBy, answerSoon, EXPIRES_SOON_MS, requestKey, reservationKey } from '@/components/pharmacy/logic';
+import { answerBy, answerSoon, EXPIRES_SOON_MS, requestKey, reservationKey, together } from '@/components/pharmacy/logic';
 import { medicineTitle, usePharmacyWork } from '@/components/PharmacyActions';
 import { SwipeRow } from '@/components/SwipeRow';
 import { usePendingKeys } from '@/components/Toast';
@@ -18,7 +18,7 @@ export const waited = (since: number, now: number) => timeLeft(Math.max(60_000, 
 /** Only what changes something at the counter: nothing is said about a medicine without a prescription. */
 export const rxNote = (m: Medicine) => ({ yes: 'me recetë', unknown: 'recetë: kontrolloje', no: undefined })[rxStatus(m)];
 
-const facts = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(', ');
+const facts = (...parts: (string | undefined)[]) => together(parts.filter(Boolean).join(', '));
 
 export const openHandover = (id?: string) => router.push({ pathname: '/pharmacy/handover', params: id ? { id } : { scan: '1' } });
 export const openStockOf = (medId: string) => router.push({ pathname: '/pharmacy/stock-keypad', params: { medId } });

@@ -4,7 +4,7 @@ import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TopTitle } from '@/components/nav';
-import { stockKey } from '@/components/pharmacy/logic';
+import { stockKey, together } from '@/components/pharmacy/logic';
 import { openStockOf } from '@/components/pharmacy/rows';
 import { medicineTitle, usePharmacyWork } from '@/components/PharmacyActions';
 import { Scanner } from '@/components/Scanner';
@@ -56,7 +56,7 @@ export default function PharmacyStock() {
     const medicine = await findBarcode(barcode);
     if (!medicine) return 'Ky barkod është i ri. Shtoje te Pranim.';
     setScanning(false);
-    setQuery(medicineTitle(medicine));
+    setQuery(`${medicine.name} ${medicine.strength}`.trim());
   };
 
   const header = (
@@ -108,7 +108,7 @@ function StockRow({ line }: { line: StockLine }) {
   const label = [qty === 0 ? 'Pa stok' : qty <= LOW_STOCK_MAX ? 'Pak' : undefined, asked].filter(Boolean).join(', ');
   return (
     <Row dense leading={<FormIcon form={medicine.form} size={38} />} title={medicine.name}
-      meta={[[medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', '), held ? `${held} për rezervime` : undefined]}
+      meta={[together([medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', ')), held ? `${held} për rezervime` : undefined]}
       status={label ? <StatusText tone={qty === 0 ? 'out' : 'low'} label={label} icon={null} /> : undefined}
       onPress={() => router.push({ pathname: '/pharmacy/stock-history', params: { medId: medicine.id } })} accessibilityHint="Hap historikun"
       action={(

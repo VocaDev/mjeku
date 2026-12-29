@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, validPhone,
+  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, together, validPhone,
 } from '../src/components/pharmacy/logic.ts';
 import { openStatus } from '../src/components/hours.ts';
 
@@ -53,4 +53,11 @@ test('the time moves by half an hour and goes round midnight', () => {
 test('a phone number needs digits', () => {
   for (const ok of ['028 000 101', '+383 44 000 000', '044/000-000']) assert.equal(validPhone(ok), true, ok);
   for (const bad of ['', '12345', 'telefon', '044 abc 000']) assert.equal(validPhone(bad), false, bad);
+});
+
+test('a number keeps its unit and a name its initial, long strengths can still wrap', () => {
+  assert.equal(together('Ibuprofen 400 mg'), 'Ibuprofen 400\u00a0mg');
+  assert.equal(together('Liridon K., me recetë'), 'Liridon\u00a0K., me recetë');
+  assert.equal(together('Caffetin 250 mg + 210 mg'), 'Caffetin 250\u00a0mg + 210\u00a0mg');
+  assert.equal(together('Insulinë Lantus'), 'Insulinë Lantus');
 });

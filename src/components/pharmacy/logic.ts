@@ -22,6 +22,9 @@ export const byClosed = (a: ReservationDetail, b: ReservationDetail) =>
 export const answerBy = (r: { createdAt: number }) => r.createdAt + ANSWER_MS;
 export const answerSoon = (r: { createdAt: number }, now: number) => answerBy(r) - now < ANSWER_SOON_MS;
 
+/** "500 mg", "20 tableta" and "Liridon K." stay on one line, also with large text. */
+export const together = (text: string) => text.replace(/(\d) (?=\p{L})| (?=\p{Lu}\.)/gu, '$1\u00a0');
+
 /** One thing that waits for an answer: a question ("A e keni?") or a new reservation. */
 export type Task =
   | { kind: 'question'; key: string; createdAt: number; request: PharmacyRequest }

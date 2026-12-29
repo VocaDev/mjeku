@@ -1,13 +1,13 @@
 // What a pharmacist does, shared by the pharmacy's screens. Three rules:
 // - an answer, a confirmation, a handover and a stock change are saved at once; only a refusal waits for "Zhbëj";
-// - whatever was not saved comes back to the screen with the reason beside it (`problems`), and as a message;
+// - whatever was not saved comes back to the screen with the reason beside it (`problems`), or as a message on any other screen;
 // - nothing is lost when the app is left: what still waits is written then.
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
-import { requestKey, reservationKey, stockKey } from '@/components/pharmacy/logic';
+import { requestKey, reservationKey, stockKey, together } from '@/components/pharmacy/logic';
 import { flushToasts, showToast } from '@/components/Toast';
 import { FormIcon, formLabel, Meta } from '@/components/ui';
 import {
@@ -27,10 +27,12 @@ export function closePharmacyScreen(fallback: '/pharmacy' | '/pharmacy/stock' | 
   else router.replace(fallback);
 }
 
-export const medicineTitle = (m: Medicine) => `${m.name} ${m.strength}`.trim();
+export const medicineTitle = (m: Medicine) => together(`${m.name} ${m.strength}`.trim());
 export const boxes = (n: number) => `${n} kuti`;
 
 type Saved = { ok: true } | { ok: false; message: string; code?: Failure['code'] };
+/** Why something was not saved. `gone`: it left the list meanwhile, so nothing on the screen can say it. */
+type Refused = { message: string; gone?: boolean };
 type StockSaved = { ok: true; qty: number } | { ok: false; message: string };
 /** Taps on − and + that belong together: one write, one line in the history. */
 type StepBurst = { line: StockLine; delta: number; timer: ReturnType<typeof setTimeout> };
@@ -68,6 +70,9 @@ function usePharmacyState() {
   const shown = useRef(new Map<string, number>());
   const learned = useRef(new Map<string, Medicine>());
   const mounted = useRef(true);
+  const path = usePathname();
+  const at = useRef(path);
+  useEffect(() => { at.current = path; }, [path]);
 
   function setProblem(key: string, message?: string) {
     setProblems(({ [key]: _old, ...rest }) => (message ? { ...rest, [key]: message } : rest));
@@ -98,40 +103,48 @@ function usePharmacyState() {
     return { ok: false, message };
   }
 
+  /** The reason stands beside what was not saved. A message is only for a person who has left that screen meanwhile. */
+  const seenIn = (...paths: string[]) => paths.includes(at.current);
+
   // ---------- questions and reservations ----------
 
-  /** `write` says what went wrong, or nothing. */
-  function decide(key: string, write: () => Promise<string | undefined>, refresh: () => Promise<void>): Promise<Saved> {
+  /** `write` says what went wrong, or nothing. The answer is the sentence that still has to be shown as a message. */
+  function decide(key: string, name: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>): Promise<{ ok: true } | { ok: false; tell?: string }> {
     setProblem(key);
     return track(key, async () => {
-      const message = await write();
+      const refused = await write();
       await reread(refresh);
-      return message ? fail(key, message) : { ok: true };
+      if (!refused) return { ok: true };
+      fail(key, refused.message);
+      const beside = !refused.gone && seenIn('/pharmacy', ...(refresh === reservations.refresh ? ['/pharmacy/reservations'] : []));
+      return { ok: false, tell: beside ? undefined : `${name}: ${refused.gone ? '' : 'nuk u ruajt. '}${refused.message}` };
     });
   }
 
-  async function now(key: string, done: string, write: () => Promise<string | undefined>, refresh: () => Promise<void>) {
+  async function now(key: string, name: string, done: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>) {
     if (jobs.current.has(key)) return;
-    const result = await decide(key, write, refresh);
-    if (result.ok) haptic.success();
-    showToast(result.ok ? { message: done } : { message: result.message, duration: 8000 });
+    const result = await decide(key, name, write, refresh);
+    if (result.ok) {
+      haptic.success();
+      showToast({ message: done });
+    } else if (result.tell) showToast({ message: result.tell, duration: 8000 });
   }
 
   /** A refusal can be taken back for five seconds: a box is easily refused by mistake, and the patient is told at once. */
-  function later(key: string, message: string, write: () => Promise<string | undefined>, refresh: () => Promise<void>) {
+  function later(key: string, name: string, message: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>) {
     haptic.warning();
     setProblem(key);
     showToast({
       message,
       pendingKeys: [key],
       commit: async () => {
-        const result = await decide(key, write, refresh);
-        return result.ok ? undefined : result.message;
+        const result = await decide(key, name, write, refresh);
+        return result.ok ? undefined : result.tell;
       },
     });
   }
 
-  const why = (failure: Failure, refused: string) => (failure.code === 'not-allowed' ? refused : failure.message);
+  const why = (failure: Failure, gone: string): Refused => (failure.code === 'not-allowed' ? { message: gone, gone: true } : { message: failure.message });
 
   function answer(request: PharmacyRequest, reply: 'has' | 'no') {
     const write = async () => {
@@ -140,23 +153,23 @@ function usePharmacyState() {
     };
     const key = requestKey(request.id);
     const name = medicineTitle(request.medicine);
-    if (reply === 'has') void now(key, `${shortName(request.patientName)} u njoftua që e keni ${name}`, write, requests.refresh);
-    else later(key, `Nuk e kemi ${name}`, write, requests.refresh);
+    if (reply === 'has') void now(key, name, `${shortName(request.patientName)} u njoftua që e keni ${name}`, write, requests.refresh);
+    else later(key, name, `Nuk e kemi ${name}`, write, requests.refresh);
   }
 
   function confirm(r: ReservationDetail) {
-    void now(reservationKey(r.id), `${medicineTitle(r.medicine)} po mbahet për ${shortName(r.patientName)}`, async () => {
+    void now(reservationKey(r.id), medicineTitle(r.medicine), `${medicineTitle(r.medicine)} po mbahet për ${shortName(r.patientName)}`, async () => {
       const result = await attempt(() => confirmReservation(r.id));
       if (!result.ok) return why(result, 'Ky rezervim nuk mund të konfirmohet.');
-      if (result.value === 'no-stock') return 'Asnjë kuti e lirë në sistem. Shiko raftin dhe ndrysho stokun.';
-      if (result.value === 'not-pending') return 'Ky rezervim nuk pret më: u anulua ose i kaloi koha.';
+      if (result.value === 'no-stock') return { message: 'Asnjë kuti e lirë në sistem. Shiko raftin dhe ndrysho stokun.' };
+      if (result.value === 'not-pending') return { message: 'Ky rezervim nuk pret më: u anulua ose i kaloi koha.', gone: true };
     }, reservations.refresh);
   }
 
   /** Refuses a new reservation, or cancels one that is already held. */
   function refuse(r: ReservationDetail) {
     const held = r.status === 'confirmed';
-    later(reservationKey(r.id), `${medicineTitle(r.medicine)}: rezervimi u ${held ? 'anulua' : 'refuzua'}`, async () => {
+    later(reservationKey(r.id), medicineTitle(r.medicine), `${medicineTitle(r.medicine)}: rezervimi u ${held ? 'anulua' : 'refuzua'}`, async () => {
       const result = await attempt(() => (held ? cancelReservation(r.id, 'pharmacy') : rejectReservation(r.id)));
       return result.ok ? undefined : why(result, 'Ky rezervim është mbyllur ndërkohë.');
     }, reservations.refresh);
@@ -226,7 +239,7 @@ function usePharmacyState() {
       if (!result.ok) {
         const message = `${delta > 0 ? 'Shtimi' : 'Ulja'} prej ${boxes(Math.abs(delta))} nuk u ruajt. ${result.message}`;
         fail(key, message);
-        showToast({ message: `${medicineTitle(medicine)}: ${message}`, duration: 8000 });
+        if (!seenIn('/pharmacy/stock')) showToast({ message: `${medicineTitle(medicine)}: ${message}`, duration: 8000 });
       } else if (typeof result.value === 'number' && !bursts.current.has(id) && result.value !== expected) {
         showToast({ message: `${medicineTitle(medicine)}: stoku ndryshoi ndërkohë, tani ${boxes(result.value)}` });
       }
