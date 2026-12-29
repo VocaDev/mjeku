@@ -1,28 +1,30 @@
-import { router, useIsFocused, type Href } from 'expo-router';
-import { useState, useSyncExternalStore } from 'react';
+import { router, useIsFocused } from 'expo-router';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Keyboard, Platform, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
-import { openStatus } from '@/components/hours';
 import { NewsList, openNews, pickMedia } from '@/components/NewsCards';
 import { NotificationsButton } from '@/components/NotificationsButton';
-import { SaveButton } from '@/components/SaveButton';
+import { findFocus, FocusBlock, openMedicinePage, openReservations, openTicket } from '@/components/patient/focus';
+import { Offline } from '@/components/patient/parts';
+import { pharmaciesHaveIt, pharmacyLine } from '@/components/patient/words';
+import { Scanner } from '@/components/Scanner';
 import { ReservationStatusText } from '@/components/status';
 import {
-  Body, Button, distanceLabel, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, NowBlock, Row,
-  rxLabel, Screen, SearchField, Section, shortPharmacy, StatusText, ticketState, Title, TopBar,
+  Body, Button, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, Row, rxLabel, Screen, SearchField,
+  Section, StatusText, Title, TopBar,
 } from '@/components/ui';
 import {
-  addRecentSearch, getMedicine, listOnDutyPharmacies, listPatientAppointments, listPatientRequests, listPatientReservations,
-  listRecentSearches, pharmaciesWithMedicine, searchMedicines, startOfDay,
-  type AppointmentDetail, type Medicine, type PatientRequest, type Pharmacy, type ReservationDetail,
+  addRecentSearch, clearRecentSearches, findMedicineByBarcode, getMedicine, listOnDutyPharmacies, listPatientAppointments,
+  listPatientRequests, listPatientReservations, listRecentSearches, pharmaciesWithMedicine, searchMedicines,
+  type Medicine, type Pharmacy, type ReservationDetail,
 } from '@/data/api';
 import { useNews } from '@/data/useNews';
-import { hhmm, timeLeft } from '@/lib/format';
-import { distanceKm, sortByDistance, type Coords } from '@/lib/location';
-import { call, directions } from '@/lib/native';
+import { attempt } from '@/lib/errors';
+import { sortByDistance, type Coords } from '@/lib/location';
+import { call } from '@/lib/native';
 import { useSavedMedicines } from '@/lib/saved';
-import { useQuery } from '@/lib/useApi';
+import { useMutation, useQuery } from '@/lib/useApi';
 import { openLocationSettings, requestLocation, useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
@@ -31,8 +33,6 @@ import { useRefresh } from '@/lib/useRefresh';
 const POPULAR = ['Paracetamol', 'Ibuprofen', 'Aspirin'];
 const ROWS = 3;
 
-const openTicket = (id: string) => router.push({ pathname: '/patient/reservation/[id]', params: { id } });
-const boxes = (n: number) => (n === 0 ? "asnjë barnatore s'e ka tani" : n === 1 ? '1 barnatore e ka' : `${n} barnatore e kanë`);
 
 export default function PatientHome() {
   const patientId = usePatient()?.id;
@@ -45,6 +45,7 @@ function Home({ patientId }: { patientId?: string }) {
   const { coords } = useLocation();
   const [query, setQuery] = useState('');
   const [placeOpen, setPlaceOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const mine = useQuery(async () => {
     if (!patientId) return { reservations: [], requests: [], appointments: [] };
     const [reservations, requests, appointments] = await Promise.all([
@@ -62,10 +63,7 @@ function Home({ patientId }: { patientId?: string }) {
     if (reserved && reservedBefore !== undefined && reserved > reservedBefore) setQuery('');
   }
 
-  const open = (mine.data?.reservations ?? []).filter((r) => {
-    const state = ticketState(r, now);
-    return state === 'waiting' || state === 'ready' || state === 'last';
-  });
+  const open = openReservations(mine.data?.reservations ?? [], now);
   const focus = mine.data ? findFocus(open, mine.data.requests, mine.data.appointments, now) : undefined;
   const waiting = open.filter((r) => focus?.kind !== 'ready' || r.id !== focus.reservation.id);
   const term = query.trim();
@@ -75,7 +73,16 @@ function Home({ patientId }: { patientId?: string }) {
     Keyboard.dismiss();
     // Only a convenience: a guest in Supabase mode has no list, and that is fine.
     addRecentSearch(medicine.name).catch(() => undefined);
-    router.push({ pathname: '/patient/medicine-info', params: { id: medicine.id } });
+    openMedicinePage(medicine.id);
+  };
+
+  /** A sentence back means the scanner stays open and says it. */
+  const scanned = async (barcode: string) => {
+    const found = await attempt(() => findMedicineByBarcode(barcode));
+    if (!found.ok) return found.message;
+    if (!found.value) return 'Këtë barkod nuk e kemi ende. Kërkoje barin me emër.';
+    setScanning(false);
+    openMedicine(found.value);
   };
 
   return (
@@ -84,7 +91,10 @@ function Home({ patientId }: { patientId?: string }) {
       block={focus && !term ? <FocusBlock focus={focus} coords={coords} now={now} /> : null}>
       {focus ? null : <Title>Çfarë bari po kërkon?</Title>}
       {placeOpen ? <PlaceNote onClose={() => setPlaceOpen(false)} /> : null}
-      <SearchField value={query} onChangeText={setQuery} autoCapitalize="none" label={focus ? 'Cilin bar po kërkon?' : 'Emri i barit, p.sh. Ventolin'} />
+      <SearchField value={query} onChangeText={setQuery} autoCapitalize="none"
+        label={focus ? 'Cilin bar po kërkon?' : 'Emri i barit, p.sh. Ventolin'} onScan={() => setScanning(true)} />
+      {scanning ? <Scanner mode="barcode" onScan={scanned} onClose={() => setScanning(false)} /> : null}
+      <Offline failed={!!mine.error && !!mine.data} onRetry={onRefresh} />
       {term ? <SearchResults key={term} term={term} onClear={() => setQuery('')} onOpen={openMedicine} /> : (
         <>
           {mine.error && !mine.data ? (
@@ -136,73 +146,10 @@ function PlaceNote({ onClose }: { onClose: () => void }) {
   );
 }
 
-// ---------- what to do now ----------
-
-type Focus =
-  | { kind: 'ready'; reservation: ReservationDetail }
-  | { kind: 'reply'; request: PatientRequest }
-  | { kind: 'visit'; visit: AppointmentDetail };
-
-/** A medicine to pick up, then an answer to a question, then today's appointment. At most one, and often none. */
-function findFocus(open: ReservationDetail[], requests: PatientRequest[], visits: AppointmentDetail[], now: number): Focus | undefined {
-  const [ready] = open.filter((r) => r.status === 'confirmed').sort((a, b) => (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity));
-  if (ready) return { kind: 'ready', reservation: ready };
-  // Once it is reserved, the answer has done its job.
-  const request = requests.find((q) => q.status === 'open' && q.haveIt.length > 0 && !open.some((r) => r.medId === q.medId));
-  if (request) return { kind: 'reply', request };
-  const today = startOfDay(now);
-  const [visit] = visits
-    .filter((a) => a.status === 'booked' && startOfDay(a.start) === today && a.start + (a.minutes ?? 30) * 60_000 > now)
-    .sort((a, b) => a.start - b.start);
-  return visit ? { kind: 'visit', visit } : undefined;
-}
-
-function FocusBlock({ focus, coords, now }: { focus: Focus; coords: Coords; now: number }) {
-  if (focus.kind === 'ready') {
-    const { id, medicine, pharmacy, expiresAt } = focus.reservation;
-    const last = ticketState(focus.reservation, now) === 'last';
-    return (
-      <NowBlock title="Bari yt është gati" form={medicine.form}
-        lines={[
-          `${medicine.name} ${medicine.strength}`,
-          `${pharmacy.name}, ${distanceLabel(distanceKm(coords, pharmacy))}`,
-          expiresAt ? `Merre deri në ${hhmm(expiresAt)}${last ? `, edhe ${timeLeft(expiresAt - now)}` : ''}` : null,
-        ]}
-        action={{ label: 'Trego kodin', onPress: () => openTicket(id) }} />
-    );
-  }
-  if (focus.kind === 'reply') {
-    const { medicine, haveIt } = focus.request;
-    const hoursOf = (pharmacy: Pharmacy) => openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty);
-    // The nearest one that is open now: a closed one takes no reservations.
-    const near = sortByDistance(haveIt, coords, (pharmacy) => pharmacy);
-    const nearest = near.find((pharmacy) => hoursOf(pharmacy).open) ?? near[0];
-    return (
-      <NowBlock title={haveIt.length === 1 ? `${nearest.name} e\u00a0ka` : `${haveIt.length} barnatore e\u00a0kanë`} form={medicine.form}
-        lines={[
-          `${medicine.name} ${medicine.strength}`,
-          `${haveIt.length === 1 ? '' : `Më e afërta: ${nearest.name}, `}${distanceLabel(distanceKm(coords, nearest))}, ${hoursOf(nearest).label}`,
-        ]}
-        action={{
-          label: `Rezervo te ${shortPharmacy(nearest.name)}`,
-          onPress: () => router.push({ pathname: '/patient/reserve', params: { medId: medicine.id, pharmacyId: nearest.id } }),
-        }} />
-    );
-  }
-  const { start, doctor } = focus.visit;
-  return (
-    <NowBlock title={start <= now ? 'Termini yt është tani' : `Termini në ${hhmm(start)}`}
-      lines={[`${doctor.name}, ${doctor.specialty.toLowerCase()}`, `${doctor.clinic}, ${distanceLabel(distanceKm(coords, doctor))}`]}
-      action={{ label: 'Rruga', icon: { ios: 'arrow.triangle.turn.up.right.diamond', md: 'directions' }, onPress: () => directions(doctor.clinic, doctor.address) }}
-      secondary={{ label: 'Telefono', icon: { ios: 'phone', md: 'call' }, onPress: () => call(doctor.phone) }} />
-  );
-}
-
 // ---------- search ----------
 
 function SearchResults({ term, onClear, onOpen }: { term: string; onClear: () => void; onOpen: (medicine: Medicine) => void }) {
   const { data, error, refresh } = useQuery(() => searchMedicines(term), [term]);
-  const saved = useSavedMedicines();
   if (!data) return error ? <ErrorState onRetry={() => void refresh()} /> : <LoadingRows leading="thumb" />;
   if (!data.length) {
     return (
@@ -216,10 +163,9 @@ function SearchResults({ term, onClear, onOpen }: { term: string; onClear: () =>
         <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`}
           meta={`${formLabel(medicine.form)}, ${rxLabel(medicine).toLowerCase()}`}
           status={medicine.pharmacyCount
-            ? <StatusText tone="ok" icon={null} label={boxes(medicine.pharmacyCount)} />
+            ? <StatusText tone="ok" icon={null} label={pharmaciesHaveIt(medicine.pharmacyCount)} />
             : <StatusText tone="neutral" label="S'ka tani, pyeti barnatoret" />}
-          onPress={() => onOpen(medicine)}
-          action={<SaveButton medId={medicine.id} name={medicine.name} saved={saved.ids.has(medicine.id)} />} />
+          chevron onPress={() => onOpen(medicine)} />
       ))}
     </Group>
   );
@@ -247,6 +193,7 @@ type Listed = { medicine: Medicine; count: number };
 function Medicines({ onOpen }: { onOpen: (medicine: Medicine) => void }) {
   const saved = useSavedMedicines();
   const savedIds = saved.items.slice(0, ROWS).map((item) => item.medId);
+  const clear = useMutation(clearRecentSearches);
   const { data, error, refresh } = useQuery(async () => {
     const list = async (ids: string[]): Promise<Listed[]> => (await Promise.all(ids.map(async (id) => {
       const [medicine, found] = await Promise.all([getMedicine(id).catch(() => null), pharmaciesWithMedicine(id).catch(() => [])]);
@@ -264,24 +211,28 @@ function Medicines({ onOpen }: { onOpen: (medicine: Medicine) => void }) {
   }, [savedIds.join()]);
 
   if (!data) return error ? <ErrorState title="Barnat nuk u ngarkuan" onRetry={() => void refresh()} /> : <Section title="Barnat"><LoadingRows count={ROWS} leading="thumb" /></Section>;
+  const clearFailed = clear.failure ? <Notice tone="error" text="Kërkimet nuk u fshinë. Provo përsëri." /> : null;
   const fresh = data.recent.filter(({ medicine }) => !data.mine.some((item) => item.medicine.id === medicine.id));
   return (
     <>
-      <MedicineList title="Kërkuar së fundi" items={fresh} onOpen={onOpen} />
-      <MedicineList title="Të ruajturat" items={data.mine} onOpen={onOpen} all={saved.items.length > ROWS ? '/patient/mine' : undefined} />
+      <MedicineList title="Kërkuar së fundi" items={fresh} onOpen={onOpen}
+        right={<Button label="Pastro" variant="text" tone="neutral" size="small" accessibilityLabel="Pastro kërkimet e fundit" busy={clear.pending} onPress={() => void clear.run()} />} />
+      {clearFailed}
+      <MedicineList title="Barnat e mia" items={data.mine} onOpen={onOpen}
+        right={saved.items.length > ROWS ? <Button label="Të gjitha" variant="text" size="small" onPress={() => router.navigate('/patient/mine')} /> : undefined} />
       <MedicineList title="Kërkohen shpesh" items={data.common} onOpen={onOpen} />
     </>
   );
 }
 
-function MedicineList({ title, items, onOpen, all }: { title: string; items: Listed[]; onOpen: (medicine: Medicine) => void; all?: Href }) {
+function MedicineList({ title, items, onOpen, right }: { title: string; items: Listed[]; onOpen: (medicine: Medicine) => void; right?: ReactNode }) {
   if (!items.length) return null;
   return (
-    <Section title={title} right={all ? <Button label="Të gjitha" variant="text" size="small" onPress={() => router.navigate(all)} /> : undefined}>
+    <Section title={title} right={right}>
       <Group>
         {items.map(({ medicine, count }) => (
           <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`}
-            meta={`${formLabel(medicine.form)}, ${boxes(count)}`} chevron onPress={() => onOpen(medicine)} />
+            meta={`${formLabel(medicine.form)}, ${pharmaciesHaveIt(count)}`} chevron onPress={() => onOpen(medicine)} />
         ))}
       </Group>
     </Section>
@@ -305,8 +256,8 @@ function OnDuty({ coords, now }: { coords: Coords; now: number }) {
 
 function DutyRow({ pharmacy, coords, now }: { pharmacy: Pharmacy; coords: Coords; now: number }) {
   return (
-    <Row title={pharmacy.name} accessibilityHint="Hap rrugën" onPress={() => directions(pharmacy.name, pharmacy.address)}
-      meta={[pharmacy.address, `${distanceLabel(distanceKm(coords, pharmacy))}, ${openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty).label}`]}
+    <Row title={pharmacy.name} onPress={() => router.push({ pathname: '/patient/pharmacy/[id]', params: { id: pharmacy.id } })}
+      meta={[pharmacy.address, pharmacyLine(pharmacy, coords, now)]}
       action={<Button label="Telefono" variant="soft" size="small" icon={{ ios: 'phone', md: 'call' }}
         accessibilityLabel={`Telefono ${pharmacy.name}`} onPress={() => call(pharmacy.phone)} />} />
   );

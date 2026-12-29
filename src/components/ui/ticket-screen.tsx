@@ -75,7 +75,7 @@ type Ticket = {
   offers?: Offer[];
   /** This same pharmacy, when it still has a free box (after `expired`). */
   again?: Offer;
-  /** The medicine is in "Të ruajturat". */
+  /** The medicine is in "Barnat e mia". */
   saved?: boolean;
   /** What is running: the pharmacy being reserved, `cancel` or `save`. */
   busy?: string;
@@ -313,7 +313,7 @@ function Picked({ medicine, saved, busy, onSave }: Ticket) {
   return (
     <>
       <MedicineBand medicine={medicine} />
-      {saved ? <Text style={st.text}>{'E ke te “Të ruajturat”, që ta gjesh me një prekje herën tjetër.'}</Text> : (
+      {saved ? <Text style={st.text}>{'E ke te “Barnat e mia”, që ta gjesh me një prekje herën tjetër.'}</Text> : (
         <Section title="E merr çdo muaj?" style={styles.section}>
           <Text style={[st.text, styles.saveText]}>Ruaje, që ta gjesh me një prekje herën tjetër. Mund të të njoftojmë edhe kur mungon dhe kthehet në stok.</Text>
           <Button label="Ruaje barin" variant="green" busy={busy === 'save'} onPress={onSave} />

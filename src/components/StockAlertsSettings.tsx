@@ -1,20 +1,18 @@
 // The Profile setting "Njoftimet për barnat e ruajtura". OFF until the patient turns it on; turning it on also asks the
-// phone for permission (once). The per-medicine switches in "Të ruajturat" only count while this one is on.
+// phone for permission (once). The per-medicine switches on the medicine pages only count while this one is on.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 
-import { SwitchRow } from '@/components/SwitchRow';
-import { Card, Chip, Muted, Notice } from '@/components/ui';
+import { Footnote, Meta, Notice, Segmented, SwitchRow } from '@/components/ui';
 import { ALERT_RADIUS_OPTIONS, setMedicineAlerts } from '@/data/api';
 import { alertPermission, openAlertSettings, type AlertPermissionState } from '@/lib/alertPush';
 import {
   alertPoint, allowPhoneAlerts, canAskForAlerts, turnOnMedicineAlerts, useMedicineAlerts,
 } from '@/lib/medicineAlerts';
 import { useLocation } from '@/lib/useLocation';
-import { makeStyles, space, type } from '@/theme';
+import { space } from '@/theme';
 
 export function StockAlertsSettings() {
-  const st = useStyles();
   const { settings, loaded } = useMedicineAlerts();
   const place = useLocation();
   const [permission, setPermission] = useState<AlertPermissionState>({ status: 'undetermined', canAskAgain: true });
@@ -66,25 +64,24 @@ export function StockAlertsSettings() {
 
   const web = Platform.OS === 'web';
   return (
-    <Card style={st.card}>
+    <View style={styles.all}>
       <SwitchRow
-        label="Njoftimet për barnat e ruajtura"
-        hint="Të njoftojmë kur një bar i ruajtur ka në stok në një barnatore afër teje."
+        title="Njoftimet për barnat e mia"
+        meta="Kur një bar që e ke ruajtur vjen në një barnatore afër teje"
         value={settings.enabled}
         disabled={!loaded}
         onChange={(next) => void toggle(next)} />
       {settings.enabled ? (
         <>
-          <Text style={st.label} maxFontSizeMultiplier={1.4}>Barnatoret brenda</Text>
-          <View style={st.chips}>
-            {ALERT_RADIUS_OPTIONS.map((km) => (
-              <Chip key={km} label={`${km} km`} active={settings.radiusKm === km} onPress={() => void setRadius(km)} />
-            ))}
+          <View style={styles.radius}>
+            <Meta>Sa larg?</Meta>
+            <Segmented accessibilityLabel="Sa larg?" values={ALERT_RADIUS_OPTIONS.map((km) => `${km} km`)}
+              index={ALERT_RADIUS_OPTIONS.indexOf(settings.radiusKm)} onChange={(index) => void setRadius(ALERT_RADIUS_OPTIONS[index])} />
           </View>
-          <Muted>
-            Njoftimi vjen vetëm për barnat që ke ndezur çelësin “Më njofto kur ka në stok”, jo më shumë se një herë në ditë për secilën barnatore.
-          </Muted>
-          {place.source === 'fallback' ? <Muted>S’e dimë ku je, prandaj po përdorim qendrën e Mitrovicës.</Muted> : null}
+          <Footnote>
+            {`Vetëm për barnat ku e ke ndezur “Më njofto kur ka në stok”, më së shumti një herë në ditë për barnatore.${
+              place.source === 'fallback' ? ' Largësia matet nga qendra e Mitrovicës.' : ''}`}
+          </Footnote>
           {permission.status === 'denied' && canAskForAlerts(permission) ? (
             <Notice tone="warn"
               text="Telefoni s’i ka lejuar ende njoftimet për Mjekun. Njoftimet shfaqen vetëm te Njoftimet në aplikacion."
@@ -105,12 +102,11 @@ export function StockAlertsSettings() {
         </>
       ) : null}
       {failed ? <Notice tone="error" text="Nuk u ruajt. Provo përsëri." /> : null}
-    </Card>
+    </View>
   );
 }
 
-const useStyles = makeStyles((c) => StyleSheet.create({
-  card: { gap: space[12] },
-  label: { ...type.meta, color: c.muted, fontWeight: '600' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-}));
+const styles = StyleSheet.create({
+  all: { gap: space[12] },
+  radius: { gap: space[8] },
+});

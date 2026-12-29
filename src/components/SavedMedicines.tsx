@@ -1,126 +1,104 @@
-// "Të ruajturat": the medicines a patient saved, each with live availability near them and a one-tap Rezervo.
+// "Barnat e mia": the medicines a patient saved, as rows in "Të miat", and what can be set for one of them on its own page.
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { useAccountScreen } from '@/auth/gate';
+import { openMedicinePage } from '@/components/patient/focus';
+import { pharmacyNow } from '@/components/patient/words';
 import { SaveButton } from '@/components/SaveButton';
-import { SwitchRow } from '@/components/SwitchRow';
-import { Button, Card, Chip, LinkText, MedLabel, Notice, SectionTitle, Skeleton } from '@/components/ui';
-import { getMedicine, pharmaciesWithMedicine, rxStatus, setSavedNotify, type SavedMedicine } from '@/data/api';
-import { km } from '@/lib/format';
+import { distanceLabel, ErrorState, FormIcon, Group, LoadingRows, Meta, Notice, Row, Section, StatusText, SwitchRow } from '@/components/ui';
+import { getMedicine, pharmaciesWithMedicine, setSavedMedicine, setSavedNotify, type Medicine, type SavedMedicine } from '@/data/api';
+import { alertPermission } from '@/lib/alertPush';
+import { haptic } from '@/lib/haptics';
 import { distanceKm, sortByDistance } from '@/lib/location';
-import { useMedicineAlerts } from '@/lib/medicineAlerts';
-import { useQuery } from '@/lib/useApi';
+import { turnOnMedicineAlerts, useMedicineAlerts } from '@/lib/medicineAlerts';
+import { reminderLabel } from '@/lib/reminders';
+import { useSavedMedicines } from '@/lib/saved';
+import { useMutation, useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
-import { makeStyles, space, useColors } from '@/theme';
-
-const openInfo = (id: string) => router.push({ pathname: '/patient/medicine-info', params: { id } });
-
-/** "Ka në 3 barnatore afër · më e afërta 0,3 km", or why there is nothing to reserve. */
-export function availabilityLine(near: { km: number }[], elsewhere: number): string {
-  if (near.length) {
-    const count = near.length === 1 ? '1 barnatore' : `${near.length} barnatore`;
-    return `Ka në ${count} afër · më e afërta ${km(near[0].km)}`;
-  }
-  return elsewhere > 0 ? 'Ka vetëm larg teje' : "S'ka në stok afër tani";
-}
+import { useNow } from '@/lib/useNow';
+import { useReminders } from '@/lib/useReminders';
+import { space } from '@/theme';
 
 export function SavedMedicinesSection({ items }: { items: SavedMedicine[] }) {
-  const { settings } = useMedicineAlerts();
+  const { coords } = useLocation();
+  const now = useNow();
+  const { data, failure, retry } = useQuery(async () => (await Promise.all(items.map(async ({ medId }) => {
+    const [medicine, found] = await Promise.all([getMedicine(medId), pharmaciesWithMedicine(medId)]);
+    return medicine ? [{ medicine, found }] : [];
+  }))).flat(), [items.map((item) => item.medId).join()]);
   if (!items.length) return null;
   return (
-    <>
-      <SectionTitle>Të ruajturat</SectionTitle>
-      {items.map((item) => (
-        <SavedCard key={item.medId} item={item} radiusKm={settings.radiusKm} alertsOn={settings.enabled} />
-      ))}
-    </>
-  );
-}
-
-function SavedCard({ item, radiusKm, alertsOn }: { item: SavedMedicine; radiusKm: number; alertsOn: boolean }) {
-  const c = useColors();
-  const st = useStyles();
-  const { coords } = useLocation();
-  const openAccountScreen = useAccountScreen();
-  const { data } = useQuery(async () => {
-    const [medicine, found] = await Promise.all([getMedicine(item.medId), pharmaciesWithMedicine(item.medId)]);
-    return { medicine, found };
-  }, [item.medId]);
-  // The switch moves at once and goes back when the save fails. `base` is what the server said when it was tapped:
-  // once the server's value changes, the server's value wins.
-  const [asked, setAsked] = useState<{ value: boolean; base: boolean }>();
-  const [notifyFailed, setNotifyFailed] = useState(false);
-  const notifyShown = asked && asked.base === item.notify ? asked.value : item.notify;
-  const changeNotify = async (next: boolean) => {
-    setNotifyFailed(false);
-    setAsked({ value: next, base: item.notify });
-    try {
-      if (await setSavedNotify(item.medId, next) !== 'ok') throw new Error('not-saved');
-    } catch {
-      setAsked(undefined);
-      setNotifyFailed(true);
-    }
-  };
-
-  if (!data) return <Skeleton lines={2} />;
-  const { medicine, found } = data;
-  if (!medicine) return null;
-  const sorted = sortByDistance(found, coords, (line) => line.pharmacy)
-    .map((line) => ({ line, km: distanceKm(coords, line.pharmacy) }));
-  const near = sorted.filter((entry) => entry.km <= radiusKm);
-  const nearest = near[0]?.line.pharmacy;
-
-  return (
-    <Card style={st.card}>
-      <MedLabel name={medicine.name} strength={medicine.strength} form={medicine.form} rx={rxStatus(medicine) === 'yes'}
-        stripe={near.length ? c.green : c.grey}
-        note={[
-          availabilityLine(near, sorted.length),
-          rxStatus(medicine) === 'unknown' ? 'recetë: pyet farmacistin' : null,
-        ].filter(Boolean).join(' · ')}
-        onPress={() => openInfo(medicine.id)}
-        action={<SaveButton medId={medicine.id} name={medicine.name} saved />} />
-      {nearest ? (
-        <Button label={`Rezervo te ${nearest.name}`} variant="green" small
-          onPress={() => openAccountScreen('reserve', { pathname: '/patient/reserve', params: { medId: medicine.id, pharmacyId: nearest.id } })} />
-      ) : null}
-      <SwitchRow
-        label="Më njofto kur ka në stok"
-        hint={alertsOn ? undefined : 'Ndiz njoftimet për barnat e ruajtura te Profili për ta përdorur.'}
-        value={notifyShown}
-        onChange={(next) => void changeNotify(next)} />
-      {notifyFailed ? <Notice tone="error" text="Nuk u ruajt. Provo përsëri." /> : null}
-      {alertsOn ? null : (
-        <LinkText label="Hap Profilin" onPress={() => router.navigate('/patient/profile')} />
+    <Section title="Barnat e mia">
+      {!data ? (failure ? <ErrorState text={failure.message} onRetry={() => void retry()} /> : <LoadingRows count={items.length} leading="thumb" />) : (
+        <Group>
+          {data.map(({ medicine, found }) => {
+            const [nearest] = sortByDistance(found.filter((line) => pharmacyNow(line.pharmacy, now).open), coords, (line) => line.pharmacy);
+            return (
+              <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`} chevron
+                onPress={() => openMedicinePage(medicine.id)}
+                meta={nearest ? `${nearest.pharmacy.name}, ${distanceLabel(distanceKm(coords, nearest.pharmacy))}` : undefined}
+                status={nearest ? <StatusText tone="ok" icon={null} label="Ka në stok" />
+                  : <StatusText tone="neutral" label={found.length ? 'Barnatoret që e kanë janë mbyllur' : "S'ka tani, pyeti barnatoret"} />} />
+            );
+          })}
+        </Group>
       )}
-    </Card>
+    </Section>
   );
 }
 
-/** A row of chips on the home screen: one tap opens the medicine's sheet, with availability and Rezervo. */
-export function SavedChips({ items }: { items: SavedMedicine[] }) {
-  const st = useStyles();
-  const { data } = useQuery(
-    async () => Promise.all(items.map(async (item) => getMedicine(item.medId))),
-    [items.map((item) => item.medId).join(',')],
-  );
-  const medicines = (data ?? []).filter((medicine) => !!medicine);
-  if (!medicines.length) return null;
+/** At the end of a medicine's page: save it, or what a saved one can do. */
+export function MyMedicine({ medicine, available }: { medicine: Medicine; /** An open pharmacy has it now. */ available: boolean }) {
+  const saved = useSavedMedicines();
+  const item = saved.items.find((entry) => entry.medId === medicine.id);
+  if (!saved.loaded) return null;
+  if (item) return <SavedOptions medicine={medicine} item={item} available={available} />;
   return (
-    <>
-      <SectionTitle right={<LinkText label="Të gjitha" onPress={() => router.navigate('/patient/mine')} />}>Të ruajturat</SectionTitle>
-      <View style={st.chips}>
-        {medicines.map((medicine) => (
-          <Chip key={medicine.id} label={medicine.name} onPress={() => openInfo(medicine.id)} />
-        ))}
-      </View>
-    </>
+    <Section title="E merr çdo muaj?">
+      <Meta style={styles.why}>Ruaje: e gjen me një prekje, dhe telefoni mund të të kujtojë ta marrësh.</Meta>
+      <SaveButton medId={medicine.id} name={medicine.name} saved={false} />
+    </Section>
   );
 }
 
-const useStyles = makeStyles(() => StyleSheet.create({
-  card: { gap: space[12] },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-}));
+function SavedOptions({ medicine, item, available }: { medicine: Medicine; item: SavedMedicine; available: boolean }) {
+  const place = useLocation();
+  const { settings } = useMedicineAlerts();
+  const mine = useReminders().filter((reminder) => reminder.medId === medicine.id);
+  const removal = useMutation(setSavedMedicine);
+  // The switch moves at once and goes back when the save fails.
+  const [asked, setAsked] = useState<boolean>();
+  const notify = useMutation(async (on: boolean) => {
+    // One switch does everything: it also turns on the account's setting (Profili) and asks the phone, once.
+    if (on && !settings.enabled && !(await turnOnMedicineAlerts(settings.radiusKm, place, await alertPermission())).saved) return 'not-allowed';
+    return setSavedNotify(medicine.id, on);
+  });
+  const on = asked ?? (item.notify && settings.enabled);
+  const remind = (id?: string) => router.push({ pathname: '/patient/reminder', params: { medId: medicine.id, ...(id ? { id } : {}) } });
+  return (
+    <Section title="Bari yt">
+      <Group>
+        <SwitchRow title="Më njofto kur ka në stok" value={on}
+          meta={available ? `Kur mungon dhe kthehet, brenda ${settings.radiusKm} km` : `Sapo ta ketë një barnatore brenda ${settings.radiusKm} km`}
+          onChange={(next) => {
+            setAsked(next);
+            void notify.run(next).then(() => setAsked(undefined));
+          }} />
+        {mine.map((reminder) => (
+          <Row key={reminder.id} title={reminder.paused ? 'Kujtesa, e pauzuar' : 'Kujtesa'} meta={reminderLabel(reminder)} chevron onPress={() => remind(reminder.id)} />
+        ))}
+        {mine.length ? null : <Row title="Më kujto ta marr" meta="Zgjidh orët dhe ditët" chevron onPress={() => remind()} />}
+        <Row title="Hiqe nga barnat e mia" quiet busy={removal.pending}
+          onPress={() => void removal.run(medicine.id, false).then((result) => {
+            if (result.ok) haptic.light();
+          })} />
+      </Group>
+      {notify.failure || removal.failure ? (
+        <View style={styles.why}><Notice tone="error" text="Nuk u ruajt. Provo përsëri." /></View>
+      ) : null}
+    </Section>
+  );
+}
+
+const styles = StyleSheet.create({ why: { marginBottom: space[12] } });
