@@ -4,7 +4,6 @@ import { Children, createContext, use, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Switch,
   Text,
@@ -18,7 +17,7 @@ import {
 import { haptic } from '@/lib/haptics';
 import { makeStyles, space, sys, type, useColors } from '@/theme';
 import { Icon } from './icon';
-import { RowHighlight, useRowHighlight } from './press';
+import { Pressable, RowHighlight, useRowHighlight } from './press';
 import { Footnote, SCREEN_GAP, SectionHeading } from './text';
 
 // ---------- containers ----------

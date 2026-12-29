@@ -2,10 +2,11 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ErrorState, LoadingRows, Meta, Notice } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import type { LicenseFile } from '@/data/api';
 import { makeStyles, radius, space, useColors } from '@/theme';
 

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/Field';
 import { closePharmacyScreen, usePharmacyWork } from '@/components/PharmacyActions';
 import { hoursText, parseHours, shiftTime, type OpeningHours } from '@/components/pharmacy/logic';
 import { showToast } from '@/components/Toast';
 import { Button, ErrorState, Group, Icon, LoadingRows, Meta, Notice, Row, Screen, Section, SwitchRow } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import { getPharmacy, updatePharmacyContact, validPhone, type Pharmacy } from '@/data/api';
 import { minutesLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
