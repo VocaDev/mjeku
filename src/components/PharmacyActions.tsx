@@ -7,7 +7,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
-import { requestKey, reservationKey, stockKey, together } from '@/components/pharmacy/logic';
+import { requestKey, reservationKey, stockKey, stockUnsure, together } from '@/components/pharmacy/logic';
 import { flushToasts, showToast } from '@/components/Toast';
 import { FormIcon, formLabel, Meta } from '@/components/ui';
 import {
@@ -33,7 +33,9 @@ export const boxes = (n: number) => `${n} kuti`;
 type Saved = { ok: true } | { ok: false; message: string; code?: Failure['code'] };
 /** Why something was not saved. `gone`: it left the list meanwhile, so nothing on the screen can say it. */
 type Refused = { message: string; gone?: boolean };
-type StockSaved = { ok: true; qty: number } | { ok: false; message: string };
+/** `unsure`: the answer was lost, so it may be saved. `qty` is what the server has since, missing until it could be read. */
+type StockSaved = { ok: true; qty: number } | { ok: false; message: string; unsure?: { qty?: number } };
+const isLost = ({ code }: Failure) => code === 'network' || code === 'unknown';
 /** Taps on − and + that belong together: one write, one line in the history. */
 type StepBurst = { line: StockLine; delta: number; timer: ReturnType<typeof setTimeout> };
 
@@ -68,7 +70,14 @@ function usePharmacyState() {
   const jobs = useRef(new Map<string, Promise<unknown>>());
   const bursts = useRef(new Map<string, StepBurst>());
   const shown = useRef(new Map<string, number>());
+  /**
+   * Medicines whose last change got no answer, and whose quantity could not be read since; the value is the quantity
+   * from before. Boxes are added to what the server has, so nothing more is added until it is read.
+   */
+  const unread = useRef(new Map<string, number | undefined>());
   const learned = useRef(new Map<string, Medicine>());
+  const latestStock = useRef(stock.data);
+  useEffect(() => { latestStock.current = stock.data; }, [stock.data]);
   const mounted = useRef(true);
   const path = usePathname();
   const at = useRef(path);
@@ -180,7 +189,7 @@ function usePharmacyState() {
     return track(reservationKey(r.id), async () => {
       const result = await attempt(() => handOverReservation(r.id, code));
       let message = result.ok ? undefined : result.message;
-      if (!result.ok && (result.code === 'network' || result.code === 'unknown')) {
+      if (!result.ok && isLost(result)) {
         // The answer was lost, not always the handover: never let the same box be given twice.
         const latest = await getReservation(r.id).catch(() => null);
         if (latest?.status === 'picked') message = undefined;
@@ -207,11 +216,41 @@ function usePharmacyState() {
     setDrafts(Object.fromEntries(shown.current));
   }
 
+  /** What the server has now, or undefined when it can't be asked. */
+  async function readQty(medId: string): Promise<number | undefined> {
+    try {
+      return (await getStock(phId)).find((line) => line.medicine.id === medId)?.qty ?? 0;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** After a lost answer: reads the quantity, so that the person sees it before trying again. */
+  async function afterLost(medId: string, before: number | undefined) {
+    const qty = await readQty(medId);
+    if (qty === undefined) unread.current.set(medId, before);
+    else unread.current.delete(medId);
+    return { ok: false as const, message: stockUnsure(before, qty), unsure: { qty } };
+  }
+
+  /** Asks again for the quantity that could not be read after a lost answer. */
+  function checkStock(medicine: Medicine): Promise<StockSaved> {
+    return track(stockKey(medicine.id), async () => {
+      const result = await afterLost(medicine.id, unread.current.get(medicine.id));
+      await reread(stock.refresh);
+      return result;
+    });
+  }
+
   /** − or +. It is shown at once and added to what the server has, so two people never overwrite each other. */
   function stepStock(line: StockLine, delta: number) {
     const { id } = line.medicine;
     const before = shown.current.get(id) ?? line.qty;
     if (before + delta < line.held) return;
+    if (unread.current.has(id)) {
+      void checkStock(line.medicine).then((result) => { if (!result.ok) fail(stockKey(id), result.message); });
+      return;
+    }
     const burst = bursts.current.get(id);
     if (burst) clearTimeout(burst.timer);
     setProblem(stockKey(id));
@@ -232,12 +271,19 @@ function usePharmacyState() {
     const expected = shown.current.get(id);
     const key = stockKey(id);
     await track(key, async () => {
-      const result = await attempt(() => adjustStock(phId, id, delta, user.name));
+      // The change before this one got no answer, and the quantity is still not known.
+      const blocked = unread.current.has(id);
+      const result = blocked ? undefined : await attempt(() => adjustStock(phId, id, delta, user.name));
+      const lost = !result ? await afterLost(id, unread.current.get(id))
+        : !result.ok && isLost(result) ? await afterLost(id, expected === undefined ? undefined : expected - delta) : undefined;
       await reread(stock.refresh);
       // More taps came meanwhile: their number stays on the screen until they are written too.
       if (!bursts.current.has(id)) show(id);
-      if (!result.ok) {
-        const message = `${delta > 0 ? 'Shtimi' : 'Ulja'} prej ${boxes(Math.abs(delta))} nuk u ruajt. ${result.message}`;
+      // The quantity the person asked for is there: only the answer was lost.
+      if (lost && !blocked && lost.unsure.qty === expected) return;
+      if (lost || !result?.ok) {
+        const message = lost?.message
+          ?? `${delta > 0 ? 'Shtimi' : 'Ulja'} prej ${boxes(Math.abs(delta))} nuk u ruajt. ${result?.ok === false ? result.message : ''}`;
         fail(key, message);
         if (!seenIn('/pharmacy/stock')) showToast({ message: `${medicineTitle(medicine)}: ${message}`, duration: 8000 });
       } else if (typeof result.value === 'number' && !bursts.current.has(id) && result.value !== expected) {
@@ -246,13 +292,28 @@ function usePharmacyState() {
     });
   }
 
+  /** `expected` is the quantity to end with. Without it boxes are added, so a lost answer is never simply tried again. */
   function writeStock(medicine: Medicine, write: () => Promise<number>, expected?: number): Promise<StockSaved> {
     const key = stockKey(medicine.id);
     setProblem(key);
     // Taps that still wait belong to the quantity from before.
     void writeSteps(medicine.id);
     return track(key, async () => {
-      const result = await attempt(write);
+      const before = latestStock.current && (latestStock.current.find((line) => line.medicine.id === medicine.id)?.qty ?? 0);
+      const blocked = expected === undefined && unread.current.has(medicine.id);
+      const result = blocked ? undefined : await attempt(write);
+      if (!result || (!result.ok && isLost(result))) {
+        const lost = await afterLost(medicine.id, blocked ? unread.current.get(medicine.id) : before);
+        await reread(stock.refresh);
+        // A counted quantity that is there now was saved: only the answer was lost.
+        if (expected !== undefined && lost.unsure.qty === expected) {
+          haptic.success();
+          return { ok: true, qty: expected };
+        }
+        haptic.error();
+        return lost;
+      }
+      if (result.ok) unread.current.delete(medicine.id);
       await reread(stock.refresh);
       if (!result.ok) {
         haptic.error();
@@ -312,7 +373,7 @@ function usePharmacyState() {
 
   return {
     phId, requests, reservations, stock, saving, problems, drafts, answer, confirm, refuse, handOver, stepStock, countStock,
-    receiveStock, findBarcode, learnBarcode, finishWork,
+    receiveStock, checkStock, findBarcode, learnBarcode, finishWork,
   };
 }
 

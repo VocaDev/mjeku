@@ -88,21 +88,25 @@ export default function Receive() {
 function AmountForm({ medicine, newBarcode, onSaved, onCancel }: {
   medicine: Medicine; newBarcode?: string; onSaved: (entry: Omit<Received, 'id'>) => void; onCancel: () => void;
 }) {
-  const { receiveStock, learnBarcode } = usePharmacyWork();
+  const { receiveStock, checkStock, learnBarcode } = usePharmacyWork();
   const line = useStockLine(medicine);
   const [typed, setTyped] = useState<number>();
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string>();
+  /** The answer was lost: the boxes may be in already. `qty` is missing until the stock could be read. */
+  const [unsure, setUnsure] = useState<{ qty?: number }>();
   const amount = typed ?? 0;
+  const unread = !!unsure && unsure.qty === undefined;
 
   const save = async () => {
     if (saving || !amount) return;
     setSaving(true);
     setFailure(undefined);
-    const result = await receiveStock(medicine, amount);
+    const result = await (unread ? checkStock(medicine) : receiveStock(medicine, amount));
     if (!result.ok) {
       setSaving(false);
       setFailure(result.message);
+      setUnsure(result.unsure);
       return;
     }
     // The boxes are in. Whether the barcode was kept is only worth a line in the list.
@@ -115,34 +119,48 @@ function AmountForm({ medicine, newBarcode, onSaved, onCancel }: {
       <PharmacyMedicine medicine={medicine} note={`Tani ${boxes(line?.qty ?? 0)}`} />
       {newBarcode ? <Body>{`Barkodi ${newBarcode} do të ruhet për këtë bar.`}</Body> : null}
       <View style={{ flexGrow: 1 }} />
-      <QuantityPad typed={typed} quick disabled={saving} onChange={(next) => { setTyped(next); setFailure(undefined); }} />
+      <QuantityPad typed={typed} quick disabled={saving} onChange={(next) => {
+        setTyped(next);
+        if (unread) return;
+        setFailure(undefined);
+        setUnsure(undefined);
+      }} />
       {failure ? <Notice tone="error" text={failure} /> : null}
-      <Button label={amount ? `Shto ${boxes(amount)}` : 'Shkruaj sa kuti erdhën'} variant="green" busy={saving} disabled={!amount} onPress={() => void save()} />
+      <Button label={unread ? 'Kontrollo stokun' : !amount ? 'Shkruaj sa kuti erdhën' : `Shto ${unsure ? 'përsëri ' : ''}${boxes(amount)}`} variant="green"
+        busy={saving} disabled={!amount} onPress={() => void save()} />
+      {unsure?.qty !== undefined ? (
+        <Button label="Janë shtuar, vazhdo" variant="tonal" disabled={saving} onPress={() => onSaved({ medicine, amount, total: unsure.qty ?? 0 })} />
+      ) : null}
       <Button label="Anulo" variant="tonal" disabled={saving} onPress={onCancel} />
     </>
   );
 }
 
 function ReceivedRow({ entry: { medicine, amount, total, unsaved }, onUndone }: { entry: Received; onUndone: () => void }) {
-  const { receiveStock } = usePharmacyWork();
+  const { receiveStock, checkStock } = usePharmacyWork();
   // What the shelf holds now: the same medicine can be received twice, or taken back.
   const line = useStockLine(medicine);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string>();
+  const [unsure, setUnsure] = useState<{ qty?: number }>();
+  const unread = !!unsure && unsure.qty === undefined;
   const undo = async () => {
     setBusy(true);
     setFailure(undefined);
-    const result = await receiveStock(medicine, -amount);
+    const result = await (unread ? checkStock(medicine) : receiveStock(medicine, -amount));
     if (result.ok) return onUndone();
     setBusy(false);
     setFailure(result.message);
+    setUnsure(result.unsure);
   };
   return (
     <Row leading={<FormIcon form={medicine.form} />} title={medicineTitle(medicine)}
       meta={[`Tani ${boxes(line?.qty ?? total)}`, unsaved ? 'Barkodin e mban mend vetëm ky telefon' : undefined]}
       status={<StatusText tone="ok" label={`+${boxes(amount)}`} icon={null} />}
-      action={<Button label="Hiqe" accessibilityLabel={`Hiqe pranimin e ${medicineTitle(medicine)}`} variant="soft" tone="neutral" size="small" busy={busy} onPress={() => void undo()} />}
-      footer={failure ? <Notice tone="error" text={failure} /> : undefined} />
+      action={<Button label={unread ? 'Kontrollo' : 'Hiqe'} accessibilityLabel={`${unread ? 'Kontrollo stokun e' : 'Hiqe pranimin e'} ${medicineTitle(medicine)}`} variant="soft" tone="neutral" size="small" busy={busy} onPress={() => void undo()} />}
+      footer={failure ? (
+        <Notice tone="error" text={failure} {...(unsure?.qty !== undefined ? { actionLabel: 'Janë hequr, mbylle', onAction: onUndone } : {})} />
+      ) : undefined} />
   );
 }
 

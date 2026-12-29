@@ -25,6 +25,13 @@ export const answerSoon = (r: { createdAt: number }, now: number) => answerBy(r)
 /** "500 mg", "20 tableta" and "Liridon K." stay on one line, also with large text. */
 export const together = (text: string) => text.replace(/(\d) (?=\p{L})| (?=\p{Lu}\.)/gu, '$1\u00a0');
 
+/** After a change to the stock whose answer never came: what the person needs before deciding whether to do it again. */
+export function stockUnsure(before: number | undefined, now: number | undefined): string {
+  const lost = 'Lidhja u ndërpre dhe nuk dihet nëse u ruajt.';
+  if (now === undefined) return `${lost} Kontrollo stokun para se ta provosh përsëri.`;
+  return `${lost} ${before === undefined ? 'Tani' : `Para kësaj ishin ${before} kuti, tani`} në sistem janë ${now} kuti.`;
+}
+
 /** One thing that waits for an answer: a question ("A e keni?") or a new reservation. */
 export type Task =
   | { kind: 'question'; key: string; createdAt: number; request: PharmacyRequest }
