@@ -1,106 +1,166 @@
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { View } from 'react-native';
 
-import { TopTitle } from '@/components/nav';
 import { openStatus } from '@/components/hours';
-import { Collapse } from '@/components/motion';
 import { NotificationsButton } from '@/components/NotificationsButton';
-import { byExpiry, byOldest, PharmacyLabel, PharmacyMedicine, PharmacyReservationCard, requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
+import { answerBy, byOldest, pharmacyQueue, requestKey, type Task } from '@/components/pharmacy/logic';
+import { NewReservationRow, openHandover, openStockOf, QuestionRow, rxNote, waited } from '@/components/pharmacy/rows';
+import { boxes, medicineTitle, usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
+import {
+  Body, Button, CountRow, ErrorState, FormIcon, formLabel, Group, HeaderAction, LoadingRows, Meta, Notice, NowBlock, OfflineNote,
+  Row, Screen, Section, StatusText, Title, TopBar,
+} from '@/components/ui';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Body, Button, Empty, ErrorState, Icon, Muted, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
-import { getPharmacy, rxStatus } from '@/data/api';
-import { km, timeAgo } from '@/lib/format';
-import { useQuery } from '@/lib/useApi';
+import { getPharmacy, getPharmacySummary, type PharmacyRequest } from '@/data/api';
+import { hhmm, shortName } from '@/lib/format';
+import { useOnline, useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { sys, useColors } from '@/theme';
 
-export default function PharmacyDashboard() {
-  const c = useColors();
-  const { phId, requests, reservations, stock, answer } = usePharmacyWork();
+const scanIcon = { ios: 'qrcode.viewfinder', md: 'qr_code_scanner' } as const;
+
+export default function PharmacyToday() {
+  const { phId, requests, reservations } = usePharmacyWork();
   const pharmacy = useQuery(() => getPharmacy(phId), [phId]);
+  const summary = useQuery(() => getPharmacySummary(phId), [phId]);
+  const online = useOnline();
+  const now = useNow(15_000);
   const pending = usePendingKeys();
-  const now = useNow(30_000);
-  const refresh = () => Promise.all([pharmacy.refresh(), requests.refresh(), reservations.refresh(), stock.refresh()]);
-  const { refreshing, onRefresh } = useRefresh(refresh);
+  const all = [pharmacy, summary, requests, reservations];
+  const { refreshing, onRefresh } = useRefresh(() => Promise.all(all.map((query) => query.refresh())));
+
   const ph = pharmacy.data;
-  const fresh = (requests.data ?? []).filter((r) => !r.myAnswer).sort(byOldest);
-  const answered = requests.data?.filter((r) => r.myAnswer) ?? [];
-  const toConfirm = (reservations.data ?? []).filter((r) => r.status === 'pending').sort(byOldest);
-  const ready = (reservations.data ?? []).filter((r) => r.status === 'confirmed').sort(byExpiry);
-  const freshCount = fresh.filter((r) => !pending.has(requestKey(r.id))).length;
-  const confirmCount = toConfirm.filter((r) => !pending.has(reservationKey(r.id))).length;
-  const readyCount = ready.filter((r) => !pending.has(reservationKey(r.id))).length;
-  const outOfStock = stock.data?.filter((line) => line.qty === 0).length;
+  const loaded = requests.data && reservations.data ? { requests: requests.data, reservations: reservations.data } : undefined;
+  const failed = !loaded && (requests.error || reservations.error);
+  const stale = !online || all.some((query) => query.error && query.data !== undefined);
+  // What was just refused leaves the queue at once and comes back with "Zhbëj".
+  const queue = loaded ? pharmacyQueue(loaded.requests, loaded.reservations, now).filter((task) => !pending.has(task.key)) : [];
+  const [first, ...next] = queue;
+  const answered = loaded?.requests.filter((r) => r.myAnswer).sort(byOldest) ?? [];
+  const ready = loaded?.reservations.filter((r) => r.status === 'confirmed' && (r.expiresAt ?? Infinity) > now).length ?? 0;
   const hours = ph?.hours ? openStatus(ph.hours, new Date(now), ph.onDuty) : undefined;
-  const hoursLabel = hours?.known ? hours.label.charAt(0).toUpperCase() + hours.label.slice(1) : hours?.label;
-  const missing = [pharmacy, requests, reservations, stock].filter((query) => query.data === undefined);
-  const failed = missing.some((query) => query.error) || ph === null;
-  const openStock = () => router.navigate('/pharmacy/stock');
-  const hasQueue = freshCount + confirmCount + readyCount + answered.length > 0;
 
   return (
-    <Screen large refreshing={refreshing} onRefresh={onRefresh}>
-      <TopTitle title={ph?.name ?? 'Barnatorja'} right={<NotificationsButton />} />
-      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
-      {ph && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          {ph.onDuty && <Pill label="Kujdestare sot" color={c.greenText} bg={c.greenSoft} icon={{ ios: 'moon.fill', md: 'dark_mode' }} />}
-          {hoursLabel ? <Muted>{hoursLabel}</Muted> : null}
-        </View>
-      )}
-      {failed ? <ErrorState onRetry={onRefresh} /> : missing.length ? <><Skeleton /><Skeleton /></> : (
-        <Body>
-          <Text style={{ ...sys.bold }}>{freshCount}</Text>{freshCount === 1 ? ' kërkesë e re' : ' kërkesa të reja'}
-          {' · '}<Text style={{ ...sys.bold }}>{confirmCount}</Text> për ta konfirmuar
-          {' · '}<Text style={{ ...sys.bold }}>{outOfStock}</Text> pa stok
-        </Body>
-      )}
-
-      {freshCount > 0 && <SectionTitle>Kërkesa të reja</SectionTitle>}
-      {fresh.map((r) => (
-        <Collapse key={r.id} collapsed={pending.has(requestKey(r.id))}>
-          <PharmacyLabel stripe={c.amber}>
-            <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
-              <PharmacyMedicine medicine={r.medicine} />
-              {rxStatus(r.medicine) === 'yes' && <Pill label="Recetë" color={c.amberText} bg={c.amberSoft} />}
-              {rxStatus(r.medicine) === 'unknown' && <Pill label="Recetë?" color={c.muted} bg={c.card2} />}
-            </View>
-            <Muted>{[timeAgo(r.createdAt), km(r.km)].filter(Boolean).join(' · ')}</Muted>
-            <Muted style={r.inStock === 0 ? { color: c.amberText } : undefined}>
-              {r.inStock === 0 ? 'Sipas stokut: 0. Shiko raftin.' : 'Sipas stokut: ' + r.inStock + ' kuti.'}
-            </Muted>
-            <View style={{ flexDirection: 'row', gap: 12, marginTop: 8 }}>
-              <Button label="E kemi" variant="green" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => answer(r, 'has')} />
-              <Button label="Nuk e kemi" variant="ghost" style={{ flex: 1, paddingHorizontal: 8 }} onPress={() => answer(r, 'no')} />
-            </View>
-          </PharmacyLabel>
-        </Collapse>
-      ))}
-
-      {confirmCount > 0 && <SectionTitle>Për ta konfirmuar</SectionTitle>}
-      {toConfirm.map((r) => <PharmacyReservationCard key={r.id} reservation={r} now={now} />)}
-
-      {readyCount > 0 && <SectionTitle>Gati për marrje</SectionTitle>}
-      {ready.map((r) => <PharmacyReservationCard key={r.id} reservation={r} now={now} />)}
-
-      {answered.length > 0 && <SectionTitle>U përgjigjët</SectionTitle>}
-      {answered.map((r) => (
-        <PharmacyLabel key={r.id} stripe={r.myAnswer === 'has' ? c.green : c.field}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <PharmacyMedicine medicine={r.medicine} />
-            <Pill label={r.myAnswer === 'has' ? 'E kemi' : 'Nuk e kemi'}
-              color={r.myAnswer === 'has' ? c.greenText : c.muted} bg={r.myAnswer === 'has' ? c.greenSoft : c.card2} />
+    <Screen refreshing={refreshing} onRefresh={onRefresh}
+      bar={(
+        <TopBar title={ph?.name ?? 'Barnatorja'} right={(
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginRight: -12 }}>
+            <HeaderAction icon={scanIcon} label="Skano" accessibilityLabel="Skano QR-në e pacientit" onPress={() => openHandover()} />
+            <NotificationsButton />
           </View>
-        </PharmacyLabel>
-      ))}
-      {!missing.length && !failed && !hasQueue && (
-        <Empty title="Asgjë për momentin" text="Mbaje stokun të saktë që pacientët t'ju gjejnë."
-          actionLabel="Hap stokun" onAction={openStock} />
+        )} />
       )}
-      <Button label="Dorëzo me kod" variant={hasQueue ? 'ghost' : 'ink'} onPress={() => router.push('/pharmacy/handover')}
-        icon={<Icon ios="number" md="pin" size={20} color={hasQueue ? c.ink : c.paper} />} />
+      block={first ? <TaskBlock key={first.key} task={first} now={now} /> : null}>
+      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
+      {stale && loaded ? <OfflineNote onRetry={onRefresh} /> : null}
+      {!loaded ? (failed ? <ErrorState onRetry={onRefresh} busy={refreshing} /> : <LoadingRows leading="thumb" />) : (
+        <>
+          {first ? null : (
+            <View style={{ gap: 12 }}>
+              <Title>Askush nuk pret përgjigje</Title>
+              <Body>Pyetjet dhe rezervimet e reja dalin këtu.</Body>
+              <Button label="Dorëzo një rezervim" variant="green" icon={scanIcon} onPress={() => openHandover()} />
+            </View>
+          )}
+          {next.length ? (
+            <Section title="Pas kësaj" right={<Meta>{next.length === 1 ? '1 pret' : `${next.length} presin`}</Meta>}>
+              <Group>
+                {next.map((task) => task.kind === 'question'
+                  ? <QuestionRow key={task.key} request={task.request} now={now} />
+                  : <NewReservationRow key={task.key} reservation={task.reservation} now={now} named />)}
+              </Group>
+            </Section>
+          ) : null}
+          <Section title="Sot" right={hours ? <Meta>{hours.label}</Meta> : undefined}>
+            <Group>
+              <CountRow label="Gati për marrje" count={ready}
+                onPress={() => router.navigate({ pathname: '/pharmacy/reservations', params: { tab: 'ready' } })} />
+              {summary.data ? (
+                <>
+                  <CountRow label="Rezervime të reja" count={summary.data.toConfirm}
+                    onPress={() => router.navigate({ pathname: '/pharmacy/reservations', params: { tab: 'new' } })} />
+                  <CountRow label="Pa stok" count={summary.data.outOfStock} tone="low"
+                    onPress={() => router.navigate({ pathname: '/pharmacy/stock', params: { filter: 'out' } })} />
+                </>
+              ) : summary.error ? <Notice tone="error" text="Numrat e stokut nuk u ngarkuan." actionLabel="Provo përsëri" onAction={() => void summary.retry()} /> : null}
+            </Group>
+          </Section>
+          {answered.length ? (
+            <Section title="U përgjigjët">
+              <Group>{answered.map((r) => <AnsweredRow key={r.id} request={r} />)}</Group>
+            </Section>
+          ) : null}
+        </>
+      )}
     </Screen>
+  );
+}
+
+/** A tap meant for the task before it must not answer this one, which has just taken its place under the finger. */
+const SETTLE_MS = 450;
+
+function TaskBlock({ task, now }: { task: Task; now: number }) {
+  const { answer, confirm, refuse, saving, problems } = usePharmacyWork();
+  const [since] = useState(() => Date.now());
+  const guard = (act: () => void) => () => { if (Date.now() - since > SETTLE_MS) act(); };
+  const busy = saving.has(task.key);
+  const problem = problems[task.key];
+  const notice = problem ? <Notice tone="error" text={problem} /> : null;
+
+  if (task.kind === 'question') {
+    const { request: r } = task;
+    const name = medicineTitle(r.medicine);
+    return (
+      <NowBlock title={`A e keni ${r.medicine.name}?`} form={r.medicine.form}
+        lines={[
+          `${r.medicine.strength}, ${formLabel(r.medicine.form).toLowerCase()}`,
+          `${shortName(r.patientName)} pret prej ${waited(r.createdAt, now)}`,
+          r.inStock ? `Në sistem ${boxes(r.inStock)}` : 'Në sistem 0, shiko raftin',
+        ]}
+        action={{ label: 'E kemi', accessibilityLabel: `E kemi ${name}`, busy, onPress: guard(() => answer(r, 'has')) }}
+        secondary={{ label: 'Nuk e kemi', accessibilityLabel: `Nuk e kemi ${name}`, disabled: busy, onPress: guard(() => answer(r, 'no')) }}>
+        {notice}
+      </NowBlock>
+    );
+  }
+  const { reservation: r } = task;
+  const name = medicineTitle(r.medicine);
+  const empty = r.freeUnits < 1;
+  return (
+    <NowBlock kicker={`Rezervim, përgjigju deri në ${hhmm(answerBy(r))}`} title={name} form={r.medicine.form}
+      lines={[
+        [formLabel(r.medicine.form), rxNote(r.medicine)].filter(Boolean).join(', '),
+        `${shortName(r.patientName)} pret prej ${waited(r.createdAt, now)}`,
+        empty ? 'Asnjë kuti e lirë në sistem, shiko raftin' : `Në sistem ${boxes(r.freeUnits)} të lira`,
+      ]}
+      action={empty ? { label: 'Ndrysho stokun', busy, onPress: guard(() => openStockOf(r.medId)) }
+        : { label: 'Konfirmo', accessibilityLabel: `Konfirmo ${name}`, busy, onPress: guard(() => confirm(r)) }}
+      secondary={{ label: 'Refuzo', accessibilityLabel: `Refuzo ${name}`, disabled: busy, onPress: guard(() => refuse(r)) }}>
+      {notice}
+    </NowBlock>
+  );
+}
+
+/** An answer is sent at once, so a wrong one is corrected here while the question is open. */
+function AnsweredRow({ request: r }: { request: PharmacyRequest }) {
+  const { answer, saving, problems } = usePharmacyWork();
+  const [open, setOpen] = useState(false);
+  const key = requestKey(r.id);
+  const other = r.myAnswer === 'has' ? 'no' : 'has';
+  const label = { has: 'E kemi', no: 'Nuk e kemi' };
+  const hidden = usePendingKeys().has(key);
+  return (
+    <Row quiet leading={<FormIcon form={r.medicine.form} />} title={medicineTitle(r.medicine)} meta={shortName(r.patientName)}
+      trailing={r.myAnswer && !hidden ? <StatusText tone={r.myAnswer === 'has' ? 'ok' : 'neutral'} label={label[r.myAnswer]} icon={null} /> : undefined}
+      onPress={() => setOpen((was) => !was)} accessibilityHint={open ? 'Mbyll' : 'Ndrysho përgjigjen'}
+      footer={open || problems[key] ? (
+        <>
+          {problems[key] ? <Notice tone="error" text={problems[key]} /> : null}
+          {open ? <Button label={`Ndrysho në "${label[other]}"`} variant="tonal" size="small" busy={saving.has(key)}
+            onPress={() => { setOpen(false); answer(r, other); }} /> : null}
+        </>
+      ) : undefined} />
   );
 }

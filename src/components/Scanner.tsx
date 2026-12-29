@@ -9,7 +9,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/Field';
-import { Body, Button, ButtonPair, Ground, Notice, Title } from '@/components/ui';
+import { Body, Button, ButtonPair, Ground, Notice, StatusText, Title } from '@/components/ui';
 import { haptic } from '@/lib/haptics';
 import { palettes, radius, space, touch, type, useColors } from '@/theme';
 
@@ -28,6 +28,8 @@ export type ScannerProps = {
   onClose: () => void;
   /** The screen has its own keypad: "Shkruaj kodin" calls this instead of showing the built-in field. */
   onType?: () => void;
+  /** What the last scan did, when the scanner opens again for the next one: "U shtuan 20 kuti Paracetamol". */
+  done?: string;
 };
 
 const TYPES: Record<Mode, BarcodeType[]> = { qr: ['qr'], barcode: ['ean13', 'ean8', 'upc_a'] };
@@ -61,7 +63,7 @@ const normalize = (mode: Mode, text: string) => (mode === 'barcode' && /^\d{12}$
 /** A refused code is still in front of the camera: it is not read again for this long. */
 const REPEAT_MS = 4000;
 
-export function Scanner({ mode, onScan, onClose, onType }: ScannerProps) {
+export function Scanner({ mode, onScan, onClose, onType, done }: ScannerProps) {
   const reduced = useReducedMotion();
   // Browsers mostly can't read codes from a camera, so there the number is typed.
   const [typing, setTyping] = useState(Platform.OS === 'web');
@@ -106,15 +108,15 @@ export function Scanner({ mode, onScan, onClose, onType }: ScannerProps) {
         <Typed mode={mode} note={note} message={message} busy={busy} onClose={onClose} onSubmit={(text) => void submit(text, true)}
           onCamera={Platform.OS === 'web' || note ? undefined : () => { setMessage(undefined); setTyping(false); }} />
       ) : (
-        <Camera mode={mode} message={message} busy={busy} onClose={onClose} onText={(text) => void submit(text, false)}
+        <Camera mode={mode} done={done} message={message} busy={busy} onClose={onClose} onText={(text) => void submit(text, false)}
           onType={startTyping} />
       )}
     </Modal>
   );
 }
 
-function Camera({ mode, message, busy, onText, onType, onClose }: {
-  mode: Mode; message?: string; busy: boolean; onText: (text: string) => void; onType: (why?: string) => void; onClose: () => void;
+function Camera({ mode, done, message, busy, onText, onType, onClose }: {
+  mode: Mode; done?: string; message?: string; busy: boolean; onText: (text: string) => void; onType: (why?: string) => void; onClose: () => void;
 }) {
   const copy = COPY[mode];
   const insets = useSafeAreaInsets();
@@ -156,6 +158,7 @@ function Camera({ mode, message, busy, onText, onType, onClose }: {
         <View style={styles.camera}>{denied ? null : <Loading />}</View>
       )}
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space[20] }]}>
+        {done && !message ? <StatusText tone="ok" label={done} /> : null}
         <Title>{denied ? 'Kamera është e fikur për Mjekun' : copy.title}</Title>
         {message ? <Notice tone="warn" text={message} /> : (
           <Body>{busy ? 'Po kontrollohet…' : denied ? 'Lejoje kamerën, ose vazhdo pa të.' : copy.hint}</Body>
