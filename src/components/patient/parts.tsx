@@ -3,7 +3,8 @@ import { router, Stack } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, View } from 'react-native';
 
-import { HeaderAction, OfflineNote, StatusText } from '@/components/ui';
+import { HeaderBack } from '@/components/nav';
+import { OfflineNote, StatusText } from '@/components/ui';
 import { useOnline } from '@/lib/useApi';
 import { space } from '@/theme';
 
@@ -41,8 +42,10 @@ export function PageHeader({ title = '', right }: { title?: string; right?: Reac
       title,
       // The browser's header has no margin of its own on the right.
       headerRight: right ? () => (Platform.OS === 'web' ? <View style={{ marginRight: space[20] }}>{right}</View> : right) : undefined,
-      headerLeft: router.canGoBack() ? undefined
-        : () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Barnat" onPress={home} />,
+      // The browser's own way back does this by itself (`headerBack`).
+      ...(Platform.OS === 'web' || router.canGoBack() ? {} : {
+        headerLeft: () => <HeaderBack accessibilityLabel="Barnat" onPress={home} />,
+      }),
     }} />
   );
 }

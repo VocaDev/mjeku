@@ -17,9 +17,9 @@ export function LocationNote() {
   const web = Platform.OS === 'web';
   const blocked = status === 'denied' && !canAskAgain;
   const why = status === 'undetermined'
-    ? 'Mjeku e përdor vendndodhjen vetëm kur e ke hapur, për të treguar sa larg është çdo barnatore dhe mjek.'
+    ? 'Aplikacioni e përdor vendndodhjen vetëm kur e ke hapur, për të treguar sa larg është çdo barnatore dhe mjek.'
     : blocked
-    ? `Vendndodhja është e fikur për Mjekun. ${web ? 'Lejoje te cilësimet e shfletuesit.' : 'Lejoje te Cilësimet.'}`
+    ? `Vendndodhja është e fikur për aplikacionin. ${web ? 'Lejoje te cilësimet e shfletuesit.' : 'Lejoje te Cilësimet.'}`
     : "Telefoni s'na dha vendndodhjen.";
   return (
     <View style={styles.note}>

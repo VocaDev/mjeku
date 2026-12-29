@@ -31,12 +31,12 @@ export function checkCoords(latitude: string, longitude: string): CoordsCheck {
   if (lat === undefined || lng === undefined) {
     return {
       ok: false,
-      latitude: lat === undefined ? 'Shkruani gjerësinë, p.sh. 42,8914.' : undefined,
-      longitude: lng === undefined ? 'Shkruani gjatësinë, p.sh. 20,8660.' : undefined,
+      latitude: lat === undefined ? 'Shkruaj gjerësinë, p.sh. 42,8914.' : undefined,
+      longitude: lng === undefined ? 'Shkruaj gjatësinë, p.sh. 20,8660.' : undefined,
     };
   }
   if (!inKosovo(lat, lng)) {
-    return { ok: false, longitude: 'Ky vend nuk është në Kosovë. Kontrolloni që numrat të mos jenë ndërruar.' };
+    return { ok: false, longitude: 'Ky vend nuk është në Kosovë. Kontrollo që numrat të mos jenë ndërruar.' };
   }
   return { ok: true, coords: { latitude: lat, longitude: lng } };
 }

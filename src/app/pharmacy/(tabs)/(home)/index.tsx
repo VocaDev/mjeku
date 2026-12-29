@@ -136,7 +136,7 @@ function TaskBlock({ task, now, replaced }: { task: Task; now: number; replaced:
       lines={[
         [formLabel(r.medicine.form), rxNote(r.medicine)].filter(Boolean).join(', '),
         `${shortName(r.patientName)} pret prej ${waited(r.createdAt, now)}`,
-        empty ? 'Asnjë kuti e lirë në sistem, shiko raftin' : `Në sistem ${boxes(r.freeUnits)} të lira`,
+        empty ? 'Asnjë kuti e lirë në sistem, shiko raftin' : `Në sistem ${boxes(r.freeUnits)} ${r.freeUnits === 1 ? 'e lirë' : 'të lira'}`,
       ]}
       action={empty ? { label: 'Ndrysho stokun', busy, onPress: guard(() => openStockOf(r.medId)) }
         : { label: 'Konfirmo', accessibilityLabel: `Konfirmo ${name}`, busy, onPress: guard(() => confirm(r)) }}
@@ -157,7 +157,7 @@ function AnsweredRow({ request: r }: { request: PharmacyRequest }) {
   return (
     <Row quiet leading={<FormIcon form={r.medicine.form} />} title={medicineTitle(r.medicine)} meta={shortName(r.patientName)}
       trailing={r.myAnswer && !hidden ? <StatusText tone={r.myAnswer === 'has' ? 'ok' : 'neutral'} label={label[r.myAnswer]} icon={null} /> : undefined}
-      onPress={() => setOpen((was) => !was)} accessibilityHint={open ? 'Mbyll' : 'Ndrysho përgjigjen'}
+      expanded={open} onPress={() => setOpen((was) => !was)} accessibilityHint={open ? 'Mbyll' : 'Ndrysho përgjigjen'}
       footer={open || problems[key] ? (
         <>
           {problems[key] ? <Notice tone="error" text={problems[key]} /> : null}

@@ -31,6 +31,10 @@ Merr: id e barit. Kthen: barin ose `null`.
 Merr: tekstin e kërkimit. Kthen: barnat që përputhen, secili me `pharmacyCount` (sa barnatore e kanë të lirë).
 Rregulla: kërkon te emri tregtar, emri gjenerik dhe fjalët e njohura ("temperaturë"), pa dallim shkronjash e theksesh (`ë` = `e`); kërkim bosh kthen listë bosh.
 
+**`suggestMedicines(query)`**
+Merr: tekstin e një kërkimi që s'gjeti asgjë. Kthen: deri në 3 emra ose substanca që i ngjajnë, më i afërti i pari ("Mos deshe Paracetamol?"). Bosh kur s'ka asgjë të afërt ose teksti ka më pak se 4 shkronja.
+Rregulla: ngjashmëria e `pg_trgm`, nga 0,35 e lart, njësoj në demo (`src/data/suggest.ts`) dhe në server. Edhe për vizitorin.
+
 **`pharmaciesWithMedicine(medId)`** · MVP 2, 3
 Merr: id e barit. Kthen: barnatoret që e kanë, secila me `qty` të lirë, më e afërta e para.
 Rregulla: `qty` = stoku minus copat e mbajtura për rezervime të konfirmuara. Barnatore me `qty` 0 nuk shfaqet. Vetëm barnatoret e verifikuara. Renditja sipas distancës nga pacienti.
@@ -163,7 +167,7 @@ Rregulla: vetëm pacienti i vet, vetëm nga `booked`. Orari lirohet.
 
 **`cancelAppointmentByDoctor(id, reason)`** · issue #27
 Merr: id dhe arsyen, 1–120 shenja. Kthen: `'ok'` ose `'not-allowed'`; arsyeja e pavlefshme është gabim.
-Rregulla: vetëm mjeku i vet, vetëm nga `booked` dhe para se të nisë termini. Orari lirohet dhe pacienti e merr arsyen.
+Rregulla: vetëm mjeku i vet, vetëm nga `booked` dhe para se të nisë termini. Orari lirohet dhe pacienti e merr arsyen: në njoftim dhe te termini i anuluar. Arsyeja fshihet bashkë me llogarinë e pacientit.
 
 **`joinWaitlist(doctorId)`, `leaveWaitlist(doctorId)`, `isOnWaitlist(doctorId)`, `countWaitlist(doctorId)`** · issue #25
 Merr: mjekun, plus pacienti nga sesioni. Kthen: `'ok'` ose `'not-allowed'` për dy të parat, pastaj po/jo dhe numrin.
@@ -178,7 +182,7 @@ Merr: mjekun (nga sesioni) dhe intervalin [`from`, `to`). Kthen: terminet, më t
 Rregulla: mjeku sheh vetëm terminet e veta. Emri i pacientit dhe arsyeja shfaqen vetëm te mjeku i atij termini.
 
 **`listPatientAppointments(patientId)`** · MVP 7, 8
-Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët, pa të anuluarat.
+Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët. I anuluari ka `cancelledBy` (`patient`, `doctor`, `profile` kur mjeku u pezullua ose u largua; mungon kur nuk dihet) dhe, kur e anuloi mjeku, `cancelReason`. Te “Të miat” qëndron derisa të kalojë dita, pastaj te historiku.
 
 ## Llogaria
 

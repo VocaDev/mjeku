@@ -183,7 +183,7 @@ function MedicineSearch({ autoFocus, onPick }: { autoFocus?: boolean; onPick: (m
   const lines = search.data?.term === term ? search.data.lines : undefined;
   return (
     <View style={{ gap: 4 }}>
-      <SearchField value={query} onChangeText={setQuery} label={autoFocus ? 'Emri i barit' : 'Ose kërko me emër'} autoFocus={autoFocus} autoCapitalize="none" />
+      <SearchField value={query} onChangeText={setQuery} label={autoFocus ? 'Emri i barit' : 'Ose kërko me emër'} shortLabel="Emri i barit" autoFocus={autoFocus} autoCapitalize="none" />
       {!term ? null : lines?.length ? (
         <Group>
           {lines.slice(0, 20).map(({ medicine, qty }) => (

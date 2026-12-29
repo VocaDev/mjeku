@@ -3,7 +3,7 @@
 import { useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { RefreshControl, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RiseDigits } from '@/components/motion';
@@ -21,6 +21,7 @@ import { CAN_DRAW_QR, QrCode } from './qr-code';
 import { LoadingRows, Notice } from './states';
 import { StatusText } from './status-text';
 import { distanceLabel, rxLabel, shortPharmacy } from './words';
+import { Pressable } from './press';
 
 const MINUTE = 60_000;
 /** The same as the reminder the backend sends. */
@@ -202,16 +203,22 @@ function TicketTitle({ title, text }: { title: string; text: string }) {
 
 // ---------- the states ----------
 
+const CODE_SCALE = 1.05;
+
 /** Code, QR, medicine, time left. Always on white, also in the dark: a scanner needs it. */
 function Pass({ now, medicine, code, qr, confirmedAt, expiresAt, state, onDirections, onCall }: Ticket) {
   const st = useStyles();
+  const { width, fontScale } = useWindowDimensions();
+  // Always on one line: read out as one number. The panel has 20 around it and 20 inside.
+  const codeSize = Math.min(type.pickupCode.fontSize,
+    Math.floor((width - 4 * space[20]) / (Math.max(code.length, 1) * 0.68 * Math.min(fontScale, CODE_SCALE))));
   const left = expiresAt === undefined ? undefined : expiresAt - Math.max(now, confirmedAt ?? now);
   const whole = expiresAt !== undefined && confirmedAt !== undefined ? expiresAt - confirmedAt : 0;
   return (
     <>
       <Ground on="panel" style={styles.panel}>
         <View style={styles.code} accessible accessibilityLabel={`Kodi ${code.split('').join(' ')}`}>
-          <RiseDigits text={code} style={type.pickupCode} maxFontSizeMultiplier={1.05} />
+          <RiseDigits text={code} style={[type.pickupCode, { fontSize: codeSize, lineHeight: Math.round(codeSize * 1.05) }]} maxFontSizeMultiplier={CODE_SCALE} />
         </View>
         <QrCode value={qr} size={188} />
         {qr && CAN_DRAW_QR ? null : <PanelText>Trego këtë kod në banak</PanelText>}

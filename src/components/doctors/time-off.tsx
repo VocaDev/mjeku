@@ -2,10 +2,11 @@
 // hours. They are added in src/app/doctor/time-off.tsx.
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { showToast, usePendingKeys } from '@/components/Toast';
 import { Button, ErrorState, Group, Icon, LoadingRows, Row, Section } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import { listTimeOff, removeTimeOff } from '@/data/api';
 import { attempt } from '@/lib/errors';
 import { minutesLabel } from '@/lib/format';
@@ -156,6 +157,6 @@ const useStyles = makeStyles((c) =>
     cell: { flex: 1, height: touch.hit, alignItems: 'center', justifyContent: 'center' },
     inside: { backgroundColor: c.blueSoft },
     edge: { backgroundColor: c.blue, borderRadius: radius.rowButton, borderCurve: 'continuous' },
-    number: { ...type.body, ...sys.medium, color: c.ink, fontVariant: ['tabular-nums'] },
+    number: { ...type.body, ...sys.medium, color: c.ink },
   }),
 );

@@ -93,7 +93,7 @@ export default function AddTimeOff() {
       return leave();
     }
     haptic.error();
-    setFailed(done ? `U mbyllën ${done} nga ${todo.length} ditë. ${message}` : message);
+    setFailed(done ? `U ${done === 1 ? 'mbyll' : 'mbyllën'} ${done} nga ${todo.length} ditë. ${message}` : message);
   };
 
   const label = picked ? closedLabel({ first: picked.start, last: picked.last, hours: byHours ? { from, to } : null }) : null;
@@ -136,7 +136,7 @@ export default function AddTimeOff() {
                     onPress={() => router.push({ pathname: '/doctor/visit', params: { id: a.id, day: String(startOfDay(a.start)) } })} />
                 ))}
               </Group>
-              {busy.length > 6 ? <Meta>dhe {busy.length - 6} të tjera</Meta> : null}
+              {busy.length > 6 ? <Meta>{busy.length === 7 ? 'dhe 1 tjetër' : `dhe ${busy.length - 6} të tjera`}</Meta> : null}
             </Section>
           ) : null}
           {problem ? <Notice tone="warn" text={problem} /> : null}

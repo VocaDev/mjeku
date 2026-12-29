@@ -11,12 +11,12 @@ import { pharmaciesHaveIt, pharmacyLine } from '@/components/patient/words';
 import { Scanner } from '@/components/Scanner';
 import { ReservationStatusText } from '@/components/status';
 import {
-  Body, Button, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, Row, rxLabel, Screen, SearchField,
+  Body, Button, EmptyState, ErrorState, FormIcon, formLabel, Group, Icon, LoadingRows, Meta, Notice, Row, rxLabel, Screen, SearchField,
   Section, Title, TopBar,
 } from '@/components/ui';
 import {
   addRecentSearch, clearRecentSearches, findMedicineByBarcode, getMedicine, listOnDutyPharmacies, listPatientAppointments,
-  listPatientRequests, listPatientReservations, listRecentSearches, pharmaciesWithMedicine, searchMedicines,
+  listPatientRequests, listPatientReservations, listRecentSearches, pharmaciesWithMedicine, searchMedicines, suggestMedicines,
   type Medicine, type Pharmacy, type ReservationDetail,
 } from '@/data/api';
 import { useNews } from '@/data/useNews';
@@ -94,10 +94,10 @@ function Home({ patientId }: { patientId?: string }) {
       {focus ? null : <Title>Çfarë bari po kërkon?</Title>}
       {placeOpen ? <PlaceNote onClose={() => setPlaceOpen(false)} /> : null}
       <SearchField value={query} onChangeText={setQuery} autoCapitalize="none"
-        label={focus ? 'Cilin bar po kërkon?' : 'Emri i barit, p.sh. Ventolin'} onScan={() => setScanning(true)} />
+        label={focus ? 'Cilin bar po kërkon?' : 'Emri i barit, p.sh. Ventolin'} shortLabel={focus ? 'Kërko një bar' : 'Emri i barit'} onScan={() => setScanning(true)} />
       {scanning ? <Scanner mode="barcode" onScan={scanned} onClose={() => setScanning(false)} /> : null}
       <Offline failed={!!mine.error && !!mine.data} onRetry={onRefresh} />
-      {term ? <SearchResults key={term} term={term} onClear={() => setQuery('')} onOpen={openMedicine} /> : (
+      {term ? <SearchResults key={term} term={term} onSearch={setQuery} onOpen={openMedicine} /> : (
         <>
           {mine.error && !mine.data ? (
             <Notice tone="error" text="Rezervimet e tua nuk u ngarkuan." actionLabel="Provo përsëri" onAction={() => void mine.refresh()} />
@@ -131,9 +131,9 @@ function PlaceNote({ onClose }: { onClose: () => void }) {
   const first = status === 'undetermined';
   const blocked = status === 'denied' && !canAskAgain;
   const web = Platform.OS === 'web';
-  const text = first ? 'Mjeku e përdor vendndodhjen vetëm kur e ke hapur, për të treguar sa larg është çdo barnatore.'
+  const text = first ? 'Aplikacioni e përdor vendndodhjen vetëm kur e ke hapur, për të treguar sa larg është çdo barnatore.'
     : !blocked ? "Telefoni s'na dha vendndodhjen. Distancat maten nga qendra e Mitrovicës."
-    : `Vendndodhja është e fikur për Mjekun. Distancat maten nga qendra e Mitrovicës.${web ? ' Lejoje te cilësimet e shfletuesit.' : ''}`;
+    : `Vendndodhja është e fikur për aplikacionin. Distancat maten nga qendra e Mitrovicës.${web ? ' Lejoje te cilësimet e shfletuesit.' : ''}`;
   return (
     <View style={{ gap: 12, paddingTop: 10 }}>
       <Body>{text}</Body>
@@ -150,18 +150,33 @@ function PlaceNote({ onClose }: { onClose: () => void }) {
 
 // ---------- search ----------
 
-function SearchResults({ term, onClear, onOpen }: { term: string; onClear: () => void; onOpen: (medicine: Medicine) => void }) {
-  const { data, error, refresh } = useQuery(() => searchMedicines(term), [term]);
+function SearchResults({ term, onSearch, onOpen }: { term: string; onSearch: (text: string) => void; onOpen: (medicine: Medicine) => void }) {
+  const { data, error, refresh } = useQuery(async () => {
+    const found = await searchMedicines(term);
+    // Only a help after a typo: without it the page still says that nothing was found.
+    return { found, names: found.length ? [] : await suggestMedicines(term).catch(() => []) };
+  }, [term]);
   if (!data) return error ? <ErrorState onRetry={() => void refresh()} /> : <LoadingRows leading="thumb" />;
-  if (!data.length) {
+  if (data.names.length) {
+    return (
+      <Section title="Mos deshe…" footnote={`“${term}” nuk është te barnat.`}>
+        <Group>
+          {data.names.map((name) => (
+            <Row key={name} leading={<Icon ios="magnifyingglass" md="search" size={24} />} title={name} chevron accessibilityLabel={`Kërko ${name}`} onPress={() => onSearch(name)} />
+          ))}
+        </Group>
+      </Section>
+    );
+  }
+  if (!data.found.length) {
     return (
       <EmptyState title={`Nuk e gjetëm “${term}”`} text="Shkruaje emrin si në kuti, ose emrin e substancës, p.sh. paracetamol."
-        actionLabel="Pastro kërkimin" onAction={onClear} />
+        actionLabel="Pastro kërkimin" onAction={() => onSearch('')} />
     );
   }
   return (
     <Group>
-      {data.map((medicine) => (
+      {data.found.map((medicine) => (
         <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`}
           meta={`${formLabel(medicine.form)}, ${rxLabel(medicine).toLowerCase()}`}
           status={<WhoHasIt count={medicine.pharmacyCount} />}
@@ -267,7 +282,7 @@ function DutyRow({ pharmacy, coords, now }: { pharmacy: Pharmacy; coords: Coords
 
 function News({ now }: { now: number }) {
   const focused = useIsFocused();
-  const { items, updatedAt, loading, refresh } = useNews(focused);
+  const { items, updatedAt, problem, loading, refresh } = useNews(focused);
   const [failed, setFailed] = useState(false);
   const stories = pickMedia(items, ROWS);
   return (
@@ -279,7 +294,7 @@ function News({ now }: { now: number }) {
           openNews(item).catch(() => setFailed(true));
         }} />
       ) : loading || !updatedAt ? <LoadingRows count={2} /> : (
-        <Notice tone="info" text="Lajmet nuk u ngarkuan. Kontrollo internetin." actionLabel="Provo përsëri" onAction={refresh} />
+        <Notice tone="info" text={problem === 'sources' ? 'Lajmet nuk u ngarkuan. Faqet e lajmeve nuk po përgjigjen.' : 'Lajmet nuk u ngarkuan. Kontrollo internetin.'} actionLabel="Provo përsëri" onAction={refresh} />
       )}
       {failed ? <Notice tone="error" text="Lajmi nuk u hap. Provo përsëri." /> : null}
     </Section>

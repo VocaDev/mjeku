@@ -4,10 +4,10 @@ import { Children, createContext, use, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Switch,
   Text,
+  useWindowDimensions,
   View,
   type AccessibilityRole,
   type StyleProp,
@@ -17,7 +17,7 @@ import {
 import { haptic } from '@/lib/haptics';
 import { makeStyles, space, sys, type, useColors } from '@/theme';
 import { Icon } from './icon';
-import { RowHighlight, useRowHighlight } from './press';
+import { Pressable, RowHighlight, useRowHighlight } from './press';
 import { Footnote, SCREEN_GAP, SectionHeading } from './text';
 
 // ---------- containers ----------
@@ -113,7 +113,12 @@ export function Row({
       <RowEnd trailing={trailing} chevron={chevron} expanded={expanded} busy={busy} />
     </>
   );
-  const shape = [st.main, dense && st.dense, lines.length || status ? st.twoLines : null, align === 'top' && st.alignTop];
+  const { fontScale } = useWindowDimensions();
+  const shape = [
+    st.main, dense && st.dense, lines.length || status ? st.twoLines : null, align === 'top' && st.alignTop,
+    // Beside the action only while a word like "Paracetamol" still fits on one line. Otherwise the action goes under it.
+    action ? { flexBasis: (leading ? 168 : 116) * Math.max(1, fontScale) } : null,
+  ];
   const main = onPress || onLongPress ? (
     <RowPressable style={shape} disabled={disabled || busy} busy={busy} expanded={expanded} onPress={onPress} onLongPress={onLongPress}
       accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}>
@@ -343,8 +348,9 @@ const useStyles = makeStyles((c) =>
     status: { marginTop: 1, alignItems: 'flex-start' },
     trailing: { ...type.meta, color: c.secondary, textAlign: 'right', flexShrink: 1, maxWidth: '45%' },
     trailingBox: { flexShrink: 1, maxWidth: '50%', alignItems: 'flex-end' },
-    withAction: { flexDirection: 'row', alignItems: 'center' },
-    action: { flexShrink: 0, maxWidth: '55%', paddingStart: space[12] },
+    withAction: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
+    // At the right on its own line too, so that the actions of a list stay under each other.
+    action: { flexShrink: 0, maxWidth: '100%', marginStart: 'auto', paddingStart: space[12], paddingVertical: 6 },
     footer: { paddingBottom: space[16] },
     count: { flexDirection: 'row', alignItems: 'center', gap: space[8], minHeight: 52, paddingVertical: 10 },
     countLabel: { ...type.body, ...sys.medium, color: c.ink, flex: 1 },

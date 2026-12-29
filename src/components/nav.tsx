@@ -1,12 +1,40 @@
 // Native navigation chrome: large-title headers, tab stacks and sheet presentation.
-import { Stack } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 
+import { HeaderAction } from '@/components/ui';
 import { radius, space, sys, touch, type, useColors } from '@/theme';
 
-/** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. */
-export function useStackOptions(large = true) {
+/**
+ * The arrow at the left of a header, with or without the name of the screen it leads to. The browser's header has no margin
+ * of its own, so there the arrow gets one and stands above the content.
+ */
+export function HeaderBack({ label, accessibilityLabel, onPress }: { label?: string; accessibilityLabel?: string; onPress: () => void }) {
+  return (
+    <View style={Platform.OS !== 'web' ? undefined : label ? styles.back : styles.backIcon}>
+      <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label={label} accessibilityLabel={accessibilityLabel} onPress={onPress} />
+    </View>
+  );
+}
+
+/**
+ * The way back in a header. Phones keep the system's own button, which is large enough. The browser's is 30 by 30, reads
+ * "(tabs), back" and is missing on a page opened by its address, so there it is ours and leads to `home`.
+ */
+export const headerBack = (home: Href) => ({
+  // Read by VoiceOver; the minimal button does not show it.
+  headerBackTitle: 'Kthehu',
+  ...(Platform.OS === 'web' ? {
+    headerBackVisible: false,
+    headerLeft: () => (
+      <HeaderBack accessibilityLabel="Kthehu" onPress={() => (router.canGoBack() ? router.back() : router.replace(home))} />
+    ),
+  } : {}),
+});
+
+/** Native stack header in the app's look: large title on iOS, minimal back button, no hairline. `home`: see `headerBack`. */
+export function useStackOptions(large = true, home: Href = '/') {
   const c = useColors();
   return {
     headerLargeTitleEnabled: large,
@@ -19,6 +47,7 @@ export function useStackOptions(large = true) {
     headerLargeTitleStyle: { ...sys.bold, fontSize: type.title.fontSize, color: c.ink },
     headerBackButtonDisplayMode: 'minimal' as const,
     contentStyle: { backgroundColor: c.page },
+    ...headerBack(home),
   };
 }
 
@@ -71,6 +100,9 @@ export function TopTitle({ title, right, children }: { title: string; right?: Re
 }
 
 const styles = StyleSheet.create({
+  // The sign itself starts 4 inside its box, and 10 further in when there is no label.
+  back: { marginLeft: space[16] },
+  backIcon: { marginLeft: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12], minHeight: touch.hit, marginBottom: space[4] },
   title: { ...type.title, flex: 1 },
 });

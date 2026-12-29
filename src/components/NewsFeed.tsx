@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { hasMedia, NewsList, NewsStory, openNews } from '@/components/NewsCards';
 import { Offline } from '@/components/patient/parts';
 import { EmptyState, ErrorState, FilterTabs, Footnote, LoadingRows, Notice, Screen } from '@/components/ui';
-import { NEWS_SOURCES, SCOPE_LABEL, useNews, type NewsItem, type NewsScope } from '@/data/api';
+import { SCOPE_LABEL, useNews, type NewsItem, type NewsScope } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { useNow } from '@/lib/useNow';
 
@@ -15,7 +15,7 @@ const FILTERS: Filter[] = ['all', 'kosove', 'rajoni', 'bote'];
 export function NewsFeed() {
   const focused = useIsFocused();
   const now = useNow();
-  const { items, updatedAt, failed, loading, refresh } = useNews(focused);
+  const { items, updatedAt, failed, problem, loading, refresh } = useNews(focused);
   const [filter, setFilter] = useState<Filter>('all');
   const [openError, setOpenError] = useState(false);
 
@@ -34,17 +34,19 @@ export function NewsFeed() {
         tabs={FILTERS.map((key) => ({ key, label: key === 'all' ? 'Të gjitha' : SCOPE_LABEL[key] }))} />
       {openError ? <Notice tone="error" text="Lajmi nuk u hap. Provo përsëri." /> : null}
       {!items.length ? (
-        loading || !updatedAt ? <LoadingRows /> : <ErrorState title="Lajmet nuk u ngarkuan" onRetry={() => void refresh()} />
+        loading || !updatedAt ? <LoadingRows /> : <ErrorState title="Lajmet nuk u ngarkuan"
+          text={problem === 'sources' ? 'Faqet e lajmeve nuk po përgjigjen. Provo përsëri pas pak.' : undefined} onRetry={() => void refresh()} />
       ) : !stories.length ? (
         <EmptyState title="Asnjë lajm këtu tani" text="Zgjidh një pjesë tjetër lart." />
       ) : (
         <>
-          <Offline failed={failed.length === NEWS_SOURCES.length} onRetry={() => void refresh()} />
+          {problem === 'sources' ? <Notice tone="info" text="Faqet e lajmeve nuk po përgjigjen. Po sheh lajmet e fundit." />
+            : <Offline failed={problem === 'offline'} onRetry={() => void refresh()} />}
           {lead ? <NewsStory item={lead} now={now} large onPress={() => open(lead)} /> : null}
           <NewsList items={stories.filter((item) => item !== lead)} now={now} onOpen={open} />
           <Footnote>
-            {`Çdo lajm hapet te burimi i vet. Lajmet nuk janë këshillë mjekësore.${updatedAt ? ` Përditësuar në ${hhmm(updatedAt)}.` : ''}`}
-            {failed.length ? ` Nuk u lexuan: ${failed.join(', ')}.` : ''}
+            {`Çdo lajm hapet te burimi i vet. Lajmet nuk janë këshillë mjekësore.${updatedAt && !problem ? ` Përditësuar në ${hhmm(updatedAt)}.` : ''}`}
+            {failed.length && !problem ? ` Nuk u lexuan: ${failed.join(', ')}.` : ''}
           </Footnote>
         </>
       )}

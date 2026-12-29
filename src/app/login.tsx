@@ -19,14 +19,14 @@ const isRole = (role: unknown): role is Role =>
 export default function Login() {
   const { signIn } = useAuth();
   const finishSignIn = useFinishSignIn();
-  const params = useLocalSearchParams<{ role?: string; reason?: string }>();
+  const params = useLocalSearchParams<{ role?: string; reason?: string; form?: string }>();
   const role = isRole(params.role) ? params.role : undefined;
   const gate =
     params.reason && Object.prototype.hasOwnProperty.call(GATE_REASONS, params.reason)
       ? (params.reason as GateReason)
       : null;
   const reason = gate ? GATE_REASONS[gate] : null;
-  const testRole = role ?? (reason ? 'patient' : undefined);
+  const testRole = role ?? 'patient';
   // Only the demo has test accounts; the server answers with an empty one.
   const { data: test } = useQuery(async () => (testRole ? getDemoAccount(testRole) : null), [testRole]);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
@@ -39,7 +39,7 @@ export default function Login() {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   // A guest who tapped something that needs an account sees why first; "Hyr me email" opens the form here.
-  const [formOpen, setFormOpen] = useState(!gate);
+  const [formOpen, setFormOpen] = useState(!gate || params.form === '1');
 
   const changeEmail = (text: string) => {
     setEmail(text);

@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SlideIn } from '@/components/motion';
 import { floatShadow, radius, space, sys, touch, type, useColors } from '@/theme';
+import { Pressable } from '@/components/ui/press';
 
 type ToastAction = () => void | string | Promise<void | string>;
 

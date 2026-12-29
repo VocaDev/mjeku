@@ -2,10 +2,11 @@
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import type { NewsItem } from '@/data/news';
 import { makeStyles, palettes, radius, space, type } from '@/theme';
 

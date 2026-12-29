@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { openLogin, openRegister, type GateReason } from '@/auth/gate';
+import { openLoginForm, openRegister, type GateReason } from '@/auth/gate';
 import { Body, Button, SheetBody, Title } from '@/components/ui';
 import { makeStyles, radius, space } from '@/theme';
 
@@ -89,7 +89,7 @@ export function LoginRequired({ reason, sheet }: { reason: GateReason; sheet?: b
     else router.replace('/patient');
   };
   const content = (
-    <GateCard reason={reason} onEmail={() => openLogin(reason)} onRegister={openRegister} onDismiss={dismiss} />
+    <GateCard reason={reason} onEmail={() => openLoginForm(reason)} onRegister={openRegister} onDismiss={dismiss} />
   );
 
   if (sheet) return <SheetBody>{content}</SheetBody>;

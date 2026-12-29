@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/Field';
 import { Body, Button, ButtonPair, Ground, Notice, StatusText, Title } from '@/components/ui';
+import { barcodeProblem, wholeBarcode } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { palettes, radius, space, touch, type, useColors } from '@/theme';
 
@@ -21,7 +22,7 @@ type ScanAnswer = void | string;
 export type ScannerProps = {
   mode: Mode;
   /**
-   * Called once per code, also for one typed by hand (4 digits for `qr`, 8 to 14 for `barcode`). While it runs, and after
+   * Called once per code, also for one typed by hand (4 digits for `qr`, a whole EAN or UPC number for `barcode`). While it runs, and after
    * it, nothing else is scanned. Return a sentence to refuse the code: it is shown, and scanning goes on.
    */
   onScan: (text: string) => ScanAnswer | Promise<ScanAnswer>;
@@ -41,8 +42,7 @@ const COPY = {
     type: 'Shkruaj kodin',
     label: 'Kodi me 4 shifra',
     submit: 'Kërko rezervimin',
-    valid: /^\d{4}$/,
-    wrong: 'Kodi ka 4 shifra.',
+    problem: (code: string) => (/^\d{4}$/.test(code) ? undefined : 'Kodi ka 4 shifra.'),
     max: 4,
   },
   barcode: {
@@ -51,14 +51,10 @@ const COPY = {
     type: 'Shkruaj numrin',
     label: 'Numri nën barkod',
     submit: 'Kërko barin',
-    valid: /^\d{8,14}$/,
-    wrong: 'Numri ka 8 deri 14 shifra.',
-    max: 14,
+    problem: barcodeProblem,
+    max: 13,
   },
 } as const;
-
-/** The same pack reads as 12 digits on Android and 13 on iOS (UPC-A is an EAN-13 that starts with 0). Always keep 13. */
-const normalize = (mode: Mode, text: string) => (mode === 'barcode' && /^\d{12}$/.test(text) ? `0${text}` : text);
 
 /** A refused code is still in front of the camera: it is not read again for this long. */
 const REPEAT_MS = 4000;
@@ -74,7 +70,7 @@ export function Scanner({ mode, onScan, onClose, onType, done }: ScannerProps) {
   const refused = useRef<{ text: string; at: number }>(undefined);
 
   const submit = async (raw: string, typed: boolean) => {
-    const text = normalize(mode, raw.trim());
+    const text = mode === 'barcode' ? wholeBarcode(raw.trim()) : raw.trim();
     if (locked.current) return;
     if (!typed && refused.current?.text === text && Date.now() - refused.current.at < REPEAT_MS) return;
     locked.current = true;
@@ -159,7 +155,7 @@ function Camera({ mode, done, message, busy, onText, onType, onClose }: {
       )}
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space[20] }]}>
         {done && !message ? <StatusText tone="ok" label={done} /> : null}
-        <Title>{denied ? 'Kamera është e fikur për Mjekun' : copy.title}</Title>
+        <Title>{denied ? 'Kamera është e fikur për aplikacionin' : copy.title}</Title>
         {message ? <Notice tone="warn" text={message} /> : (
           <Body>{busy ? 'Po kontrollohet…' : denied ? 'Lejoje kamerën, ose vazhdo pa të.' : copy.hint}</Body>
         )}
@@ -187,10 +183,11 @@ function Typed({ mode, note, message, busy, onSubmit, onCamera, onClose }: {
   const copy = COPY[mode];
   const insets = useSafeAreaInsets();
   const [text, setText] = useState('');
-  const [wrong, setWrong] = useState(false);
+  const [wrong, setWrong] = useState<string>();
   const send = () => {
-    if (copy.valid.test(text)) onSubmit(text);
-    else setWrong(true);
+    const problem = copy.problem(text);
+    if (problem) setWrong(problem);
+    else onSubmit(text);
   };
   return (
     <ScrollView style={{ backgroundColor: c.page }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
@@ -201,8 +198,8 @@ function Typed({ mode, note, message, busy, onSubmit, onCamera, onClose }: {
       <Title>{copy.type}</Title>
       {note ? <Body style={{ color: c.secondary }}>{note}</Body> : null}
       <Field label={copy.label} value={text} autoFocus inputMode="numeric" keyboardType="number-pad" returnKeyType="search"
-        maxLength={copy.max} autoComplete="off" error={wrong ? copy.wrong : undefined} onSubmitEditing={send}
-        onChangeText={(next) => { setText(next.replace(/\D/g, '')); setWrong(false); }} style={type.number} />
+        maxLength={copy.max} autoComplete="off" error={wrong} onSubmitEditing={send}
+        onChangeText={(next) => { setText(next.replace(/\D/g, '')); setWrong(undefined); }} style={type.number} />
       {message ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.body, { color: c.red }]}>{message}</Text> : null}
       <Button label={copy.submit} variant="green" busy={busy} onPress={send} />
       {onCamera ? <Button label="Përdor kamerën" variant="tonal" icon={{ ios: 'camera', md: 'photo_camera' }} onPress={onCamera} /> : null}

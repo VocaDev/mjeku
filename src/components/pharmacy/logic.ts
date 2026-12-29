@@ -29,7 +29,7 @@ export const together = (text: string) => text.replace(/(\d) (?=\p{L})| (?=\p{Lu
 export function stockUnsure(before: number | undefined, now: number | undefined): string {
   const lost = 'Lidhja u ndërpre dhe nuk dihet nëse u ruajt.';
   if (now === undefined) return `${lost} Kontrollo stokun para se ta provosh përsëri.`;
-  return `${lost} ${before === undefined ? 'Tani' : `Para kësaj ishin ${before} kuti, tani`} në sistem janë ${now} kuti.`;
+  return `${lost} ${before === undefined ? 'Tani' : `Para kësaj ${before === 1 ? 'ishte' : 'ishin'} ${before} kuti, tani`} në sistem ${now === 1 ? 'është' : 'janë'} ${now} kuti.`;
 }
 
 /** One thing that waits for an answer: a question ("A e keni?") or a new reservation. */
@@ -95,6 +95,3 @@ export function shiftTime(minutes: number, direction: 1 | -1): number {
   return (next + DAY) % DAY;
 }
 
-/** At least six digits, with the usual signs around them: "028 000 101", "+383 44 000 000". */
-export const validPhone = (text: string) =>
-  /^\+?[\d\s()/-]+$/.test(text) && text.replace(/\D/g, '').length >= 6 && text.length <= 40;

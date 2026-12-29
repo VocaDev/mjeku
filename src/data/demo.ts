@@ -762,7 +762,7 @@ export function setAppointmentStatus(id: string, status: Exclude<AppointmentStat
   if (a.status === 'noshow' && startOfDay(a.start) !== startOfDay(Date.now())) return false;
   setState((s) => ({
     ...s,
-    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status } : x)),
+    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status, ...(status === 'cancelled' ? { cancelledBy: 'patient' as const } : {}) } : x)),
   }));
   if (status === 'cancelled') {
     notify(a.doctorId, 'appointment', 'Termini u anulua', `${shortName(a.patientName)} e anuloi terminin e ${dayLabel(a.start)} në ${hhmm(a.start)}.`, '/doctor/week');
@@ -777,10 +777,10 @@ export function cancelAppointmentByDoctor(id: string, reason: string, now = Date
   const a = byId(state.appointments, id);
   const doctor = a && byId(state.doctors, a.doctorId);
   if (!a || !doctor || a.status !== 'booked' || a.start <= now) return false;
-  cancelledByDoctor.add(id);
   setState((s) => ({
     ...s,
-    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status: 'cancelled' as const } : x)),
+    appointments: s.appointments.map((x) => (x.id === id
+      ? { ...x, status: 'cancelled' as const, cancelledBy: 'doctor' as const, cancelReason: text } : x)),
   }), false);
   if (a.patientId) {
     notify(a.patientId, 'appointment', 'Mjeku e anuloi terminin',
@@ -794,8 +794,6 @@ export function cancelAppointmentByDoctor(id: string, reason: string, now = Date
 const WAITLIST_MS = 30 * 24 * HOUR;
 /** The least time between "Ka orë të lira" and the last notice for the same doctor. */
 const OPENINGS_EVERY_MS = 6 * HOUR;
-/** The doctor is not there at these hours, so they do not count as open for the waiting list. */
-const cancelledByDoctor = new Set<string>();
 
 export function waiting(doctorId: string, now = Date.now()) {
   return state.waitlist.filter((w) => w.doctorId === doctorId && w.createdAt > now - WAITLIST_MS);
@@ -854,7 +852,7 @@ function updateWaitlist(before: Appointment[], announce: boolean) {
 /** The first free hour in the 7 days the app shows, without the hours the doctor cancelled. */
 function firstOpenSlot(doctorId: string, now = Date.now()): number | undefined {
   const step = (byId(state.doctors, doctorId)?.workingHours.slotMinutes ?? 30) * MIN;
-  const away = state.appointments.filter((a) => a.doctorId === doctorId && a.status === 'cancelled' && cancelledByDoctor.has(a.id));
+  const away = state.appointments.filter((a) => a.doctorId === doctorId && a.cancelledBy === 'doctor');
   const day = new Date(startOfDay(now));
   for (let i = 0; i < 7; i++) {
     const slot = freeSlots(state, doctorId, day.getTime())
@@ -1058,7 +1056,8 @@ export function suspendProvider(kind: VerificationKind, id: string, reason: stri
       a.doctorId === id && a.start >= now && (a.status === 'booked' || a.status === 'arrived'));
     setState((s) => ({
       ...s,
-      appointments: s.appointments.map((a) => (upcoming.includes(a) ? { ...a, status: 'cancelled' as const } : a)),
+      appointments: s.appointments.map((a) => (upcoming.includes(a)
+        ? { ...a, status: 'cancelled' as const, cancelledBy: 'profile' as const } : a)),
     }));
     for (const a of upcoming) {
       notify(a.patientId, 'appointment', 'Termini u anulua',
@@ -1520,8 +1519,8 @@ export function deleteAccount(account?: Account): ActionResult {
       if (!own && !cancel) return a;
       return {
         ...a,
-        ...(own ? { patientId: '', patientName: 'Pacient', reason: '' } : {}),
-        ...(cancel ? { status: 'cancelled' } : {}),
+        ...(cancel ? { status: 'cancelled', cancelledBy: 'profile' } : {}),
+        ...(own ? { patientId: '', patientName: 'Pacient', reason: '', cancelReason: undefined } : {}),
       };
     }),
     waitlist: s.waitlist.filter((w) => w.patientId !== id && w.doctorId !== linkedId),

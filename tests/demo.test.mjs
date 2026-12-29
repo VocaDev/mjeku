@@ -6,6 +6,8 @@ import { test } from 'node:test';
 const demo = await import('../src/data/demo.ts');
 const { DataError, rxStatus } = await import('../src/data/data-contract.ts');
 const { openStatus } = await import('../src/components/hours.ts');
+const { cancelledText, isAhead } = await import('../src/components/doctors/day.ts');
+const { similarity, suggestNames } = await import('../src/data/suggest.ts');
 
 const MIN = 60_000;
 const throws = (code, run) => assert.throws(run, (error) => error instanceof DataError && error.code === code);
@@ -86,6 +88,38 @@ test('the names suggested on the home screen find a medicine without its id', ()
   for (const name of ['Paracetamol', 'Ibuprofen', 'Aspirin']) {
     assert.ok(demo.searchMedicines(demo.getState(), name)[0]?.name.startsWith(name), name);
   }
+});
+
+test('a word with a typo suggests the names it looks like, and each of them finds something', () => {
+  const { medicines } = demo.getState();
+  for (const [typed, name] of [['paracetmol', 'Paracetamol'], ['parecetamol', 'Paracetamol'], ['ibuprofn', 'Ibuprofen'], ['asprin', 'Aspirin'], ['PARACETMOL 500 mg', 'Paracetamol']]) {
+    const names = suggestNames(medicines, typed);
+    assert.equal(names[0], name, typed);
+    assert.ok(names.length <= 3);
+    for (const found of names) assert.ok(demo.searchMedicines(demo.getState(), found).length, found);
+  }
+  for (const typed of ['', 'par', 'zzzz', 'xyzqq']) assert.deepEqual(suggestNames(medicines, typed), [], typed);
+  // The numbers PostgreSQL gives for the same words.
+  assert.equal(similarity('word', 'two words').toFixed(6), '0.363636');
+  assert.equal(similarity('abc', 'xyz'), 0);
+});
+
+test('a cancelled appointment says who cancelled it, and stays ahead until its day is over', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const tomorrow = new Date().setHours(72, 0, 0, 0);
+  const slots = Array.from({ length: 5 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, tomorrow + i * 24 * 60 * MIN)).flat();
+  const book = (start) => demo.bookAppointment({ doctorId: doctor.id, patientId: 't-who', patientName: 'Provë Prova', start, reason: '' }).appointment.id;
+  const [mine, theirs] = [book(slots[0]), book(slots[1])];
+  assert.ok(demo.setAppointmentStatus(mine, 'cancelled'));
+  assert.ok(demo.cancelAppointmentByDoctor(theirs, 'Jam në trajnim'));
+  const row = (id) => demo.getState().appointments.find((a) => a.id === id);
+  assert.equal(cancelledText(row(mine)), 'E anulove ti');
+  assert.equal(cancelledText(row(theirs)), 'E anuloi mjeku: Jam në trajnim');
+  assert.equal(cancelledText({}), undefined);
+  assert.equal(isAhead(row(theirs), Date.now()), true);
+  assert.equal(isAhead(row(theirs), new Date(row(theirs).start).setHours(23, 59)), true);
+  assert.equal(isAhead(row(theirs), new Date(row(theirs).start).setHours(24, 1)), false);
+  assert.equal(isAhead({ start: 10, status: 'booked' }, 10), false);
 });
 
 test('the waiting list hears about an hour the patient gives up, not one the doctor cancels', () => {

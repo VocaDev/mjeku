@@ -19,7 +19,7 @@ export function NotificationsButton() {
     <HeaderAction
       icon={{ ios: 'bell', md: 'notifications' }}
       badge={unread > 0}
-      accessibilityLabel={unread ? `Njoftimet, ${unread} të palexuara` : 'Njoftimet'}
+      accessibilityLabel={unread ? `Njoftimet, ${unread} ${unread === 1 ? 'i palexuar' : 'të palexuara'}` : 'Njoftimet'}
       onPress={() => {
         if (user) router.push(`/${user.role}/notifications`);
         else openLogin('notifications', '/patient/notifications');

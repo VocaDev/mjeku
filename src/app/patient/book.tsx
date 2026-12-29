@@ -7,7 +7,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { openLogin } from '@/auth/gate';
 import { dayWord, downloadCalendar, timesLike, type MoveParams } from '@/components/doctors/booking';
 import { longDate, whenPhrase, whenTitle } from '@/components/doctors/dates';
-import { endOf, isOpen, ownVisit } from '@/components/doctors/day';
+import { endOf, isOpen, ownVisit, stillAt } from '@/components/doctors/day';
 import { Field } from '@/components/Field';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SheetFrame } from '@/components/SheetFrame';
@@ -92,6 +92,18 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
     );
   }
   if (booked) return <Booked appointment={booked} doctor={doctor} moved={!!move} />;
+  // Back in the browser, or forward again, shows this form after its work is done. It must not book or move a second time.
+  if (!pending && mine.data) {
+    if (move ? !stillAt(mine.data, { move, from }) : ownVisit(mine.data, { doctorId, start })) {
+      return (
+        <SheetBody>
+          <EmptyState tone="blue" title={move ? 'Ora ka ndryshuar tashmë' : 'E ke caktuar tashmë'}
+            text={move ? 'Terminin e gjen me orën e re te terminet e tua.' : `${whenTitle(start, startOfDay())}, ${doctor.name}.`}
+            actionLabel="Terminet e mia" onAction={showMine} secondaryLabel="Mbyll" onSecondary={dismiss} />
+        </SheetBody>
+      );
+    }
+  }
 
   const today = startOfDay();
   const minutes = doctor.workingHours.slotMinutes;
@@ -238,7 +250,9 @@ function Booked({ appointment, doctor, moved }: { appointment: Appointment; doct
         <Button label="Terminet e mia" variant="blue" onPress={showMine} />
         <Button label="Në kalendar" variant="tonal" accessibilityLabel="Shto terminin në kalendar" onPress={() => void saveCalendar()} />
       </ButtonPair>
-      <Button label="Mbyll" variant="text" tone="neutral" onPress={dismiss} />
+      {/* The page behind it is the choice of a new time, which is over. */}
+      <Button label="Mbyll" variant="text" tone="neutral"
+        onPress={moved ? () => router.dismissTo({ pathname: '/patient/visit/[id]', params: { id: appointment.id } }) : dismiss} />
     </SheetBody>
   );
 }

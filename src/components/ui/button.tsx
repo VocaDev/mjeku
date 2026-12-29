@@ -1,10 +1,10 @@
 import { Children, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { makeStyles, radius, space, touch, type, useColors, type Palette } from '@/theme';
 import { Icon, type IconName } from './icon';
-import { AnimatedPressable, usePressScale } from './press';
+import { AnimatedPressable, Pressable, usePressScale } from './press';
 
 /** @deprecated `ink` and `amber`: use `green`/`blue`. `ghost`: `tonal`. `danger`: `destructive`. `link`: `text`. */
 type LegacyVariant = 'ink' | 'amber' | 'ghost' | 'danger' | 'link';
@@ -93,7 +93,7 @@ export function Button({
       onPress={onPress}
       disabled={disabled || busy}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityHint={accessibilityHint}
       aria-disabled={!!(disabled || busy)}
       aria-busy={busy}

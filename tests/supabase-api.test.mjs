@@ -196,3 +196,9 @@ test('registration says where the confirmation link comes back to', async () => 
   await rejectsWith(api.register({ name: 'Provë', email: 'prove@example.test', password: crypto.randomUUID() }), 'confirm-email');
   assert.equal(sent.options.emailRedirectTo, 'mjeku://login');
 });
+
+test('names for a mistyped search come from the server, and only names', async () => {
+  const { api, calls } = setup({ suggest_medicines: ok(['Paracetamol', null, 3]) });
+  assert.deepEqual(await api.suggestMedicines('paracetmol'), ['Paracetamol']);
+  assert.deepEqual(calls.at(-1), ['suggest_medicines', { p_query: 'paracetmol' }]);
+});

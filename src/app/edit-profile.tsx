@@ -7,6 +7,7 @@ import { Keyboard } from 'react-native';
 import { useAuth } from '@/auth/AuthContext';
 import { Field } from '@/components/Field';
 import { Body, Button, Footnote, Meta, Notice, Screen, Title } from '@/components/ui';
+import { ADMIN_EMAIL } from '@/config/contact';
 import { validPhone, type User } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useMutation } from '@/lib/useApi';
@@ -67,7 +68,7 @@ function Form({ user }: { user: User }) {
         {doctor ? (
           <>
             <Body>{user.name}</Body>
-            <Meta>Emri publik ndryshon vetëm me verifikim të ri. Kontakto administratorin.</Meta>
+            <Meta>{`Emri publik ndryshon vetëm me verifikim të ri, nga administratori${ADMIN_EMAIL ? `: ${ADMIN_EMAIL}` : ''}.`}</Meta>
           </>
         ) : (
           <Field

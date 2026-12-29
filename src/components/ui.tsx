@@ -2,7 +2,8 @@
 // What each component is for, its props and an example: docs/KOMPONENTET.md.
 export { BrandMark, Icon, type IconName } from './ui/icon';
 export { Screen, SheetBody } from './ui/layout';
-export { Body, Footnote, Meta, SectionTitle, Title } from './ui/text';
+export { Body, Footnote, Meta, SectionTitle, Title, TITLE } from './ui/text';
+export { useWordFit } from './ui/fit';
 export { NowBlock, TopBar, type BlockAction } from './ui/block';
 export { CountRow, Group, GroupCell, Row, RowTime, Section, SwitchRow, ValueRow, type RowProps } from './ui/group';
 export { Button, ButtonPair, HeaderAction, type ButtonVariant, type Tone } from './ui/button';

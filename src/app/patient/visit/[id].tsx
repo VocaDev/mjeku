@@ -6,6 +6,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { downloadCalendar } from '@/components/doctors/booking';
+import { cancelledText } from '@/components/doctors/day';
 import { LoginRequired } from '@/components/LoginRequired';
 import { Offline, PageHeader } from '@/components/patient/parts';
 import { AppointmentStatusText } from '@/components/status';
@@ -41,8 +42,7 @@ function VisitPage({ id, patientId }: { id: string; patientId: string }) {
           <Visit visit={data} />
         </>
       ) : data === null ? (
-        // Cancelled appointments are not in the list any more.
-        <EmptyState title="Ky termin s'është më" text="U anulua, dhe ora u lirua." tone="blue" actionLabel="Gjej mjek" onAction={() => router.dismissTo('/patient/doctors')} />
+        <EmptyState title="Termini nuk u gjet" text="Mund të caktosh një tjetër te mjekët." tone="blue" actionLabel="Gjej mjek" onAction={() => router.dismissTo('/patient/doctors')} />
       ) : failure ? <ErrorState text={failure.message} onRetry={onRefresh} busy={refreshing} /> : <LoadingRows leading="avatar" count={3} />}
     </Screen>
   );
@@ -56,6 +56,8 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
   const [calendarFailed, setCalendarFailed] = useState(false);
   const { id, start, minutes = 30, doctor, reason, status } = visit;
   const upcoming = status === 'booked' && start > now;
+  const cancelled = status === 'cancelled';
+  const why = cancelled ? cancelledText(visit) : undefined;
 
   const calendar = async () => {
     setCalendarFailed(false);
@@ -77,7 +79,8 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
     <>
       <View style={styles.heading}>
         <Title>{`${dayLabel(start)}, ${hhmm(start)}`}</Title>
-        <AppointmentStatusText status={status} />
+        <AppointmentStatusText status={status} cancelledBy={visit.cancelledBy} />
+        {why ? <Body>{why}</Body> : null}
       </View>
       <Group>
         <Row leading={<Avatar name={doctor.name} />} title={doctor.name} meta={doctor.specialty} chevron
@@ -91,6 +94,9 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
           <Button label="Rruga" variant="tonal" icon={{ ios: 'arrow.triangle.turn.up.right.diamond', md: 'directions' }} onPress={() => directions(doctor.clinic, doctor.address)} />
           <Button label="Telefono" variant="tonal" icon={{ ios: 'phone', md: 'call' }} onPress={() => call(doctor.phone)} />
         </ButtonPair>
+        {cancelled && visit.cancelledBy !== 'profile' ? (
+          <Button label="Cakto një termin tjetër" variant="blue" onPress={() => router.push({ pathname: '/patient/doctor/[id]', params: { id: doctor.id } })} />
+        ) : null}
         {!upcoming ? null : asking ? (
           <View style={styles.question}>
             <View>
