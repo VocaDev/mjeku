@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, together, validPhone,
+  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, stockUnsure, together, validPhone,
 } from '../src/components/pharmacy/logic.ts';
 import { openStatus } from '../src/components/hours.ts';
 
@@ -32,6 +32,12 @@ test('a handover is refused with the reason', () => {
   for (const status of ['pending', 'picked', 'cancelled', 'rejected', 'unanswered', 'expired']) {
     assert.ok(handoverProblem({ ...ready, status, closedAt: now }, 'ph1', now), status);
   }
+});
+
+test('a stock change with a lost answer says what is known, and asks to look first when nothing is', () => {
+  assert.equal(stockUnsure(5, 17), 'Lidhja u ndërpre dhe nuk dihet nëse u ruajt. Para kësaj ishin 5 kuti, tani në sistem janë 17 kuti.');
+  assert.match(stockUnsure(undefined, 17), /Tani në sistem janë 17 kuti\.$/);
+  assert.match(stockUnsure(5, undefined), /Kontrollo stokun para se ta provosh përsëri\.$/);
 });
 
 test('hours are written in the form the app and the database read', () => {

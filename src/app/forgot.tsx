@@ -1,4 +1,3 @@
-import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
@@ -7,6 +6,7 @@ import { rememberEmail, rememberedEmail } from '@/auth/drafts';
 import { AccountScreen, EMAIL_ERROR, Field } from '@/components/Field';
 import { Body, Button, Footnote, Notice, Title } from '@/components/ui';
 import { DATA_SOURCE, looksLikeEmail, requestPasswordReset } from '@/data/api';
+import { emailLink } from '@/lib/appLinks';
 import { toFailure } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 
@@ -36,7 +36,7 @@ export default function Forgot() {
     setBusy(true);
     try {
       // The link in the email opens the new-password screen of this build (docs/BACKEND.md).
-      const res = await requestPasswordReset(email, Linking.createURL('/reset-password'));
+      const res = await requestPasswordReset(email, emailLink('reset-password'));
       if (!res.ok) {
         haptic.error();
         setEmailError(EMAIL_ERROR);

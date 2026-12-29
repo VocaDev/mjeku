@@ -11,6 +11,13 @@ const TOO_LATE_MS = 15 * MIN;
 
 export const endOf = (a: Pick<Appointment, 'start' | 'minutes'>) => a.start + (a.minutes ?? 30) * MIN;
 export const isOpen = (a: Pick<Appointment, 'status'>) => a.status === 'booked' || a.status === 'arrived';
+/**
+ * The patient's own appointment at the hour they just asked for. After a lost answer it says whether the booking, or
+ * the move of appointment `move`, went through; "slot-taken" can also mean that the patient took the hour before.
+ */
+export const ownVisit = <T extends Pick<Appointment, 'id' | 'doctorId' | 'start' | 'status'>>(
+  mine: T[], wanted: { doctorId: string; start: number; move?: string },
+) => mine.find((a) => a.doctorId === wanted.doctorId && a.start === wanted.start && isOpen(a) && (!wanted.move || a.id === wanted.move));
 export const stillFree = (slots: number[], now: number) => slots.filter((t) => t > now + TOO_LATE_MS);
 
 /**

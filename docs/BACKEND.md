@@ -53,6 +53,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 24. `20261229000200_waitlist_openings.sql`
 25. `20261230000100_account_profile.sql`
 26. `20261230000200_waitlist_notice_limits.sql`
+27. `20261231000100_booking_and_licence_checks.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
@@ -62,7 +63,7 @@ Në projektin joprodhues, ekzekuto secilin skedar te `supabase/tests/` në SQL E
 
 - Te **Authentication → Sign In / Providers**, aktivizo hyrjen me email dhe fjalëkalim. `register.tsx` dhe `login.tsx` e tregojnë gjendjen “Kontrollo emailin” për `DataError('confirm-email')`. Regjistrimi e dërgon `emailRedirectTo` te ekrani i hyrjes i build-it (`mjeku://login` ose `https://<host>/login`): pas konfirmimit personi hyn aty. Shtoje adresën te **Redirect URLs**, ndryshe vlen **Site URL**. Provoje para se ta aktivizosh **Confirm email**.
 - Vendos minimumin e fjalëkalimit në **6 shenja ose më shumë**. Vendos SMTP të posaçëm para se të ftosh përdorues realë. Dërguesi i integruar shërben për prova dhe ka kufi prej 2 email-esh në orë për projekt. [Kufijtë e Auth](https://supabase.com/docs/guides/auth/rate-limits)
-- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Për fjalëkalimin e ri shto `mjeku://reset-password` për telefonin dhe `https://<host>/reset-password` për web-in. `forgot.tsx` e dërgon adresën e build-it vetë; `EXPO_PUBLIC_PASSWORD_RESET_URL`, nëse vendoset, ka përparësi. `reset-password.tsx` e merr lidhjen, krijon sesionin e rikuperimit dhe thërret `updatePassword`. Ende s’është provuar me projekt të vërtetë Supabase.
+- Te **Authentication → URL Configuration**, vendos **Site URL** të web-it dhe shto te **Redirect URLs** adresën e saktë të kthimit për secilin mjedis. Për fjalëkalimin e ri shto `mjeku://reset-password` për telefonin dhe `https://<host>/reset-password` për web-in. Shkruaji me **dy** viza, `mjeku://`: ashtu i dërgon aplikacioni (`src/lib/appLinks.ts`), dhe një adresë që s’është në listë e çon lidhjen te **Site URL** pa asnjë gabim. `forgot.tsx` e dërgon adresën e build-it vetë; `EXPO_PUBLIC_PASSWORD_RESET_URL`, nëse vendoset, ka përparësi. `reset-password.tsx` e merr lidhjen, krijon sesionin e rikuperimit dhe thërret `updatePassword`. Ende s’është provuar me projekt të vërtetë Supabase.
 - Lidhjet përdorin **PKCE** (`flowType: 'pkce'` te `supabase-client.ts`): lidhja sjell `?code=…`, jo sesionin. Kodi vlen një herë, 5 minuta, dhe vetëm në telefonin ose shfletuesin ku u kërkua. Lidhja që dërgohet nga Dashboard-i (**Send password recovery**) nuk hapet te ky ekran. React Native s’ka WebCrypto, prandaj klienti përdor metodën `plain` dhe `Math.random` për verifikuesin; për SHA-256 dhe rastësi të fortë duhet një paketë si `expo-crypto`. [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow) [Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)
 
 ## 6. Çelësat dhe URL-ja
@@ -152,7 +153,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - Përgatit politikën e privatësisë dhe kushtet. Kërko rishikim për përputhjen me ligjin e Kosovës për mbrojtjen e të dhënave personale, përfshi afatet e mbajtjes dhe fshirjen e të dhënave.
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server. Ekranet e dërgojnë kodin 4-shifror ose QR-në; provoje me dy telefona para përdoruesve realë.
-- Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja dhe 10 kërkesa të reja në orë.
+- Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja, 10 kërkesa të reja dhe 10 termine të reja në orë.
 - Ofruesi i refuzuar s’mund ta ridorëzojë licencën. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 
 ## 11. Push në telefon

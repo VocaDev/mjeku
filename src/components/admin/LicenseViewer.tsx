@@ -6,14 +6,15 @@ import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, ErrorState, LoadingRows, Meta, Notice } from '@/components/ui';
-import { getLicenseFile, type VerificationKind } from '@/data/api';
-import { useQuery } from '@/lib/useApi';
+import type { LicenseFile } from '@/data/api';
 import { makeStyles, radius, space, useColors } from '@/theme';
 
-export function LicenseViewer({ kind, id, fileName }: { kind: VerificationKind; id: string; fileName: string }) {
+/** `file` is undefined while it loads, and null when the owner has not uploaded it. */
+export function LicenseViewer({ file, error, refresh, fileName }: {
+  file: LicenseFile | null | undefined; error: unknown; refresh: () => unknown; fileName: string;
+}) {
   const c = useColors();
   const st = useStyles();
-  const { data: file, error, refresh } = useQuery(() => getLicenseFile(kind, id), [kind, id]);
   const [full, setFull] = useState(false);
   const [broken, setBroken] = useState(false);
   const [openFailed, setOpenFailed] = useState(false);
@@ -24,7 +25,7 @@ export function LicenseViewer({ kind, id, fileName }: { kind: VerificationKind; 
       : <LoadingRows count={1} leading="thumb" />;
   }
   if (file === null) {
-    return <Notice tone="warn" text="Skedari i licencës nuk është ngarkuar ende." />;
+    return <Notice tone="warn" text="Licenca nuk është ngarkuar ende. Pronari e ngarkon nga llogaria e vet." />;
   }
   if (!file.url) {
     return <Meta>{fileName}. Provë: ky regjistrim nuk ka skedar të vërtetë për ta parë.</Meta>;

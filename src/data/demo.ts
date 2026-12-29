@@ -664,18 +664,25 @@ function storeStock(pharmacyId: string, medId: string, stored: number, by: strin
   return stored;
 }
 
-/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. */
+/** When each patient booked during the last hour, also what was cancelled since. */
+const bookedAt = new Map<string, number[]>();
+
+/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. At most 5 ahead and 10 in an hour. */
 export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
   patientName: string;
   start: number;
   reason: string;
-}): BookResult {
+}, now = Date.now()): BookResult {
   const doctor = byId(state.doctors, input.doctorId);
   if (doctor?.verification !== 'verified' || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
     return { ok: false, reason: 'slot-taken' };
   }
+  const upcoming = state.appointments.filter((a) => a.patientId === input.patientId && a.status === 'booked' && a.start > now);
+  const lastHour = (bookedAt.get(input.patientId) ?? []).filter((time) => time >= now - HOUR);
+  if (upcoming.length >= 5 || lastHour.length >= 10) throw new DataError('limit-reached');
+  bookedAt.set(input.patientId, [...lastHour, now]);
   const appointment: Appointment = {
     ...input,
     id: uid('a'),
@@ -1209,9 +1216,10 @@ export function findMedicineByBarcode(barcode: string): Medicine | null {
   return byId(state.medicines, id ?? '') ?? null;
 }
 
-export function addMedicineBarcode(medicineId: string, barcode: string): ActionResult {
+/** Only the admin: the catalogue is shared by every pharmacy. */
+export function addMedicineBarcode(account: Account | undefined, medicineId: string, barcode: string): ActionResult {
   const trimmed = barcode.trim();
-  if (!/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
+  if (account?.role !== 'admin' || !/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
   const previous = barcodes.get(trimmed);
   if (previous && previous !== medicineId) return 'not-allowed';
   barcodes.set(trimmed, medicineId);

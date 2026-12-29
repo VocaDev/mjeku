@@ -162,7 +162,7 @@ async function handOverReservation(id: string, code: string): Promise<HandOverRe
 /**
  * Confirmed reservations not picked up in time become `expired` and their box is free again.
  * Pending ones without an answer within 60 minutes become `unanswered`, and requests close after 24 hours.
- * Returns how many changed. The backend does this with pg_cron, so with Supabase this call only refreshes.
+ * Returns how many changed. The backend does this with pg_cron, so with Supabase this call does nothing.
  * `now` is only for tests.
  */
 async function expireReservations(now = Date.now()): Promise<number> {
@@ -612,6 +612,7 @@ async function approveVerification(
   if (!checks.registry || !checks.address) return 'not-allowed';
   const item = allVerificationItems().find((i) => i.kind === kind && i.id === id);
   if (item?.status === 'pending' && !item.locationConfirmed) return 'needs-location';
+  if (item?.status === 'pending' && demo.licenseFile(activeAccount, kind, id) === null) return 'needs-license';
   return result(demo.decideVerification(kind, id, 'verified'));
 }
 
@@ -775,7 +776,7 @@ export const demoApi = {
   async updatePharmacyContact(pharmacyId, contact) { return demo.updatePharmacyContact(pharmacyId, contact); },
   findReservationByCode,
   async findMedicineByBarcode(barcode) { return demo.findMedicineByBarcode(barcode); },
-  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(medicineId, barcode); },
+  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(activeAccount, medicineId, barcode); },
   async listFavorites() { return demo.listFavorites(); },
   async setFavorite(kind, targetId, on) { return demo.setFavorite(kind, targetId, on); },
   async listSavedMedicines() { return demo.listSavedMedicines(activeAccount?.id); },
@@ -789,7 +790,8 @@ export const demoApi = {
   async addTimeOff(doctorId, start, end, note) { return demo.addTimeOff(doctorId, start, end, note); },
   async removeTimeOff(id) { return demo.removeTimeOff(id); },
   async listTimeOff(doctorId, from, to) { return demo.listTimeOff(doctorId, from, to); },
-  async registerPushToken() { return 'ok'; },
+  /** There is no server to send a push from, so the app keeps showing its own notifications. */
+  async registerPushToken() { return 'not-allowed'; },
   async unregisterPushToken() { return 'ok'; },
   async deleteAccount() {
     const outcome = demo.deleteAccount(activeAccount);

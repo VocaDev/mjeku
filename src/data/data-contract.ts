@@ -441,8 +441,11 @@ export type VerificationItem = {
 
 export type VerificationChecks = { registry: boolean; address: boolean };
 
-/** `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. */
-export type ApproveResult = ActionResult | 'needs-location';
+/**
+ * `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. `needs-license`: the
+ * owner has not uploaded the licence yet.
+ */
+export type ApproveResult = ActionResult | 'needs-location' | 'needs-license';
 
 export type AdminSummary = {
   pendingPharmacies: number;
@@ -674,6 +677,7 @@ export interface DataSource {
   /** Null when no confirmed reservation has this code. Throws DataError 'too-many-attempts' after 10 wrong codes in 15 minutes. */
   findReservationByCode(pharmacyId: string, code: string): Promise<ReservationDetail | null>;
   findMedicineByBarcode(barcode: string): Promise<Medicine | null>;
+  /** Only the admin. */
   addMedicineBarcode(medicineId: string, barcode: string): Promise<ActionResult>;
   listFavorites(): Promise<Favorite[]>;
   setFavorite(kind: FavoriteKind, targetId: string, on: boolean): Promise<ActionResult>;
