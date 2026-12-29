@@ -1184,9 +1184,10 @@ export function findMedicineByBarcode(barcode: string): Medicine | null {
   return byId(state.medicines, id ?? '') ?? null;
 }
 
-export function addMedicineBarcode(medicineId: string, barcode: string): ActionResult {
+/** Only the admin: the catalogue is shared by every pharmacy. */
+export function addMedicineBarcode(account: Account | undefined, medicineId: string, barcode: string): ActionResult {
   const trimmed = barcode.trim();
-  if (!/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
+  if (account?.role !== 'admin' || !/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
   const previous = barcodes.get(trimmed);
   if (previous && previous !== medicineId) return 'not-allowed';
   barcodes.set(trimmed, medicineId);

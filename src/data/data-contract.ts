@@ -674,6 +674,7 @@ export interface DataSource {
   /** Null when no confirmed reservation has this code. Throws DataError 'too-many-attempts' after 10 wrong codes in 15 minutes. */
   findReservationByCode(pharmacyId: string, code: string): Promise<ReservationDetail | null>;
   findMedicineByBarcode(barcode: string): Promise<Medicine | null>;
+  /** Only the admin. */
   addMedicineBarcode(medicineId: string, barcode: string): Promise<ActionResult>;
   listFavorites(): Promise<Favorite[]>;
   setFavorite(kind: FavoriteKind, targetId: string, on: boolean): Promise<ActionResult>;

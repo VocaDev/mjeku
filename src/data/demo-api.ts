@@ -775,7 +775,7 @@ export const demoApi = {
   async updatePharmacyContact(pharmacyId, contact) { return demo.updatePharmacyContact(pharmacyId, contact); },
   findReservationByCode,
   async findMedicineByBarcode(barcode) { return demo.findMedicineByBarcode(barcode); },
-  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(medicineId, barcode); },
+  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(activeAccount, medicineId, barcode); },
   async listFavorites() { return demo.listFavorites(); },
   async setFavorite(kind, targetId, on) { return demo.setFavorite(kind, targetId, on); },
   async listSavedMedicines() { return demo.listSavedMedicines(activeAccount?.id); },

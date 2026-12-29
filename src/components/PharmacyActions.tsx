@@ -11,7 +11,7 @@ import { requestKey, reservationKey, stockKey, stockUnsure, together } from '@/c
 import { flushToasts, showToast } from '@/components/Toast';
 import { FormIcon, formLabel, Meta } from '@/components/ui';
 import {
-  addMedicineBarcode, adjustStock, answerRequest, cancelReservation, confirmReservation, findMedicineByBarcode, getReservation,
+  adjustStock, answerRequest, cancelReservation, confirmReservation, findMedicineByBarcode, getReservation,
   getStock, handOverReservation, listPharmacyRequests, listPharmacyReservations, rejectReservation, setStock,
   type Medicine, type PharmacyRequest, type ReservationDetail, type StockLine,
 } from '@/data/api';
@@ -340,10 +340,9 @@ function usePharmacyState() {
     return learned.current.get(barcode) ?? findMedicineByBarcode(barcode);
   }
 
-  /** False when the server didn't keep it. This phone still knows it until the app is closed. */
-  async function learnBarcode(medicine: Medicine, barcode: string): Promise<boolean> {
+  /** Only on this phone and until the app is closed: the catalogue is shared, so there only the admin adds a barcode. */
+  function learnBarcode(medicine: Medicine, barcode: string) {
     learned.current.set(barcode, medicine);
-    return (await attempt(() => addMedicineBarcode(medicine.id, barcode))).ok;
   }
 
   // ---------- leaving ----------

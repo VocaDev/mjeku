@@ -180,6 +180,16 @@ test('the waiting list hears when the doctor opens hours, once', () => {
   assert.equal(told(), 1);
 });
 
+test('only the admin adds a barcode to the shared catalogue', () => {
+  const medicine = demo.getState().medicines[0];
+  const pharmacist = { id: 'u-ph', role: 'pharmacy', linkedId: 'ph1', name: 'F', email: 'f@example.test' };
+  assert.equal(demo.addMedicineBarcode(pharmacist, medicine.id, '40000001'), 'not-allowed');
+  assert.equal(demo.addMedicineBarcode(undefined, medicine.id, '40000001'), 'not-allowed');
+  assert.equal(demo.findMedicineByBarcode('40000001'), null);
+  assert.equal(demo.addMedicineBarcode({ ...pharmacist, id: 'u-a', role: 'admin', linkedId: undefined }, medicine.id, '40000001'), 'ok');
+  assert.equal(demo.findMedicineByBarcode('40000001').id, medicine.id);
+});
+
 test('the demo barcodes in docs/DEMO.md are real EAN-13 numbers and find their medicines', () => {
   const doc = fs.readFileSync(new URL('../docs/DEMO.md', import.meta.url), 'utf8');
   const rows = [...doc.matchAll(/^\| `(\d{13})` \| (.+) \|$/gm)];
