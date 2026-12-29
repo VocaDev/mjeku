@@ -120,6 +120,11 @@ test('appointment calls map their answers', async () => {
   assert.deepEqual(await api.bookAppointment({ doctorId: 'd1', start: 1, reason: 'r' }), { ok: true, appointment });
   assert.deepEqual(calls.at(-1), ['book_appointment', { p_doctor_id: 'd1', p_start: 1, p_reason: 'r' }]);
   assert.deepEqual(await api.bookAppointment({ doctorId: 'd1', start: 2, reason: 'r' }), { ok: false, reason: 'slot-taken' });
+  // For somebody else: the name goes in a field of its own, also when it is empty, so that the server refuses it.
+  await api.bookAppointment({ doctorId: 'd1', start: 1, reason: 'r', forName: 'Ana' });
+  assert.deepEqual(calls.at(-1), ['book_appointment', { p_doctor_id: 'd1', p_start: 1, p_reason: 'r', p_for_name: 'Ana' }]);
+  await api.bookAppointment({ doctorId: 'd1', start: 1, reason: 'r', forName: '' });
+  assert.equal(calls.at(-1)[1].p_for_name, '');
   assert.equal((await api.listPatientAppointments())[0].doctor.id, 'd1');
   assert.equal(await api.cancelAppointment('a1'), 'not-allowed');
   assert.deepEqual(await api.addTimeOff('d1', 1, 2), { ok: false, reason: 'has-appointments' });

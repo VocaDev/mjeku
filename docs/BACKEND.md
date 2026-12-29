@@ -54,6 +54,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 25. `20261230000100_account_profile.sql`
 26. `20261231000100_booking_and_licence_checks.sql`
 27. `20261231000200_corrected_answer_and_licence.sql`
+28. `20261231000300_booked_for_somebody_else.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 

@@ -131,7 +131,7 @@ $$;
 reset role;
 do $$
 begin
-  if has_function_privilege('anon', 'public.book_appointment(uuid,bigint,text)', 'execute')
+  if has_function_privilege('anon', 'public.book_appointment(uuid,bigint,text,text)', 'execute')
     or has_function_privilege('authenticated',
       'app_private.decide_verification(public.provider_kind,uuid,public.verification_status,text,boolean,boolean)', 'execute') then
     raise exception 'a replaced function is open to more people than before';

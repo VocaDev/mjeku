@@ -688,9 +688,14 @@ export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
   patientName: string;
+  /** Who comes, when it is not the patient of the account. */
+  forName?: string;
   start: number;
   reason: string;
 }, now = Date.now()): BookResult {
+  const { forName, ...own } = input;
+  const visitor = forName?.trim();
+  if (visitor !== undefined && (!visitor || visitor.length > 120)) throw new Error('invalid name');
   const doctor = byId(state.doctors, input.doctorId);
   if (doctor?.verification !== 'verified' || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
     return { ok: false, reason: 'slot-taken' };
@@ -700,16 +705,30 @@ export function bookAppointment(input: {
   if (upcoming.length >= 5 || lastHour.length >= 10) throw new DataError('limit-reached');
   bookedAt.set(input.patientId, [...lastHour, now]);
   const appointment: Appointment = {
-    ...input,
+    ...own,
+    ...(visitor ? { patientName: visitor, bookedBy: input.patientName } : {}),
     id: uid('a'),
     minutes: doctor.workingHours.slotMinutes,
     status: 'booked',
   };
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
   const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
-  notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(input.patientName)}, ${when}.`, '/doctor/week');
+  notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(appointment.patientName)}, ${when}.`, '/doctor/week');
   notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${when}.`, '/patient/mine');
   return { ok: true, appointment };
+}
+
+const sameName = (a: string, b: string) => a.replace(/\s+/g, ' ').toLowerCase() === b.replace(/\s+/g, ' ').toLowerCase();
+
+/** `list_earlier_visits` in the database has the same rules. One account can book for several people: their visits don't mix. */
+export function earlierVisits(id: string, doctorId?: string): Appointment[] {
+  const visit = byId(state.appointments, id);
+  if (!visit?.patientId || visit.doctorId !== doctorId) return [];
+  const from = new Date(visit.start);
+  from.setFullYear(from.getFullYear() - 1);
+  return state.appointments.filter((a) => a.doctorId === visit.doctorId && a.patientId === visit.patientId && a.status === 'done' &&
+    a.start < visit.start && a.start >= from.getTime() && !a.bookedBy === !visit.bookedBy &&
+    (!visit.bookedBy || sameName(a.patientName, visit.patientName))).sort((a, b) => b.start - a.start);
 }
 
 /** Moves a booked appointment to another free slot of the same doctor. When it can't, the old time stays. */
@@ -1495,7 +1514,7 @@ export function deleteAccount(account?: Account): ActionResult {
       if (!own && !cancel) return a;
       return {
         ...a,
-        ...(own ? { patientId: '', patientName: 'Pacient', reason: '' } : {}),
+        ...(own ? { patientId: '', patientName: 'Pacient', bookedBy: undefined, reason: '' } : {}),
         ...(cancel ? { status: 'cancelled' } : {}),
       };
     }),
