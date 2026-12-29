@@ -1,11 +1,14 @@
-// Where a pharmacy or doctor account stands: waiting, refused or suspended. While it waits and no licence has reached
-// the server yet (registration with an email to confirm, or a failed upload), this is where it is added.
-import { StyleSheet, View } from 'react-native';
+// Where a pharmacy or doctor account stands: waiting, refused or suspended, and the way on. The licence is added here
+// while none has reached the server yet (registration with an email to confirm, or a failed upload), and sent again after
+// a refusal. After a suspension only the administrator can help.
+import { useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { LicenseButtons } from '@/auth/LicenseButtons';
 import type { PickedLicense } from '@/auth/license';
-import { Body, Meta, Notice, StatusText } from '@/components/ui';
+import { Body, Button, Meta, Notice, StatusText } from '@/components/ui';
+import { ADMIN_EMAIL } from '@/config/contact';
 import { getLicenseFile, uploadLicense, type VerificationStatus } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useMutation, useQuery } from '@/lib/useApi';
@@ -26,19 +29,23 @@ export function VerificationBanner({
   const id = status === 'pending' && !beforeRegistration ? user?.linkedId : undefined;
   const { data: file, refresh } = useQuery(async () => (id ? getLicenseFile(who, id) : undefined), [who, id]);
   const upload = useMutation((picked: PickedLicense) => uploadLicense(picked));
+  const [unsent, setUnsent] = useState(false);
 
   if (!status || status === 'verified') return null;
 
   const profile = who === 'pharmacy' ? 'Barnatorja' : 'Profili yt';
   const suspended = status === 'suspended';
-  const refused = status === 'rejected' || suspended;
+  const rejected = status === 'rejected';
+  const refused = rejected || suspended;
 
   if (beforeRegistration) {
     return <Meta>Pas regjistrimit, administratori kontrollon licencën.</Meta>;
   }
 
   const send = async (picked: PickedLicense) => {
+    setUnsent(false);
     const result = await upload.run(picked);
+    setUnsent(result.ok && result.value !== 'ok');
     if (result.ok && result.value === 'ok') {
       haptic.success();
       void refresh();
@@ -56,16 +63,34 @@ export function VerificationBanner({
       />
       {refused && note ? <Body>{note}</Body> : null}
       <Meta>
-        {refused
-          ? `${profile} nuk shfaqet te pacientët. Kontakto administratorin për hapat e radhës.`
+        {suspended
+          ? `${profile} nuk shfaqet te pacientët. Vetëm administratori mund ta kthejë.`
+          : rejected
+          ? `${profile} nuk shfaqet te pacientët. Dërgo një licencë tjetër (foto ose PDF) dhe administratori e kontrollon përsëri.`
           : missing
             ? 'Ngarko licencën (foto ose PDF) që të fillojë verifikimi.'
             : `Administratori po kontrollon licencën. ${profile} shfaqet te pacientët sapo të miratohet.`}
       </Meta>
-      {missing ? <LicenseButtons busy={upload.pending} onPicked={(picked) => void send(picked)} /> : null}
+      {missing || rejected ? <LicenseButtons busy={upload.pending} onPicked={(picked) => void send(picked)} /> : null}
       {upload.pending ? <Meta>Duke ngarkuar…</Meta> : null}
-      {upload.failure ? <Notice tone="error" text={upload.failure.message} /> : null}
+      {upload.failure ? <Notice tone="error" text={upload.failure.message} />
+        : unsent ? <Notice tone="error" text="Licenca nuk u dërgua. Zgjidh një skedar tjetër." /> : null}
+      {refused ? <AdminContact who={who} required={suspended} /> : null}
     </View>
+  );
+}
+
+/** Writes to the administrator. `required`: there is no other way on, so a contact that is not set yet is said, not hidden. */
+function AdminContact({ who, required }: { who: 'pharmacy' | 'doctor'; required: boolean }) {
+  const [failed, setFailed] = useState(false);
+  if (!ADMIN_EMAIL) return required ? <Meta>Kontakti i administratorit nuk është caktuar ende.</Meta> : null;
+  const subject = encodeURIComponent(who === 'pharmacy' ? 'Mjeku: profili i barnatores' : 'Mjeku: profili i mjekut');
+  return (
+    <>
+      <Button label="Shkruaji administratorit" variant="tonal" icon={{ ios: 'envelope', md: 'mail' }}
+        onPress={() => { Linking.openURL(`mailto:${ADMIN_EMAIL}?subject=${subject}`).catch(() => setFailed(true)); }} />
+      {failed ? <Meta>{`Asnjë aplikacion emaili nuk u hap. Shkruaj te ${ADMIN_EMAIL}.`}</Meta> : null}
+    </>
   );
 }
 

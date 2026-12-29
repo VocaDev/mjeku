@@ -54,7 +54,7 @@ export default function PharmacyStock() {
 
   const onScan = async (barcode: string) => {
     const medicine = await findBarcode(barcode);
-    if (!medicine) return 'Ky barkod është i ri. Shtoje te Pranim.';
+    if (!medicine) return 'Ky barkod nuk është në katalog. Kërkoje barin me emër.';
     setScanning(false);
     setQuery(`${medicine.name} ${medicine.strength}`.trim());
   };

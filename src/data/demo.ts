@@ -49,6 +49,7 @@ export type State = {
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const now = Date.now();
 /** The five verified pharmacies of the seed. */
 const NEARBY = ['ph1', 'ph2', 'ph3', 'ph4', 'ph5'];
 const pickupToken = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
@@ -75,9 +76,15 @@ const demoMedicines: Medicine[] = ([
 const listed = CATALOGUE.filter((m) => !demoMedicines.some((own) => medicineKey(own) === medicineKey(m)));
 const medicines: Medicine[] = [...demoMedicines, ...listed];
 
+/** Made up, like the pending ones below. With a licence the admin finds these profiles under "Miratuar" and can suspend them. */
+const approved = (number: string, responsible: string, daysAgo: number): License => ({
+  number, responsible, fileName: 'licenca.pdf', submittedAt: now - (daysAgo + 1) * 24 * HOUR, decidedAt: now - daysAgo * 24 * HOUR,
+});
+const PHARMACISTS = ['Farm. Drita Morina', 'Mr. Ph. Agim Berisha', 'Mr. Ph. Valbona Krasniqi', 'Mr. Ph. Ilir Hoxha', 'Mr. Ph. Teuta Gashi'];
+
 type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
-const verified = <T extends object>(list: Verified<T>[]) =>
-  list.map((x) => ({ ...x, verification: 'verified' as const })) as unknown as T[];
+const verified = <T extends { name: string }>(list: Verified<T>[], license: (x: Verified<T>, i: number) => License) =>
+  list.map((x, i) => ({ ...x, verification: 'verified' as const, license: license(x, i) })) as unknown as T[];
 
 const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph1', name: 'Barnatorja Qendra', address: 'Rr. Mbretëresha Teutë 12', km: 0.4, hours: '07:30–22:00', onDuty: true, phone: '028 000 101' },
@@ -85,7 +92,7 @@ const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph3', name: 'Barnatorja Shëndeti', address: 'Sheshi Minatori 5', km: 1.3, hours: '08:00–21:00', onDuty: false, phone: '028 000 103' },
   { id: 'ph4', name: 'Barnatorja Tavnik', address: 'Rr. Xhevdet Ahmeti 9', km: 2.1, hours: '24 orë', onDuty: true, phone: '028 000 104' },
   { id: 'ph5', name: 'Barnatorja Kroi', address: 'Rr. Bislim Bajgora 20', km: 3.4, hours: '08:00–19:00', onDuty: false, phone: '028 000 105' },
-]);
+], (_, i) => approved(`BL-0000-${2011 + i}`, PHARMACISTS[i], 40 + i * 9));
 
 const doctors: Doctor[] = verified<Doctor>([
   { id: 'd1', name: 'Dr. Arta Krasniqi', specialty: 'Mjeke familjare', clinic: 'Ordinanca Krasniqi', address: 'Rr. Ismail Qemali 4', phone: '028 000 201', km: 0.6, price: 15, rating: 4.8 },
@@ -93,7 +100,7 @@ const doctors: Doctor[] = verified<Doctor>([
   { id: 'd3', name: 'Dr. Vjosa Berisha', specialty: 'Pediatre', clinic: 'Pediatria Fëmija', address: 'Rr. Skënderbeu 15', phone: '028 000 203', km: 1.8, price: 20, rating: 4.9 },
   { id: 'd4', name: 'Dr. Ilir Gashi', specialty: 'Dermatolog', clinic: 'Derma Plus', address: 'Rr. Ilir Konushevci 2', phone: '028 000 204', km: 2.5, price: 25, rating: 4.5 },
   { id: 'd5', name: 'Dr. Fjolla Rexhepi', specialty: 'Gjinekologe', clinic: 'Klinika Nëna', address: 'Rr. Shemsi Ahmeti 11', phone: '028 000 205', km: 3.0, price: 25, rating: 4.6 },
-]).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
+], (d, i) => approved(`OMK-0${2110 + i * 37}`, d.name, 30 + i * 11)).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
 
 // m6 (Euthyrox) and m10 (Lantus) are out of stock everywhere, to show the "Po kërkoj këtë bar" flow.
 const stock: State['stock'] = {
@@ -111,8 +118,6 @@ listed.forEach((medicine, index) => {
     if ((index + k * 3) % (k + 2) === 0) stock[pharmacy][medicine.id] = 1 + ((index * (k + 3)) % 17);
   });
 });
-
-const now = Date.now();
 
 // Today's appointments are placed around the moment the app opens, on the half hour, so the demo looks
 // right at any time of day: two finished ones, one that has just started (the doctor can mark it) and two to come.
@@ -589,7 +594,13 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
   return request;
 }
 
-/** A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve. */
+/** Medicines, by pharmacy, whose one box was put in stock by "E kemi" and whose count nobody has touched since. */
+const boxesFromAnswer = new Set<string>();
+
+/**
+ * A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve, and "no"
+ * takes that box out again. It stays when it is held for somebody, or when the count was changed by hand since.
+ */
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
   if (!open || open.status !== 'open' || isOldRequest(open, Date.now())) return false;
@@ -605,12 +616,16 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
     const ph = byId(state.pharmacies, pharmacyId);
     notify(open.patientId, 'request', 'E kemi!', `${ph?.name ?? 'Një barnatore'} e ka ${med ? med.name : 'barin'}. Rezervoje para se të mbarojë.`, '/patient/mine');
   }
+  const box = pharmacyId + ':' + open.medId;
+  if (answer === 'has' && !state.stock[pharmacyId]?.[open.medId]) boxesFromAnswer.add(box);
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
     const qty = s.stock[pharmacyId]?.[req.medId] ?? 0;
     const puts = answer === 'has' && qty === 0;
-    const stockNext = puts ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } } : s.stock;
+    const takes = answer === 'no' && qty === 1 && boxesFromAnswer.has(box) && !heldCount(s, pharmacyId, req.medId);
+    const after = puts ? 1 : takes ? 0 : qty;
+    const stockNext = after === qty ? s.stock : { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: after } };
     return withMovement(
       {
         ...s,
@@ -623,9 +638,9 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
         pharmacyId,
         medId: req.medId,
         before: qty,
-        after: puts ? 1 : qty,
+        after,
         reason: 'request',
-        by: 'Përgjigje "E kemi" te një kërkesë',
+        by: `Përgjigje "${answer === 'has' ? 'E kemi' : 'Nuk e kemi'}" te një kërkesë`,
         at: Date.now(),
       },
     );
@@ -654,6 +669,7 @@ export function setStock(pharmacyId: string, medId: string, qty: number, by?: st
 
 function storeStock(pharmacyId: string, medId: string, stored: number, by: string | undefined, now: number): number {
   const before = state.stock[pharmacyId]?.[medId] ?? 0;
+  boxesFromAnswer.delete(pharmacyId + ':' + medId);
   const who = by?.trim() || byId(state.pharmacies, pharmacyId)?.name || 'Barnatorja';
   setState((s) =>
     withMovement(
@@ -1405,14 +1421,19 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
   if (!account || !id || (account.role !== 'pharmacy' && account.role !== 'doctor')) return 'not-allowed';
   const field = account.role === 'doctor' ? 'doctors' : 'pharmacies';
   const provider = byId<Pharmacy | Doctor>(state[field], id);
-  if (provider?.verification !== 'pending' || !provider.license || provider.license.decidedAt) return 'not-allowed';
-  const license = { ...provider.license, fileName: file.name.trim() };
+  // After a refusal another file puts the profile back in the admin's queue. A suspended one stays as it is.
+  const again = provider?.verification === 'rejected';
+  if (!provider?.license || (provider.verification !== 'pending' && !again)) return 'not-allowed';
+  const { decidedAt: _, note, ...license } = { ...provider.license, fileName: file.name.trim() };
+  if (again) license.submittedAt = Date.now();
   licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
-  if (account.role === 'doctor') {
-    setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, license } : d) }));
-    return 'ok';
+  const patch = { license, verification: 'pending' as const };
+  if (account.role === 'doctor') setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, ...patch } : d) }));
+  else changePharmacy(id, patch);
+  if (again) {
+    notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${provider.name} dërgoi licencë të re.${note ? ` U refuzua më parë: ${note}` : ''}`, '/admin/verify');
   }
-  return changePharmacy(id, { license });
+  return 'ok';
 }
 
 /** The sample profiles came with a licence but no file behind it: there is nothing to open. */

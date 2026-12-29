@@ -33,8 +33,9 @@ export const boxes = (n: number) => `${n} kuti`;
 type Saved = { ok: true } | { ok: false; message: string; code?: Failure['code'] };
 /** Why something was not saved. `gone`: it left the list meanwhile, so nothing on the screen can say it. */
 type Refused = { message: string; gone?: boolean };
-/** `unsure`: the answer was lost, so it may be saved. `qty` is what the server has since, missing until it could be read. */
-type StockSaved = { ok: true; qty: number } | { ok: false; message: string; unsure?: { qty?: number } };
+/** The answer was lost, so the change may be saved. `qty` is what the server has since, missing until it could be read. */
+export type StockUnsure = { before?: number; qty?: number };
+type StockSaved = { ok: true; qty: number } | { ok: false; message: string; unsure?: StockUnsure };
 const isLost = ({ code }: Failure) => code === 'network' || code === 'unknown';
 /** Taps on − and + that belong together: one write, one line in the history. */
 type StepBurst = { line: StockLine; delta: number; timer: ReturnType<typeof setTimeout> };
@@ -230,7 +231,7 @@ function usePharmacyState() {
     const qty = await readQty(medId);
     if (qty === undefined) unread.current.set(medId, before);
     else unread.current.delete(medId);
-    return { ok: false as const, message: stockUnsure(before, qty), unsure: { qty } };
+    return { ok: false as const, message: stockUnsure(before, qty), unsure: { before, qty } };
   }
 
   /** Asks again for the quantity that could not be read after a lost answer. */

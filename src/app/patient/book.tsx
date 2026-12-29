@@ -137,7 +137,7 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
     if (result.code === 'not-signed-in') return openLogin('book');
     setRefused(move && result.code === 'not-allowed'
       ? { text: 'Ky termin nuk zhvendoset më. Ora ndryshohet deri 2 orë para fillimit.', final: true }
-      : { text: result.message });
+      : { text: result.code === 'limit-reached' ? 'Mund të kesh deri në 5 termine të ardhshme dhe të caktosh deri në 10 në orë.' : result.message });
   };
 
   const allTimes = () => {

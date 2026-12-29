@@ -96,6 +96,30 @@ where object_path is null and decided_at is null and id in ('00000000-0000-4000-
   '00000000-0000-4000-8000-000000000902', '00000000-0000-4000-8000-000000000903',
   '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000905');
 
+-- The verified ones have an approved licence too, otherwise the admin does not find them under "Miratuar" and can't
+-- suspend them. An approval needs an admin, so without one nothing is added: link the admin, then run this file again.
+insert into public.provider_licenses (id, kind, pharmacy_id, doctor_id, number, file_name, responsible,
+  submitted_at, decided_at, decided_by, registry_checked, address_checked)
+select ('00000000-0000-4000-8000-000000000' || v.id)::uuid, v.kind::public.provider_kind, p.id, d.id, v.number, 'licenca.pdf',
+  coalesce(v.responsible, d.name), now() - interval '40 days', now() - interval '39 days', a.id, true, true
+from (values
+  ('911', 'pharmacy', '201', 'BL-0000-2011', 'Farm. Drita Morina'),
+  ('912', 'pharmacy', '202', 'BL-0000-2012', 'Mr. Ph. Agim Berisha'),
+  ('913', 'pharmacy', '203', 'BL-0000-2013', 'Mr. Ph. Valbona Krasniqi'),
+  ('914', 'pharmacy', '204', 'BL-0000-2014', 'Mr. Ph. Ilir Hoxha'),
+  ('915', 'pharmacy', '205', 'BL-0000-2015', 'Mr. Ph. Teuta Gashi'),
+  ('921', 'doctor', '301', 'OMK-02110', null),
+  ('922', 'doctor', '302', 'OMK-02147', null),
+  ('923', 'doctor', '303', 'OMK-02184', null),
+  ('924', 'doctor', '304', 'OMK-02221', null),
+  ('925', 'doctor', '305', 'OMK-02258', null)
+) as v(id, kind, provider, number, responsible)
+cross join (select r.id from public.profiles as r where r.role = 'admin' order by r.created_at limit 1) as a
+left join public.pharmacies as p on v.kind = 'pharmacy' and p.id = ('00000000-0000-4000-8000-000000000' || v.provider)::uuid
+left join public.doctors as d on v.kind = 'doctor' and d.id = ('00000000-0000-4000-8000-000000000' || v.provider)::uuid
+where coalesce(p.verification, d.verification) = 'verified'
+on conflict do nothing;
+
 insert into public.pharmacy_stock (id, pharmacy_id, medicine_id, qty, updated_at)
 values
   ('00000000-0000-4000-8000-000000000a11', '00000000-0000-4000-8000-000000000201', '00000000-0000-4000-8000-000000000101', 40, now() - interval '20 hours'),
