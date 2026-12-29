@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import { NEWS_SOURCES, fetchSource, mergeNews, type NewsItem } from '@/data/news';
+import { NEWS_SOURCES, connectionLost, fetchSource, mergeNews, type NewsItem } from '@/data/news';
 
 export type NewsState = {
   items: NewsItem[];
@@ -8,6 +8,8 @@ export type NewsState = {
   updatedAt: number | null;
   /** Sources that could not be read in the last refresh. */
   failed: string[];
+  /** Why nothing could be read in the last refresh: no connection, or sources that did not give any news. */
+  problem?: 'offline' | 'sources';
 };
 
 // Kept while the app runs, so switching tabs doesn't fetch everything again.
@@ -22,11 +24,18 @@ function load(): Promise<NewsState> {
     .then((results) => {
       const lists: NewsItem[][] = [];
       const failed: string[] = [];
+      const reasons: unknown[] = [];
       results.forEach((r, i) => {
         if (r.status === 'fulfilled') lists.push(r.value);
-        else failed.push(NEWS_SOURCES[i].name);
+        else {
+          failed.push(NEWS_SOURCES[i].name);
+          reasons.push(r.reason);
+        }
       });
-      cache = { items: mergeNews(lists), updatedAt: Date.now(), failed };
+      const browserOnline = typeof document === 'undefined' ? undefined : navigator.onLine;
+      cache = lists.length ? { items: mergeNews(lists), updatedAt: Date.now(), failed }
+        // The stories from before stay.
+        : { items: cache.items, updatedAt: Date.now(), failed, problem: connectionLost(reasons, browserOnline) ? 'offline' : 'sources' };
       return cache;
     })
     .finally(() => {
