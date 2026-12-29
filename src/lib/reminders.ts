@@ -44,7 +44,7 @@ export function planAlerts(userId: string, reminders: readonly Reminder[]): Plan
     return r.times.flatMap((time) => days.map((weekday) => ({
       id: `${ALERT_PREFIX}${userId}:${r.id}:${r.rev}:${weekday ?? 'daily'}:${time}`,
       title: `Koha për ${r.medicine}`,
-      body: r.note || 'Kujtesa jote në Mjeku.',
+      body: r.note || 'Kujtesa jote për barin.',
       hour: Number(time.slice(0, 2)),
       minute: Number(time.slice(3)),
       ...(weekday ? { weekday } : {}),

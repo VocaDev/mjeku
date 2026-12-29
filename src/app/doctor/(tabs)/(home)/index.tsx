@@ -17,7 +17,7 @@ import { VerificationBanner } from '@/components/VerificationBanner';
 import {
   countWaitlist, getDoctor, getWorkingHours, listDoctorAppointments, listFreeSlots, listTimeOff, startOfDay, type Appointment,
 } from '@/data/api';
-import { hhmm, timeLeft } from '@/lib/format';
+import { freeCount, hhmm, timeLeft } from '@/lib/format';
 import { useOnline, useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
@@ -191,7 +191,7 @@ function Day({ data, visits, current, now, isToday, onMark }: {
       {cells.length > 1 ? (
         <View style={styles.bar}>
           <DayBar slots={cells} from={hhmm(cells[0].key)} to={hhmm(Math.max(...cells.map((cell) => cell.end)))}
-            note={!free.length ? undefined : isToday ? `${hhmm(free[0])} e lirë` : `${free.length} të lira`} />
+            note={!free.length ? undefined : isToday ? `${hhmm(free[0])} e lirë` : freeCount(free.length)} />
         </View>
       ) : null}
 

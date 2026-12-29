@@ -38,7 +38,7 @@ Ekrani i thotë njeriut **çka të bëjë tani**. Ajo gjë, dhe vetëm ajo, qën
 | "Insulinë Lantus" | "INSULINË LANTUS" |
 | Butona me rreze 12 | Butona krejt të rrumbullakët |
 | Të heqësh QR-në kur s'ka vlerë | Kod i sajuar, ikonë barkodi që s'bën gjë |
-| Shifra me gjerësi fikse te kodi, ora, numri | `tabular-nums` në tekst të zakonshëm |
+| Shifra të zakonshme kudo | `tabular-nums`: Onest lë vrimë rreth "1" dhe ora lexohet "1 0:00" |
 
 ### Aksesueshmëria
 
@@ -228,8 +228,8 @@ Ka edhe një `SwitchRow` të vjetër te `@/components/SwitchRow`. Përdor këtë
 | `Stepper` | `value`, `onChange(next, delta)`, `min`, `max`, `of`, `onPressValue`, `disabled` | Sasia. `onPressValue` hap tastierën |
 | `DayStrip` | `days`, `selected`, `onSelect`, `tone`, `markedLabel` | Zgjedhja e ditës. `markedLabel` thotë çka do të thotë pika |
 | `SlotGrid` | `slots`, `selected`, `onSelect`, `tone`, `accessibilityLabel` | Orët e lira, 4 në rresht |
-| `SlotRow` | `label`, `slots`, `onSelect`, `more`, `onMore`, `of`, `tone` | "Sot 11:00 12:00 13:00 +5" te lista e mjekëve |
-| `SearchField` | `value`, `onChangeText`, `label`, `onScan`, `trailing`, `ref`, dhe props e `TextInput` | Kërkimi. Formularët përdorin `Field` |
+| `SlotRow` | `label`, `slots`, `onSelect`, `more`, `onMore`, `of`, `tone` | "Sot 11:00 12:00 13:00 +5" te lista e mjekëve. Në ekran të ngushtë tregon më pak orë dhe i shton te "+" |
+| `SearchField` | `value`, `onChangeText`, `label`, `shortLabel` (kur `label` s'zë vend), `onScan`, `trailing`, `ref`, dhe props e `TextInput` | Kërkimi. Formularët përdorin `Field` |
 
 ```tsx
 <FilterTabs accessibilityLabel="Rezervimet" selected={tab} onSelect={setTab}
@@ -268,7 +268,7 @@ Një qelizë për vizitë. `state`: `done` (gri), `now` (blu e plotë), `booked`
 | `OfflineNote` | `onRetry`, `text` |
 | `Notice` | `tone` (`info`, `warn`, `error`), `text`, `actionLabel`, `onAction`, `onClose` |
 
-`Notice` vendoset menjëherë nën atë që shpjegon. Vetëm `error` ka kuti.
+`Notice` vendoset menjëherë nën atë që shpjegon. Vetëm `error` ka kuti. `onClose` vë një × në fund të rreshtit.
 
 ## Bileta
 
@@ -321,7 +321,7 @@ Brenda `NowBlock` dhe `TicketScreen` përdor komponentët e zakonshëm: `useColo
 
 - Shkronja është Onest, me katër trashësi: `sys.regular`, `medium`, `bold` (600), `heavy` (700). Ngarkohet te `useAppFonts()`. Nëse dështon ose zgjat mbi 3 sekonda, aplikacioni hapet me shkronjën e telefonit.
 - Teksti i vet: `<Text style={[type.body, { color: c.ink }]}>`. **Gjithmonë me ngjyrë:** pa të del i zi, edhe në errësirë. Lejoje të rritet; `maxFontSizeMultiplier` vetëm te titujt dhe kontrollet me madhësi fikse.
-- `number`, `time` dhe `pickupCode` kanë shifra me gjerësi fikse. Teksti i zakonshëm jo.
+- Asnjë stil nuk ka shifra me gjerësi fikse.
 - `floatShadow` vetëm për çka qëndron pezull mbi faqe: mesazhi "Zhbëj", karta mbi hartë.
 - Pas çdo ndryshimi të ngjyrave: `node scripts/contrast.mjs`.
 

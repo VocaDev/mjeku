@@ -49,7 +49,7 @@ function PharmacyPage({ id }: { id: string }) {
       <Screen refreshing={refreshing} onRefresh={onRefresh}>
         <PageHeader />
         {pharmacy === null ? (
-          <EmptyState title="Barnatorja nuk u gjet" text="Mund të mos jetë më në Mjeku." actionLabel="Kërko një bar" onAction={() => router.replace('/patient')} />
+          <EmptyState title="Barnatorja nuk u gjet" text="Mund të mos jetë më në aplikacion." actionLabel="Kërko një bar" onAction={() => router.replace('/patient')} />
         ) : page.failure ? <ErrorState text={page.failure.message} onRetry={onRefresh} busy={refreshing} /> : <LoadingRows />}
       </Screen>
     );
@@ -101,7 +101,7 @@ function Medicines({ pharmacyId, lines, open }: {
   return (
     <>
       {lines.length > SHOWN ? (
-        <View style={styles.search}><SearchField value={query} onChangeText={setQuery} label="A e ka këtë bar?" autoCapitalize="none" /></View>
+        <View style={styles.search}><SearchField value={query} onChangeText={setQuery} label="A e ka këtë bar?" shortLabel="Emri i barit" autoCapitalize="none" /></View>
       ) : null}
       {found.length ? (
         <Group>
@@ -118,7 +118,7 @@ function Medicines({ pharmacyId, lines, open }: {
           })}
         </Group>
       ) : <EmptyState title={`S'e ka “${query.trim()}”`} text="Shiko cila barnatore tjetër e ka." actionLabel="Kërko kudo" onAction={() => router.dismissTo('/patient')} />}
-      {found.length > shown.length ? <Meta style={styles.more}>{`Edhe ${found.length - shown.length} të tjera. Shkruaj emrin për t'i gjetur.`}</Meta> : null}
+      {found.length > shown.length ? <Meta style={styles.more}>{`Edhe ${found.length - shown.length} ${found.length - shown.length === 1 ? 'tjetër' : 'të tjera'}. Shkruaj emrin për t'i gjetur.`}</Meta> : null}
     </>
   );
 }

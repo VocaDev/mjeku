@@ -29,7 +29,7 @@ export const together = (text: string) => text.replace(/(\d) (?=\p{L})| (?=\p{Lu
 export function stockUnsure(before: number | undefined, now: number | undefined): string {
   const lost = 'Lidhja u ndërpre dhe nuk dihet nëse u ruajt.';
   if (now === undefined) return `${lost} Kontrollo stokun para se ta provosh përsëri.`;
-  return `${lost} ${before === undefined ? 'Tani' : `Para kësaj ishin ${before} kuti, tani`} në sistem janë ${now} kuti.`;
+  return `${lost} ${before === undefined ? 'Tani' : `Para kësaj ${before === 1 ? 'ishte' : 'ishin'} ${before} kuti, tani`} në sistem ${now === 1 ? 'është' : 'janë'} ${now} kuti.`;
 }
 
 /** One thing that waits for an answer: a question ("A e keni?") or a new reservation. */

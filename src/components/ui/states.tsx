@@ -6,6 +6,7 @@ import { makeStyles, radius, space, sys, touch, type, useColors } from '@/theme'
 import { Button, type ButtonVariant } from './button';
 import { Group, Row } from './group';
 import { Icon } from './icon';
+import { Pressable } from './press';
 
 /** Quiet grey rows in the shape of the list that is coming. They don't move. */
 export function LoadingRows({ count = 4, leading }: {
@@ -124,13 +125,13 @@ export function Notice({
           <View style={st.noteIcon}><Icon ios="exclamationmark.circle.fill" md="error" size={18} color={color} /></View>
         ) : null}
         <Text style={[st.noteText, { color }]}>{text}</Text>
+        {onClose ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Mbyll" onPress={onClose} style={st.noteClose}>
+            <Icon ios="xmark" md="close" size={20} color={c.secondary} />
+          </Pressable>
+        ) : null}
       </View>
-      {(actionLabel && onAction) || onClose ? (
-        <View style={st.noteActions}>
-          {actionLabel && onAction ? <Button label={actionLabel} variant="text" size="small" onPress={onAction} /> : null}
-          {onClose ? <Button label="Mbyll" variant="text" tone="neutral" size="small" onPress={onClose} /> : null}
-        </View>
-      ) : null}
+      {actionLabel && onAction ? <Button label={actionLabel} variant="text" size="small" style={st.noteAction} onPress={onAction} /> : null}
     </View>
   );
 }
@@ -152,6 +153,8 @@ const useStyles = makeStyles((c) =>
     noteRow: { flexDirection: 'row', gap: space[8] },
     noteIcon: { paddingTop: 1 },
     noteText: { ...type.meta, ...sys.regular, flex: 1 },
-    noteActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[16] },
+    noteAction: { alignSelf: 'flex-start' },
+    // Beside the first line; the sign itself ends at the right margin.
+    noteClose: { width: touch.hit, height: touch.hit, alignItems: 'center', justifyContent: 'center', marginTop: -14, marginRight: -14, marginBottom: -14 },
   }),
 );

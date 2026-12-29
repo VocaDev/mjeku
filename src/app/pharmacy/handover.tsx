@@ -98,7 +98,7 @@ export default function Handover() {
 
   const onScan = async (text: string) => {
     const qr = parsePickupQr(text);
-    if (!qr) return 'Kjo QR nuk është nga Mjeku.';
+    if (!qr) return 'Kjo QR nuk është nga ky aplikacion.';
     const result = await attempt(() => getReservation(qr.id));
     if (!result.ok) return result.message;
     const problem = handoverProblem(result.value, phId, Date.now());

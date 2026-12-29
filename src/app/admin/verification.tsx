@@ -8,9 +8,10 @@ import { ChoiceRow } from '@/components/admin/ChoiceRow';
 import { verificationKey } from '@/components/admin/keys';
 import { LicenseViewer } from '@/components/admin/LicenseViewer';
 import { Field } from '@/components/Field';
+import { HeaderBack } from '@/components/nav';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import {
-  Body, Button, EmptyState, ErrorState, Footnote, Group, HeaderAction, LoadingRows, Meta, Notice, OfflineNote,
+  Body, Button, EmptyState, ErrorState, Footnote, Group, LoadingRows, Meta, Notice, OfflineNote,
   Row, Screen, Section, StatusText, SwitchRow, Title, ValueRow,
 } from '@/components/ui';
 import {
@@ -48,7 +49,7 @@ export default function VerifyLicense() {
         headerShown: true,
         title: '',
         headerBackVisible: false,
-        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label="Verifikimet" onPress={leave} />,
+        headerLeft: () => <HeaderBack label="Verifikimet" onPress={leave} />,
       }} />
       <VerifyRequest key={`${kind}:${id}`} kind={kind} id={id} />
     </>

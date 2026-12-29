@@ -267,8 +267,7 @@ export const touch = {
   min: 48,
 } as const;
 
-/** Fixed-width digits, for codes, times and counts that stand alone. Never in running text: it leaves a gap after a "1". */
-const digits = { fontVariant: ['tabular-nums'] } satisfies TextStyle;
+// No fixed-width digits (`tabular-nums`) anywhere: Onest leaves a gap around a "1" then, and "10:00" reads "1 0:00".
 const title = { ...sys.bold, fontSize: 30, lineHeight: 36, letterSpacing: -0.45 } satisfies TextStyle;
 
 export const type = {
@@ -291,13 +290,13 @@ export const type = {
   buttonSmall: { ...sys.bold, fontSize: 16, lineHeight: 22 },
   tabLabel: { ...sys.bold, fontSize: 12 },
   /** The pickup code on the ticket: read from across the counter. */
-  pickupCode: { ...sys.bold, ...digits, fontSize: 88, lineHeight: 92, letterSpacing: 2 },
+  pickupCode: { ...sys.bold, fontSize: 88, lineHeight: 92, letterSpacing: 2 },
   /** The time left on the ticket. */
   timeLeft: { ...sys.heavy, fontSize: 22, lineHeight: 28 },
   /** A count or a stock number. */
-  number: { ...sys.heavy, ...digits, fontSize: 20, lineHeight: 26 },
+  number: { ...sys.heavy, fontSize: 20, lineHeight: 26 },
   /** The hour at the start of a row in the doctor's day. */
-  time: { ...sys.bold, ...digits, fontSize: 17, lineHeight: 23 },
+  time: { ...sys.bold, fontSize: 17, lineHeight: 23 },
 
   /** @deprecated The same as `title`. */
   largeTitle: title,
@@ -308,9 +307,9 @@ export const type = {
   /** @deprecated Use `title`. */
   medNameLarge: { ...sys.bold, fontSize: 26, lineHeight: 32 },
   /** @deprecated Use `number`. */
-  bigNumber: { ...sys.heavy, ...digits, fontSize: 28 },
+  bigNumber: { ...sys.heavy, fontSize: 28 },
   /** @deprecated Use `pickupCode`. */
-  code: { ...sys.bold, ...digits, fontSize: 34 },
+  code: { ...sys.bold, fontSize: 34 },
 } satisfies Record<string, TextStyle>;
 
 /** The one soft shadow, only for things that float over the page: the undo message, a map card. Nothing in the page has one. */

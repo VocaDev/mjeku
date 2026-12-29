@@ -53,6 +53,7 @@ import type {
   DataSource,
 } from './data-contract';
 import * as demo from './demo';
+import { suggestNames } from './suggest';
 
 const result = (done: boolean): ActionResult => (done ? 'ok' : 'not-allowed');
 
@@ -84,6 +85,11 @@ async function searchMedicines(query: string): Promise<MedicineHit[]> {
   return demo
     .searchMedicines(s, query, MEDICINE_SEARCH_LIMIT)
     .map((m) => ({ ...m, pharmacyCount: demo.pharmaciesWith(s, m.id).length }));
+}
+
+/** "Mos deshe Paracetamol?" */
+async function suggestMedicines(query: string): Promise<string[]> {
+  return suggestNames(demo.getState().medicines, query);
 }
 
 /** Pharmacies that have the medicine free to reserve, nearest first. */
@@ -419,7 +425,7 @@ async function listEarlierVisits(appointmentId: string): Promise<Appointment[]> 
 async function listPatientAppointments(patientId: string): Promise<AppointmentDetail[]> {
   const s = demo.getState();
   return s.appointments
-    .filter((a) => a.patientId === patientId && a.status !== 'cancelled')
+    .filter((a) => a.patientId === patientId)
     .sort((a, b) => a.start - b.start)
     .flatMap((a) => {
       const doctor = demo.byId(s.doctors, a.doctorId);
@@ -707,6 +713,7 @@ export const demoApi = {
   listMedicines,
   getMedicine,
   searchMedicines,
+  suggestMedicines,
   pharmaciesWithMedicine,
   listOnDutyPharmacies,
   getPharmacy,

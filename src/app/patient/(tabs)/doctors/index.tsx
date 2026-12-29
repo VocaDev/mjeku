@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { useAccountScreen } from '@/auth/gate';
 import { dayWord, inSentence, priceLabel, useFavoriteDoctors } from '@/components/doctors/booking';
@@ -66,7 +66,7 @@ export default function DoctorsTab() {
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
       <TopTitle title="Mjekët" />
-      <SearchField value={search} onChangeText={setSearch} label="Emri ose specializimi" autoCapitalize="none" />
+      <SearchField value={search} onChangeText={setSearch} label="Emri ose specializimi" shortLabel="Kërko mjek" autoCapitalize="none" />
       {specialties.length > 1 ? (
         <FilterBar accessibilityLabel="Specializimi">
           <FilterButton label="Të gjithë" active={!spec} onPress={() => setSpec(null)} />
@@ -103,8 +103,6 @@ function DoctorRow({ doctor, slots, km, today }: { doctor: DoctorListing; slots:
   const openAccountScreen = useAccountScreen();
   const open = () => router.push({ pathname: '/patient/doctor/[id]', params: { id: doctor.id } });
   const price = priceLabel(doctor);
-  // With larger text three hours and the "+5" no longer fit on one line.
-  const shown = useWindowDimensions().fontScale > 1.15 ? SHOWN - 1 : SHOWN;
   return (
     <Row leading={<Avatar name={doctor.name} />} title={doctor.name} chevron onPress={open}
       meta={[doctor.specialty, [distanceLabel(km), price && inSentence(price)].filter(Boolean).join(', ')]}
@@ -113,9 +111,9 @@ function DoctorRow({ doctor, slots, km, today }: { doctor: DoctorListing; slots:
         { label: 'Rruga', onPress: () => directions(doctor.clinic, doctor.address) },
       ])}
       footer={slots.length ? (
-        <SlotRow label={dayWord(slots[0], today)} of={doctor.name} slots={slots.slice(0, shown).map((t) => ({ key: t, label: hhmm(t) }))}
+        <SlotRow label={dayWord(slots[0], today)} of={doctor.name} slots={slots.slice(0, SHOWN).map((t) => ({ key: t, label: hhmm(t) }))}
           onSelect={(start) => openAccountScreen('book', { pathname: '/patient/book', params: { doctorId: doctor.id, start: String(start) } })}
-          more={slots.length > shown ? slots.length - shown : undefined} onMore={open} />
+          more={Math.max(0, slots.length - SHOWN)} onMore={open} />
       ) : <View><Meta>Këtë javë s&rsquo;ka orë të lirë</Meta></View>} />
   );
 }

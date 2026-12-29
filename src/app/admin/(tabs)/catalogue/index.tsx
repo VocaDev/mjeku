@@ -52,7 +52,7 @@ export default function Catalogue() {
             )
           ) : (
             <>
-              <Meta>{q ? (found.length === 1 ? '1 bar' : `${found.length} barna`) : `${data.length} barna në katalog`}</Meta>
+              <Meta>{q ? (found.length === 1 ? '1 bar' : `${found.length} barna`) : `${data.length === 1 ? '1 bar' : `${data.length} barna`} në katalog`}</Meta>
               <Group>
                 {list.map((m) => (
                   <Row

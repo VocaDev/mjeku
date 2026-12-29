@@ -63,9 +63,9 @@ function CountForm({ medicine, close }: { medicine: Medicine; close: () => void 
 
   return (
     <>
-      <PharmacyMedicine medicine={medicine} note={`Në sistem ${boxes(qty)}${held ? `, ${held} të mbajtura` : ''}`} />
+      <PharmacyMedicine medicine={medicine} note={`Në sistem ${boxes(qty)}${held ? `, ${held} ${held === 1 ? 'e mbajtur' : 'të mbajtura'}` : ''}`} />
       <QuantityPad typed={typed} start={qty} disabled={saving} onChange={(next) => { setTyped(next); setFailure(undefined); }} />
-      {below ? <Notice tone="warn" text={`Rezervimet mbajnë ${boxes(held)}. Stoku nuk mund të jetë më i vogël.`} /> : null}
+      {below ? <Notice tone="warn" text={`${held === 1 ? 'Një rezervim mban' : 'Rezervimet mbajnë'} ${boxes(held)}. Stoku nuk mund të jetë më i vogël.`} /> : null}
       {failure ? <Notice tone="error" text={failure} /> : null}
       <Button label={amount === qty ? 'Ruaj' : `Ruaj ${boxes(amount)}`} variant="green" busy={saving} disabled={below || amount === qty} onPress={() => void save()} />
       <Button label="Mbyll" variant="tonal" disabled={saving} onPress={close} />

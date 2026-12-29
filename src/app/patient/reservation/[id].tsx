@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
-import { openLogin, openRegister } from '@/auth/gate';
+import { openLoginForm, openRegister } from '@/auth/gate';
 import { GateCard } from '@/components/LoginRequired';
 import { pharmacyNow } from '@/components/patient/words';
 import { EmptyState, ErrorState, LoadingRows, TicketFrame, TicketScreen, ticketState, type Offer } from '@/components/ui';
@@ -36,7 +36,7 @@ export default function ReservationScreen() {
       <Stack.Screen options={{ headerShown: false, title: 'Rezervimi' }} />
       {patient ? <ReservationTicket key={`${patient.id}:${id}`} id={id} patient={patient} /> : (
         <TicketFrame onClose={close}>
-          <GateCard reason="reservation" onEmail={() => openLogin('reservation')} onRegister={openRegister} onDismiss={close} />
+          <GateCard reason="reservation" onEmail={() => openLoginForm('reservation')} onRegister={openRegister} onDismiss={close} />
         </TicketFrame>
       )}
     </>

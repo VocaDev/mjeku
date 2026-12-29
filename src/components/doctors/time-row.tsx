@@ -1,6 +1,7 @@
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import { minutesLabel } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { makeStyles, radius, space, touch, type, useColors } from '@/theme';

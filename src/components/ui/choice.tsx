@@ -1,7 +1,7 @@
 // Everything a person picks from: filters, segments, a quantity, a day, a time.
 import { SegmentedControl as NativeSegmented } from '@expo/ui/community/segmented-control';
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { TickNumber } from '@/components/motion';
 import { dayLabel } from '@/lib/format';
@@ -9,7 +9,7 @@ import { haptic } from '@/lib/haptics';
 import { makeStyles, palettes, radius, space, sys, touch, type, useColors, useIsDark } from '@/theme';
 import { Button } from './button';
 import { Icon } from './icon';
-import { AnimatedPressable, usePressScale } from './press';
+import { AnimatedPressable, Pressable, usePressScale } from './press';
 
 // ---------- filters ----------
 
@@ -294,6 +294,8 @@ export function SlotGrid<K extends string | number>({ slots, selected, onSelect,
   );
 }
 
+const SLOT_SCALE = 1.4;
+
 /** The next free times of one doctor, for the `footer` of a row: "Sot  [11:00] [12:00] [13:00]  +5". */
 export function SlotRow<K extends string | number>({ label, slots, onSelect, more, onMore, tone = 'blue', of }: {
   /** The day: "Sot", "Nesër". */
@@ -301,7 +303,7 @@ export function SlotRow<K extends string | number>({ label, slots, onSelect, mor
   /** At most 3. */
   slots: Slot<K>[];
   onSelect: (key: K) => void;
-  /** How many more there are that day. */
+  /** How many more there are that day, besides `slots`. Hours that don't fit are added to it. */
   more?: number;
   onMore?: () => void;
   tone?: 'blue' | 'green';
@@ -309,15 +311,22 @@ export function SlotRow<K extends string | number>({ label, slots, onSelect, mor
   of?: string;
 }) {
   const st = useStyles();
+  const { width, fontScale } = useWindowDimensions();
   const who = of ? `, ${of}` : '';
+  // The day, the hours and the "+5" stay on one line: on a narrow phone or with large text fewer hours are shown.
+  const scale = Math.min(fontScale, SLOT_SCALE);
+  const beside = Math.max(40, label.length * 8 * scale) + space[8] + (onMore ? touch.row : 0);
+  const fit = Math.floor((width - 2 * space[20] - beside) / (Math.max(60, 16 + 44 * scale) + space[8]));
+  const shown = onMore ? slots.slice(0, Math.max(1, fit)) : slots;
+  const left = (more ?? 0) + slots.length - shown.length;
   return (
     <View style={st.slotRow}>
-      <Text style={st.slotDay} maxFontSizeMultiplier={1.4}>{label}</Text>
-      {slots.map(({ key, ...slot }) => (
+      <Text style={st.slotDay} maxFontSizeMultiplier={SLOT_SCALE}>{label}</Text>
+      {shown.map(({ key, ...slot }) => (
         <SlotButton key={key} {...slot} compact tone={tone} accessibilityLabel={`${label} në ${slot.label}${who}`} onPress={() => onSelect(key)} />
       ))}
-      {more && onMore ? (
-        <Button label={`+${more}`} variant="text" tone={tone} size="small" onPress={onMore} accessibilityLabel={`Edhe ${more} orë të lira${who}`} />
+      {left && onMore ? (
+        <Button label={`+${left}`} variant="text" tone={tone} size="small" onPress={onMore} accessibilityLabel={`Edhe ${left} ${left === 1 ? 'orë e lirë' : 'orë të lira'}${who}`} />
       ) : null}
     </View>
   );
@@ -347,7 +356,7 @@ function SlotButton({ label, on, disabled, compact, tone, role = 'button', acces
         onPress();
       }}
       style={[st.slot, compact && st.slotCompact, { backgroundColor: look.bg }, pressStyle]}>
-      <Text style={[st.slotText, { color: look.fg }]} maxFontSizeMultiplier={1.4}>{label}</Text>
+      <Text style={[st.slotText, { color: look.fg }]} maxFontSizeMultiplier={SLOT_SCALE}>{label}</Text>
     </AnimatedPressable>
   );
 }
@@ -395,14 +404,14 @@ const useStyles = makeStyles((c) =>
     dayFixed: { width: 50 },
     weekday: { ...type.footnote, color: c.secondary },
     dayCircle: { minWidth: 40, minHeight: 40, borderRadius: radius.rowButton, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-    dayNumber: { ...sys.bold, fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'] },
+    dayNumber: { ...sys.bold, fontSize: 19, lineHeight: 24 },
     dot: { width: 5, height: 5, borderRadius: 3 },
 
     slots: { flexDirection: 'row', flexWrap: 'wrap', margin: -space[4] },
     slotCell: { padding: space[4] },
     slot: { minHeight: touch.row, alignItems: 'center', justifyContent: 'center', borderRadius: radius.rowButton, borderCurve: 'continuous' },
     slotCompact: { minWidth: 60, paddingHorizontal: space[8] },
-    slotText: { ...type.buttonSmall, fontVariant: ['tabular-nums'] },
+    slotText: { ...type.buttonSmall },
     slotRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[8] },
     slotDay: { ...type.meta, color: c.secondary, minWidth: 40 },
   }),

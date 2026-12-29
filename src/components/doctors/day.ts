@@ -18,6 +18,20 @@ export const isOpen = (a: Pick<Appointment, 'status'>) => a.status === 'booked' 
 export const ownVisit = <T extends Pick<Appointment, 'id' | 'doctorId' | 'start' | 'status'>>(
   mine: T[], wanted: { doctorId: string; start: number; move?: string },
 ) => mine.find((a) => a.doctorId === wanted.doctorId && a.start === wanted.start && isOpen(a) && (!wanted.move || a.id === wanted.move));
+/** Whether the appointment that is being moved still stands at the time it had when the person started. */
+export const stillAt = (mine: Pick<Appointment, 'id' | 'start' | 'status'>[], { move, from }: { move: string; from?: string }) =>
+  mine.some((a) => a.id === move && a.status === 'booked' && a.start === Number(from));
+/**
+ * Whether the appointment belongs to what is ahead of the patient. A cancelled one does until its day is over: whoever
+ * missed the notification would otherwise travel to a doctor who does not expect them.
+ */
+export const isAhead = (a: Pick<Appointment, 'start' | 'status'>, now: number) =>
+  a.status === 'cancelled' ? midnight(a.start) >= midnight(now) : a.status === 'booked' && a.start > now;
+/** Who cancelled the patient's appointment and why, in one line. */
+export const cancelledText = ({ cancelledBy, cancelReason }: Pick<Appointment, 'cancelledBy' | 'cancelReason'>) =>
+  cancelledBy === 'patient' ? 'E anulove ti'
+    : cancelledBy === 'doctor' ? `E anuloi mjeku${cancelReason ? `: ${cancelReason}` : ''}`
+    : cancelledBy === 'profile' ? 'Mjeku nuk pranon pacientë për momentin' : undefined;
 export const stillFree = (slots: number[], now: number) => slots.filter((t) => t > now + TOO_LATE_MS);
 
 /**

@@ -7,6 +7,18 @@ import { HeaderAction } from '@/components/ui';
 import { radius, space, sys, touch, type, useColors } from '@/theme';
 
 /**
+ * The arrow at the left of a header, with or without the name of the screen it leads to. The browser's header has no margin
+ * of its own, so there the arrow gets one and stands above the content.
+ */
+export function HeaderBack({ label, accessibilityLabel, onPress }: { label?: string; accessibilityLabel?: string; onPress: () => void }) {
+  return (
+    <View style={Platform.OS !== 'web' ? undefined : label ? styles.back : styles.backIcon}>
+      <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label={label} accessibilityLabel={accessibilityLabel} onPress={onPress} />
+    </View>
+  );
+}
+
+/**
  * The way back in a header. Phones keep the system's own button, which is large enough. The browser's is 30 by 30, reads
  * "(tabs), back" and is missing on a page opened by its address, so there it is ours and leads to `home`.
  */
@@ -16,8 +28,7 @@ export const headerBack = (home: Href) => ({
   ...(Platform.OS === 'web' ? {
     headerBackVisible: false,
     headerLeft: () => (
-      <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Kthehu"
-        onPress={() => (router.canGoBack() ? router.back() : router.replace(home))} />
+      <HeaderBack accessibilityLabel="Kthehu" onPress={() => (router.canGoBack() ? router.back() : router.replace(home))} />
     ),
   } : {}),
 });
@@ -89,6 +100,9 @@ export function TopTitle({ title, right, children }: { title: string; right?: Re
 }
 
 const styles = StyleSheet.create({
+  // The sign itself starts 4 inside its box, and 10 further in when there is no label.
+  back: { marginLeft: space[16] },
+  backIcon: { marginLeft: 6 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[12], minHeight: touch.hit, marginBottom: space[4] },
   title: { ...type.title, flex: 1 },
 });

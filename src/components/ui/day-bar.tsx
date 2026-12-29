@@ -69,5 +69,5 @@ const styles = StyleSheet.create({
   cells: { flexDirection: 'row', height: 40 },
   cell: { flex: 1, borderCurve: 'continuous' },
   labels: { flexDirection: 'row', justifyContent: 'space-between', gap: space[8], marginTop: space[4] },
-  label: { fontVariant: ['tabular-nums'], flexShrink: 1 },
+  label: { flexShrink: 1 },
 });

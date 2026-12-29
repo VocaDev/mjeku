@@ -256,7 +256,7 @@ export function FlashRow({ value, children, style }: {
 const styles = StyleSheet.create({
   clip: { overflow: 'hidden' },
   previous: { position: 'absolute', top: 0, left: 0, right: 0 },
-  digits: { flexDirection: 'row', flexWrap: 'wrap' },
+  digits: { flexDirection: 'row' },
   pulse: { alignItems: 'center', justifyContent: 'center' },
   measured: { flexShrink: 0 },
 });

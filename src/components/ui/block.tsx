@@ -1,12 +1,14 @@
 // "Tani": the one dark block of a screen, with the thing to do now, and the line at the very top of a home screen.
 import { createContext, isValidElement, use, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, StyleSheet, Text, View } from 'react-native';
 
 import { makeStyles, space, sys, touch, type, useColors } from '@/theme';
 import { Button, ButtonPair } from './button';
+import { useWordFit } from './fit';
 import { FormIcon } from './form-icon';
 import { Ground } from './ground';
 import { Icon, type IconName } from './icon';
+import { Pressable } from './press';
 
 /** Set by `Screen` for its `block`: it lies at the top edge and carries the `bar`. */
 export const BlockEdgeContext = createContext<{ tone: 'green' | 'blue'; bar?: ReactNode } | null>(null);
@@ -55,7 +57,7 @@ export function NowBlock({ title, kicker, lines, form, picture, action, secondar
         <View style={styles.head}>
           <View style={styles.words}>
             {kicker ? <Line>{kicker}</Line> : null}
-            <BlockTitle large={!!edge}>{title}</BlockTitle>
+            <BlockTitle large={!!edge} beside={picture ? 52 + space[12] : form ? (edge ? 80 : 64) + space[12] : 0}>{title}</BlockTitle>
             {lines?.some(Boolean) ? (
               <View style={styles.lines}>{lines.map((line, i) => (line ? <Line key={i}>{line}</Line> : null))}</View>
             ) : null}
@@ -74,10 +76,12 @@ export function NowBlock({ title, kicker, lines, form, picture, action, secondar
   );
 }
 
-function BlockTitle({ children, large }: { children: string; large: boolean }) {
+function BlockTitle({ children, large, beside }: { children: string; large: boolean; beside: number }) {
   const c = useColors();
+  const look = large ? type.title : type.blockTitle;
+  const fit = useWordFit(children, { fontSize: look.fontSize, maxScale: 1.3 }, beside);
   return (
-    <Text style={[large ? type.title : type.blockTitle, { color: c.ink }]} maxFontSizeMultiplier={1.3} accessibilityRole="header">
+    <Text style={[look, fit.style, { color: c.ink }]} maxFontSizeMultiplier={1.3} accessibilityRole="header">
       {children}
     </Text>
   );

@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { haptic } from '@/lib/haptics';
 import { makeStyles, space, touch, type, useColors } from '@/theme';
+import { Pressable } from '@/components/ui/press';
 
 const WEB_THUMB = { activeThumbColor: '#FFFFFF' } as object;
 

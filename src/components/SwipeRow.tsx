@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
 import { space, type, useColors } from '@/theme';
+import { Pressable } from '@/components/ui/press';
 
 /**
  * A row that slides left to show one action, red unless `color` says otherwise. Only for something that can be undone, and never
