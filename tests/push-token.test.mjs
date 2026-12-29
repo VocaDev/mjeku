@@ -23,7 +23,7 @@ function setup() {
       invalidate: () => call('invalidate'),
       clearShown: async () => {},
     },
-    { register: () => call('register', 'ok'), unregister: () => call('unregister', world.refuse ? 'not-allowed' : 'ok') },
+    { register: () => call('register', world.noServer ? 'not-allowed' : 'ok'), unregister: () => call('unregister', world.refuse ? 'not-allowed' : 'ok') },
     () => store, 50);
   return world;
 }
@@ -79,6 +79,20 @@ test('an expired session lets the phone go too', async () => {
   await push.register('a');
   await world.start().finishRelease();
   assert.equal(world.state(), undefined);
+});
+
+test('the app shows its own alert only while the server has no token for this account', async () => {
+  const world = setup();
+  const push = world.start();
+  assert.equal(await push.isRegistered(), false);
+  // Asked while the registration is still on its way.
+  void push.register('a');
+  assert.equal(await push.isRegistered(), true);
+  await push.release();
+  assert.equal(await push.isRegistered(), false);
+  world.noServer = true;
+  await push.register('b');
+  assert.equal(await push.isRegistered(), false);
 });
 
 test('a guest who never signed in is left alone', async () => {
