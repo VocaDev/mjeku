@@ -402,6 +402,19 @@ export type RegisterDoctorInput = {
 
 export type PasswordResetResult = { ok: true } | { ok: false; reason: 'invalid-email' };
 
+/** The new-password screen's way in: the link from the email. `invalid`: not a recovery link, used or expired. */
+export type RecoveryResult = { ok: true; user: User } | { ok: false; reason: 'invalid' };
+
+export type ProfileInput = { name: string; phone: string };
+export type ProfileProblem = 'not-allowed' | 'missing-name' | 'invalid-phone';
+export type UpdateProfileResult = { ok: true; user: User } | { ok: false; reason: ProfileProblem };
+
+/**
+ * The uploaded licence of a pharmacy or doctor, for the admin who checks it and for its owner. `url` is null when the
+ * file is there but can't be opened (the demo's sample registrations have no real file).
+ */
+export type LicenseFile = { url: string | null; mimeType: string };
+
 export type VerificationItem = {
   kind: VerificationKind;
   id: string;
@@ -466,11 +479,26 @@ export type AddTimeOffResult =
   | { ok: false; reason: 'invalid' | 'not-allowed' | 'has-appointments' };
 export type PushPlatform = 'ios' | 'android' | 'web';
 export type UpdatePasswordResult = ActionResult | 'weak-password';
-export type LicenseUpload = { name: string; mimeType: string; data: ArrayBuffer | Blob };
+export type LicenseUpload = {
+  name: string;
+  mimeType: string;
+  data: ArrayBuffer | Blob;
+  /** Where the picked file is on this phone. Only the demo uses it, to show the file back. */
+  uri?: string;
+};
 export type UploadLicenseResult = ActionResult | 'invalid-file';
 export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'code-blocked' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
 
 export const MIN_PASSWORD_LENGTH = 6;
+
+/** A phone number as typed, or empty (no number): digits with spaces, +, ( ) / . -, at least six digits, 40 long. */
+export function validPhone(phone: string): boolean {
+  const text = phone.trim();
+  return !text || (text.length <= 40 && /^\+?[0-9 ()/.-]+$/.test(text) && text.replace(/\D/g, '').length >= 6);
+}
+
+export const mimeOfName = (name: string): string =>
+  /\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : 'image/jpeg';
 
 /** Fields that can be checked before asking either backend to create the account. */
 export function accountFieldProblem(name: string, email: string, password: string): AccountProblem | null {
@@ -609,7 +637,14 @@ export interface DataSource {
   register(input: RegisterInput): Promise<RegisterResult>;
   registerPharmacy(input: RegisterPharmacyInput): Promise<RegisterProviderResult>;
   registerDoctor(input: RegisterDoctorInput): Promise<RegisterProviderResult>;
-  requestPasswordReset(email: string): Promise<PasswordResetResult>;
+  /** `redirectTo`: the new-password screen of this build; EXPO_PUBLIC_PASSWORD_RESET_URL wins over it. */
+  requestPasswordReset(email: string, redirectTo?: string): Promise<PasswordResetResult>;
+  /** Signs in with the link from the reset email, so `updatePassword` can follow. */
+  openRecoveryLink(url: string): Promise<RecoveryResult>;
+  /** The signed-in person's name and phone. A doctor's name can't change, a pharmacy uses `updatePharmacyContact`. */
+  updateMyProfile(input: ProfileInput): Promise<UpdateProfileResult>;
+  /** Null when nothing was uploaded, or when this person may not see it. */
+  getLicenseFile(kind: VerificationKind, id: string): Promise<LicenseFile | null>;
   attachLicense(kind: VerificationKind): Promise<{ fileName: string }>;
   signOut(): Promise<void>;
   getDemoAccount(role: Role): Promise<{ name: string; email: string; password: string }>;

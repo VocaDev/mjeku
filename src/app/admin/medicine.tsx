@@ -1,87 +1,90 @@
 // Add a medicine to the catalogue, or change / remove one (MVP 15).
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { ChoiceRow } from '@/components/admin/ChoiceRow';
 import { Field } from '@/components/Field';
 import { showToast } from '@/components/Toast';
-import { Body, Button, Card, Empty, ErrorState, Icon, Muted, Notice, Screen, Skeleton, Title } from '@/components/ui';
-import { addMedicine, getMedicine, removeMedicine, rxStatus, updateMedicine, type Medicine } from '@/data/api';
+import {
+  Body, Button, EmptyState, ErrorState, Footnote, FormIcon, formLabel, Group, HeaderAction, LoadingRows, Meta, Notice,
+  Screen, Section, Title,
+} from '@/components/ui';
+import {
+  addMedicine, addMedicineBarcode, findMedicineByBarcode, getMedicine, removeMedicine, rxStatus, updateMedicine,
+  type Medicine,
+} from '@/data/api';
+import { toFailure } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
-import { makeStyles, sys, touch, type, useColors } from '@/theme';
-
-// react-native-web colours the thumb of a switch that is on with `activeThumbColor` (native ignores the prop).
-const WEB_THUMB = { activeThumbColor: '#FFFFFF' } as object;
+import { space } from '@/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/catalogue'));
 
 export default function MedicineScreen() {
   const { id } = useLocalSearchParams<{ id?: string }>();
+  return (
+    <>
+      <Stack.Screen options={{
+        headerShown: true,
+        title: '',
+        headerBackVisible: false,
+        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label="Katalogu" onPress={leave} />,
+      }} />
+      <Loaded id={id} />
+    </>
+  );
+}
+
+function Loaded({ id }: { id?: string }) {
   const { data: medicine, error, refresh } = useQuery(async () => (id ? ((await getMedicine(id)) ?? null) : undefined), [id]);
 
   if (id && medicine === undefined) {
-    return (
-      <Screen header={false}>
-        <BackToCatalogue />
-        {error ? <ErrorState onRetry={() => void refresh()} /> : <Skeleton lines={4} />}
-      </Screen>
-    );
+    return <Screen>{error ? <ErrorState onRetry={() => void refresh()} /> : <LoadingRows count={5} />}</Screen>;
   }
   if (id && !medicine) {
     return (
-      <Screen header={false}>
-        <BackToCatalogue />
-        <Empty title="Bari nuk u gjet" text="Mund të jetë hequr tashmë." actionLabel="Kthehu te katalogu" onAction={leave} />
+      <Screen>
+        <EmptyState title="Bari nuk u gjet" text="Mund të jetë hequr tashmë." actionLabel="Kthehu te katalogu" onAction={leave} />
       </Screen>
     );
   }
   return <MedicineForm key={id ?? 'new'} medicine={medicine ?? undefined} />;
 }
 
-function BackToCatalogue() {
-  const st = useStyles();
-  return (
-    <Pressable accessibilityRole="button" onPress={leave} style={st.back}>
-      <Icon ios="arrow.left" md="arrow_back" size={22} />
-      <Text style={st.backText} maxFontSizeMultiplier={1.4}>Katalogu</Text>
-    </Pressable>
-  );
-}
-
 function MedicineForm({ medicine }: { medicine?: Medicine }) {
-  const c = useColors();
-  const st = useStyles();
   const editing = !!medicine;
+  const status = medicine ? rxStatus(medicine) : 'unknown';
 
   const [name, setName] = useState(medicine?.name ?? '');
   const [strength, setStrength] = useState(medicine?.strength ?? '');
   const [form, setForm] = useState(medicine?.form ?? '');
   const [aliases, setAliases] = useState(medicine?.aliases.join(', ') ?? '');
-  const [rx, setRx] = useState(medicine?.rx ?? false);
-  // Whether the admin has said it here, for a medicine whose status is unknown.
-  const [rxStated, setRxStated] = useState(false);
-  const rxUnknown = !!medicine && rxStatus(medicine) === 'unknown';
+  // undefined: nobody has said yet. An unknown medicine stays unknown until the admin chooses.
+  const [rx, setRx] = useState(status === 'unknown' ? undefined : status === 'yes');
   const [error, setError] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
+  // A new medicine needs an answer: the app must never say "pa recetë" on its own.
+  const complete = !!name.trim() && (editing || rx !== undefined);
 
   const save = async () => {
-    if (working.current) return;
+    if (working.current || !complete) return;
     const input = {
       name: name.trim(),
       strength: strength.trim(),
       form: form.trim(),
-      rx,
+      rx: rx ?? medicine?.rx ?? false,
       aliases: aliases
         .split(',')
         .map((a) => a.trim())
         .filter(Boolean),
-      ...(rxUnknown && rxStated ? { rxKnown: true as const } : {}),
+      ...(medicine && status === 'unknown' && rx !== undefined ? { rxKnown: true as const } : {}),
     };
     working.current = true;
     setBusy(true);
+    setError(null);
     try {
       const res = medicine ? await updateMedicine(medicine.id, input) : await addMedicine(input);
       if (res.ok) {
@@ -93,14 +96,14 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
       haptic.error();
       setError(
         res.reason === 'duplicate'
-          ? 'Ky bar ekziston tashmë te katalogu (e njëjta dozë). Ndrysho emrin ose dozën.'
+          ? 'Ky bar me këtë dozë është tashmë në katalog. Ndrysho emrin ose dozën.'
           : res.reason === 'missing-name'
             ? 'Shkruaj emrin e barit.'
             : 'Bari nuk u gjet. Kthehu te katalogu dhe provo përsëri.',
       );
-    } catch {
+    } catch (e) {
       haptic.error();
-      setError('Bari nuk u ruajt. Provo përsëri.');
+      setError(`Bari nuk u ruajt. ${toFailure(e).message}`);
     } finally {
       working.current = false;
       setBusy(false);
@@ -111,6 +114,7 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
     if (!medicine || working.current) return;
     working.current = true;
     setBusy(true);
+    setError(null);
     try {
       const res = await removeMedicine(medicine.id);
       if (res === 'ok') {
@@ -126,9 +130,9 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
           ? 'Nuk hiqet: një rezervim, një kërkesë ose stoku i një barnatoreje e përdor ende këtë bar.'
           : 'Bari nuk u gjet.',
       );
-    } catch {
+    } catch (e) {
       haptic.error();
-      setError('Bari nuk u hoq. Provo përsëri.');
+      setError(`Bari nuk u hoq. ${toFailure(e).message}`);
     } finally {
       working.current = false;
       setBusy(false);
@@ -136,9 +140,16 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
   };
 
   return (
-    <Screen header={false}>
-      <BackToCatalogue />
-      <Title>{editing ? 'Ndrysho barin' : 'Bar i ri në katalog'}</Title>
+    <Screen avoidKeyboard>
+      {/* The drawing patients will see, chosen from the form as it is typed. */}
+      <View style={st.preview}>
+        <FormIcon form={form} size={92} />
+        <View style={st.words}>
+          <Title>{name.trim() || (editing ? 'Ndrysho barin' : 'Bar i ri')}</Title>
+          <Meta>{[strength.trim(), formLabel(form)].filter(Boolean).join(', ')}</Meta>
+        </View>
+      </View>
+
       <Field
         label="Emri tregtar"
         value={name}
@@ -147,81 +158,112 @@ function MedicineForm({ medicine }: { medicine?: Medicine }) {
           setError(null);
         }}
         placeholder="p.sh. Augmentin"
-        invalid={!!error && !name.trim()}
       />
-      <View style={st.two}>
-        <View style={st.half}>
-          <Field label="Doza" value={strength} onChangeText={setStrength} placeholder="1 g" />
-        </View>
-        <View style={st.half}>
-          <Field label="Forma" value={form} onChangeText={setForm} placeholder="14 tableta" />
-        </View>
-      </View>
+      <Field label="Doza" value={strength} onChangeText={setStrength} placeholder="p.sh. 1 g" />
+      <Field label="Forma dhe sasia" value={form} onChangeText={setForm} placeholder="p.sh. 14 tableta" />
       <Field
-        label="Emra të tjerë (me presje)"
+        label="Emra të tjerë, me presje"
         value={aliases}
         onChangeText={setAliases}
-        placeholder="amoksiklav, antibiotik"
+        placeholder="p.sh. amoksiklav"
         autoCapitalize="none"
       />
-      {/* The whole row is the target: the switch itself is only 40 px wide on web. */}
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel="Me recetë"
-        accessibilityState={{ checked: rx }}
-        onPress={() => {
-          setRx(!rx);
-          setRxStated(true);
-        }}
-        style={st.rxRow}>
-        <Text style={st.rxText} maxFontSizeMultiplier={1.4}>Me recetë</Text>
-        <View pointerEvents="none" aria-hidden>
-          <Switch value={rx} thumbColor="#FFFFFF" {...WEB_THUMB} trackColor={{ true: c.green, false: c.line }} ios_backgroundColor={c.line} />
-        </View>
-      </Pressable>
 
-      {rxUnknown && !rxStated ? (
-        <>
-          <Notice tone="warn" text="Statusi i recetës nuk dihet: pacientët shohin “Pyet farmacistin”. Konfirmoje këtu, ose fike çelësin nëse jepet pa recetë, dhe ruaje." />
-          <Button label="Konfirmo: jepet me recetë" variant="ghost" small onPress={() => setRxStated(true)} />
-        </>
-      ) : null}
+      <Section title="Receta">
+        {rx === undefined ? (
+          <Body>{editing ? 'Nuk dihet. Pacientët shohin “Pyet farmacistin nëse duhet recetë”.' : 'Zgjidh njërën për ta shtuar barin.'}</Body>
+        ) : null}
+        <Group>
+          <ChoiceRow label="Me recetë" chosen={rx === true} onPress={() => setRx(true)} />
+          <ChoiceRow label="Pa recetë" chosen={rx === false} onPress={() => setRx(false)} />
+        </Group>
+      </Section>
 
       {error ? <Notice tone="error" text={error} /> : null}
       <Button
-        label={busy ? 'Duke ruajtur…' : editing ? 'Ruaj' : 'Shto në katalog'}
+        label={editing ? 'Ruaj' : 'Shto në katalog'}
         variant="green"
-        disabled={!name.trim() || busy}
+        busy={busy}
+        disabled={!complete}
         onPress={() => void save()}
       />
 
-      {editing ? (
-        confirmRemove ? (
-          <Card style={st.confirm}>
-            <Body style={{ ...sys.bold }}>Ta heqim nga katalogu?</Body>
-            <Muted>{name} hiqet për të gjithë barnatoret.</Muted>
-            <View style={st.two}>
-              <Button label="Po, hiqe" variant="danger" small disabled={busy} style={st.half} onPress={() => void remove()} />
-              <Button label="Jo" variant="ghost" small disabled={busy} style={st.half} onPress={() => setConfirmRemove(false)} />
-            </View>
-          </Card>
-        ) : (
-          <Button label="Hiq nga katalogu" variant="danger" onPress={() => setConfirmRemove(true)} style={st.remove} />
-        )
+      {medicine ? (
+        <>
+          <Barcode medicine={medicine} />
+          {confirmRemove ? (
+            <Section title="Ta heqim nga katalogu?">
+              <Body>{medicine.name} hiqet për të gjitha barnatoret.</Body>
+              <Button label="Mbaje në katalog" variant="tonal" disabled={busy} onPress={() => setConfirmRemove(false)} />
+              <Button label="Po, hiqe" variant="destructive" disabled={busy} onPress={() => void remove()} />
+            </Section>
+          ) : (
+            <Button label="Hiq nga katalogu" variant="destructive" onPress={() => setConfirmRemove(true)} />
+          )}
+        </>
       ) : null}
     </Screen>
   );
 }
 
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    back: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', minHeight: touch.min, minWidth: touch.min },
-    backText: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
-    two: { flexDirection: 'row', gap: 12 },
-    half: { flex: 1 },
-    rxRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: touch.primary },
-    rxText: { ...type.body, ...sys.bold, color: c.ink },
-    remove: { marginTop: 14 },
-    confirm: { gap: 8, marginTop: 14 },
-  }),
-);
+/** Links the number under a pack's bars to this medicine, so a pharmacy can find it by scanning. */
+function Barcode({ medicine }: { medicine: Medicine }) {
+  const [code, setCode] = useState('');
+  const [result, setResult] = useState<{ ok: boolean; text: string }>();
+  const [busy, setBusy] = useState(false);
+
+  const add = async () => {
+    const barcode = code.replace(/\s+/g, '');
+    if (!/^\d{8,14}$/.test(barcode)) {
+      haptic.error();
+      setResult({ ok: false, text: 'Barkodi ka 8 deri në 14 shifra.' });
+      return;
+    }
+    setBusy(true);
+    setResult(undefined);
+    try {
+      // Never moves a barcode from another medicine without the admin seeing it.
+      const owner = await findMedicineByBarcode(barcode);
+      if (owner && owner.id !== medicine.id) {
+        setResult({ ok: false, text: `Ky barkod i përket barit ${owner.name} ${owner.strength}.` });
+      } else if (owner) {
+        setResult({ ok: true, text: 'Ky barkod është shtuar tashmë.' });
+        setCode('');
+      } else if ((await addMedicineBarcode(medicine.id, barcode)) === 'ok') {
+        haptic.success();
+        setResult({ ok: true, text: `Barkodi ${barcode} u shtua.` });
+        setCode('');
+      } else {
+        setResult({ ok: false, text: 'Barkodi nuk u shtua. Provo përsëri.' });
+      }
+    } catch (e) {
+      setResult({ ok: false, text: `Barkodi nuk u shtua. ${toFailure(e).message}` });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Section title="Barkodi" footnote={<Footnote>Shifrat nën vijat e paketës. Një bar mund të ketë disa barkode.</Footnote>}>
+      <Field
+        label="Numri i barkodit"
+        value={code}
+        onChangeText={(next) => {
+          setCode(next);
+          setResult(undefined);
+        }}
+        placeholder="p.sh. 3870001234567"
+        keyboardType="number-pad"
+        returnKeyType="done"
+        onSubmitEditing={() => void add()}
+      />
+      {result ? <Notice tone={result.ok ? 'info' : 'error'} text={result.text} /> : null}
+      <Button label="Shto barkodin" variant="tonal" busy={busy} disabled={!code.trim()} onPress={() => void add()} />
+    </Section>
+  );
+}
+
+const st = StyleSheet.create({
+  preview: { flexDirection: 'row', alignItems: 'center', gap: space[16] },
+  words: { flex: 1, minWidth: 0 },
+});

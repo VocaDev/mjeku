@@ -4,14 +4,19 @@ import {
   DATA_SOURCE,
   deleteAccount as apiDeleteAccount,
   onSessionChange,
+  openRecoveryLink as apiOpenRecoveryLink,
   register as apiRegister,
   registerDoctor as apiRegisterDoctor,
   registerPharmacy as apiRegisterPharmacy,
   restoreSession,
   signIn as apiSignIn,
   signOut as apiSignOut,
+  updateMyProfile as apiUpdateMyProfile,
   type ActionResult,
   type Credentials,
+  type ProfileInput,
+  type RecoveryResult,
+  type UpdateProfileResult,
   type RegisterDoctorInput,
   type RegisterInput,
   type RegisterPharmacyInput,
@@ -24,6 +29,7 @@ import { onReconnect } from '@/lib/online';
 import { releasePushDevice } from '@/lib/pushDevice';
 
 import { AccountContext } from './account';
+import { clearDrafts } from './drafts';
 
 type AuthState = {
   user: User | null;
@@ -38,6 +44,10 @@ type AuthState = {
   /** Registers a doctor with the licence and signs them in; the profile stays "Në verifikim" until an admin approves it. */
   registerDoctor: (input: RegisterDoctorInput) => Promise<RegisterProviderResult>;
   signOut: () => Promise<void>;
+  /** Signs in with the link from the reset email, so the new password can be set. */
+  openRecoveryLink: (url: string) => Promise<RecoveryResult>;
+  /** Saves the person's name and phone, and shows them at once. */
+  updateProfile: (input: ProfileInput) => Promise<UpdateProfileResult>;
   /** Deletes the signed-in account for good. On 'ok' the session is over. */
   deleteAccount: () => Promise<ActionResult>;
 };
@@ -119,11 +129,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [applySession]);
 
-  const runSignIn = useCallback(async <T extends SignInResult | RegisterResult | RegisterProviderResult>(
+  const runSignIn = useCallback(async <T extends SignInResult | RegisterResult | RegisterProviderResult | RecoveryResult>(
     action: () => Promise<T>,
   ): Promise<T> => {
     if (usesSupabase) authIntent.current++;
     const result = await action();
+    if (result.ok) clearDrafts();
     if (!usesSupabase && result.ok) applySession(result.user);
     return result;
   }, [applySession]);
@@ -136,11 +147,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register: (input) => runSignIn(() => apiRegister(input)),
       registerPharmacy: (input) => runSignIn(() => apiRegisterPharmacy(input)),
       registerDoctor: (input) => runSignIn(() => apiRegisterDoctor(input)),
+      openRecoveryLink: (url) => runSignIn(() => apiOpenRecoveryLink(url)),
+      updateProfile: async (input) => {
+        const result = await apiUpdateMyProfile(input);
+        if (result.ok) applySession(result.user);
+        return result;
+      },
       signOut: async () => {
         // While the session is still valid, and never a reason to stay signed in.
         if (user) await releasePushDevice();
         if (usesSupabase) authIntent.current++;
         await apiSignOut();
+        clearDrafts();
         if (!usesSupabase) applySession(null);
       },
       deleteAccount: async () => {

@@ -1,7 +1,7 @@
 import { looksLikeEmail, normalizeEmail } from '../config/test-users';
 import {
   accountFieldProblem, ALERT_RADIUS_OPTIONS, DataError, DEFAULT_MEDICINE_ALERTS, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
-  validWorkingHours,
+  validWorkingHours, mimeOfName,
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult, RescheduleResult,
@@ -128,6 +128,17 @@ const ZERO_ADMIN: AdminSummary = {
 const ACTIONS = ['ok', 'not-allowed'] as const;
 const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
 const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
+const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
+
+/** The parameters of an auth link: after the "#" (implicit flow), or in the query. */
+function linkParams(url: string): Record<string, string | undefined> {
+  const params: Record<string, string> = {};
+  for (const pair of url.split(/[?#&]/).slice(1)) {
+    const at = pair.indexOf('=');
+    if (at > 0) params[pair.slice(0, at)] = decodeURIComponent(pair.slice(at + 1));
+  }
+  return params;
+}
 const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
 export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
@@ -517,10 +528,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
         ...registrationCoords(input.latitude, input.longitude),
       });
     },
-    async requestPasswordReset(email) {
+    async requestPasswordReset(email, appScreen) {
       if (!looksLikeEmail(email)) return { ok: false, reason: 'invalid-email' };
       const client = getClient();
-      const redirectTo = process.env.EXPO_PUBLIC_PASSWORD_RESET_URL?.trim();
+      const redirectTo = process.env.EXPO_PUBLIC_PASSWORD_RESET_URL?.trim() || appScreen;
       try {
         const { error } = await call(() => client.auth.resetPasswordForEmail(
           normalizeEmail(email), redirectTo ? { redirectTo } : undefined,
@@ -530,6 +541,45 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
         if (error instanceof DataError && error.code === 'network') throw error;
       }
       return { ok: true };
+    },
+    async openRecoveryLink(url) {
+      // The implicit flow puts the recovery session after the "#"; a failed link says why there.
+      const params = linkParams(url);
+      const { access_token, refresh_token, type } = params;
+      if (type !== 'recovery' || !access_token || !refresh_token) return { ok: false, reason: 'invalid' };
+      return observers.duringAuth(async () => {
+        const { data, error } = await call(() => getClient().auth.setSession({ access_token, refresh_token }));
+        if (error) {
+          if (isNetwork(error)) throw new DataError('network');
+          return { ok: false, reason: 'invalid' };
+        }
+        if (!data.session) return { ok: false, reason: 'invalid' };
+        observers.leavePreviousAccount(data.session.user.id);
+        const user = await readProfile(data.session);
+        if (!user) {
+          await signOutLocally();
+          return { ok: false, reason: 'invalid' };
+        }
+        observers.publishSession(user);
+        return { ok: true, user };
+      });
+    },
+    async updateMyProfile({ name, phone }) {
+      const outcome = await writeChoice('update_my_profile', { p_name: name.trim(), p_phone: phone.trim() }, PROFILE_OUTCOMES);
+      if (outcome !== 'ok') return { ok: false, reason: outcome };
+      const activeSession = await session();
+      const user = activeSession && await readProfile(activeSession);
+      if (!user) throw new DataError('not-signed-in');
+      observers.publishSession(user);
+      return { ok: true, user };
+    },
+    async getLicenseFile(kind, id) {
+      const path = await privateRead('license_file', { p_kind: kind, p_id: id });
+      if (typeof path !== 'string' || !path) return null;
+      const { data, error } = await call(() => getClient().storage.from('licenses').createSignedUrl(path, 600));
+      if (error) throw failure(error);
+      if (!data?.signedUrl) throw new DataError('unknown');
+      return { url: data.signedUrl, mimeType: mimeOfName(path) };
     },
     async attachLicense() { return { fileName: 'licenca-pa-ngarkuar' }; },
     signOut() { return observers.duringAuth(signOutLocally); },
