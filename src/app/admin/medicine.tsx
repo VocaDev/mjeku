@@ -11,8 +11,8 @@ import {
   Screen, Section, Title,
 } from '@/components/ui';
 import {
-  addMedicine, addMedicineBarcode, findMedicineByBarcode, getMedicine, removeMedicine, rxStatus, updateMedicine,
-  type Medicine,
+  addMedicine, addMedicineBarcode, barcodeProblem, findMedicineByBarcode, getMedicine, removeMedicine, rxStatus, updateMedicine,
+  wholeBarcode, type Medicine,
 } from '@/data/api';
 import { toFailure } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
@@ -29,7 +29,7 @@ export default function MedicineScreen() {
         headerShown: true,
         title: '',
         headerBackVisible: false,
-        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label="Katalogu" onPress={leave} />,
+        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label="Barnat" onPress={leave} />,
       }} />
       <Loaded id={id} />
     </>
@@ -213,10 +213,11 @@ function Barcode({ medicine }: { medicine: Medicine }) {
   const [busy, setBusy] = useState(false);
 
   const add = async () => {
-    const barcode = code.replace(/\s+/g, '');
-    if (!/^\d{8,14}$/.test(barcode)) {
+    const barcode = wholeBarcode(code.replace(/\s+/g, ''));
+    const problem = barcodeProblem(barcode);
+    if (problem) {
       haptic.error();
-      setResult({ ok: false, text: 'Barkodi ka 8 deri në 14 shifra.' });
+      setResult({ ok: false, text: problem });
       return;
     }
     setBusy(true);
@@ -252,7 +253,7 @@ function Barcode({ medicine }: { medicine: Medicine }) {
           setCode(next);
           setResult(undefined);
         }}
-        placeholder="p.sh. 3870001234567"
+        placeholder="p.sh. 3870001234561"
         keyboardType="number-pad"
         returnKeyType="done"
         onSubmitEditing={() => void add()}

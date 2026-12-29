@@ -267,7 +267,7 @@ function DutyRow({ pharmacy, coords, now }: { pharmacy: Pharmacy; coords: Coords
 
 function News({ now }: { now: number }) {
   const focused = useIsFocused();
-  const { items, updatedAt, loading, refresh } = useNews(focused);
+  const { items, updatedAt, problem, loading, refresh } = useNews(focused);
   const [failed, setFailed] = useState(false);
   const stories = pickMedia(items, ROWS);
   return (
@@ -279,7 +279,7 @@ function News({ now }: { now: number }) {
           openNews(item).catch(() => setFailed(true));
         }} />
       ) : loading || !updatedAt ? <LoadingRows count={2} /> : (
-        <Notice tone="info" text="Lajmet nuk u ngarkuan. Kontrollo internetin." actionLabel="Provo përsëri" onAction={refresh} />
+        <Notice tone="info" text={problem === 'sources' ? 'Lajmet nuk u ngarkuan. Faqet e lajmeve nuk po përgjigjen.' : 'Lajmet nuk u ngarkuan. Kontrollo internetin.'} actionLabel="Provo përsëri" onAction={refresh} />
       )}
       {failed ? <Notice tone="error" text="Lajmi nuk u hap. Provo përsëri." /> : null}
     </Section>

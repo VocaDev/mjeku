@@ -95,6 +95,3 @@ export function shiftTime(minutes: number, direction: 1 | -1): number {
   return (next + DAY) % DAY;
 }
 
-/** At least six digits, with the usual signs around them: "028 000 101", "+383 44 000 000". */
-export const validPhone = (text: string) =>
-  /^\+?[\d\s()/-]+$/.test(text) && text.replace(/\D/g, '').length >= 6 && text.length <= 40;

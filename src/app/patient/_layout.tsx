@@ -6,7 +6,7 @@ import { useSheetOptions, useStackOptions } from '@/components/nav';
 import { StockAlertBridge } from '@/components/StockAlertBridge';
 
 export default function PatientLayout() {
-  const options = useStackOptions(false);
+  const options = useStackOptions(false, '/patient');
   const sheet = useSheetOptions();
   const left = useContext(AccountContext);
   return (

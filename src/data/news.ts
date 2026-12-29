@@ -317,6 +317,13 @@ export function parseFeed(xml: string, source: NewsSource, now = Date.now()): Ne
   return items.slice(0, source.max ?? MAX_PER_SOURCE);
 }
 
+/** A source that did answer, but not with news. Any other failure means that it was not reached. */
+export class SourceError extends Error {}
+
+/** Whether to blame the connection when no source could be read. A browser that is online hides why a request failed. */
+export const connectionLost = (failures: unknown[], browserOnline?: boolean) =>
+  !browserOnline && !failures.some((failure) => failure instanceof SourceError);
+
 export async function fetchSource(source: NewsSource, timeoutMs = 12_000): Promise<NewsItem[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -325,7 +332,7 @@ export async function fetchSource(source: NewsSource, timeoutMs = 12_000): Promi
       signal: controller.signal,
       headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml', 'User-Agent': UA },
     });
-    if (!res.ok) throw new Error(`${source.name}: HTTP ${res.status}`);
+    if (!res.ok) throw new SourceError(`${source.name}: HTTP ${res.status}`);
     return parseFeed(await res.text(), source);
   } finally {
     clearTimeout(timer);

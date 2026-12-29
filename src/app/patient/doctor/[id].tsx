@@ -7,7 +7,7 @@ import { FavoriteDoctor, priceLabel, type MoveParams } from '@/components/doctor
 import { bookingDays, dayPhrase, longDate, whenTitle } from '@/components/doctors/dates';
 import { stillFree } from '@/components/doctors/day';
 import { Waitlist } from '@/components/doctors/waitlist';
-import { webBack } from '@/components/doctors/web-back';
+import { headerBack } from '@/components/nav';
 import {
   Avatar, Button, dayItem, DayStrip, distanceLabel, EmptyState, ErrorState, Group, LoadingRows, Meta, NowBlock, OfflineNote, Row, Screen,
   Section, SlotGrid, Title, ValueRow,
@@ -71,7 +71,7 @@ function DoctorScreen({ id, day: dayParam, reason, who, move, from }: Params) {
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <Stack.Screen options={{
-        title: moving ? 'Ndrysho orën' : '', ...webBack(moving ? '/patient/mine' : '/patient/doctors'),
+        title: moving ? 'Ndrysho orën' : '', ...headerBack(moving ? '/patient/mine' : '/patient/doctors'),
         headerRight: doctor ? () => <FavoriteDoctor doctorId={doctor.id} name={doctor.name} /> : undefined,
       }} />
       {doctor && week && (details.error || times.error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}

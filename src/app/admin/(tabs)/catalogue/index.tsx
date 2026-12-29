@@ -35,7 +35,7 @@ export default function Catalogue() {
 
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
-      <TopTitle title="Katalogu" right={<Button label="Shto bar" variant="tonal" size="small" onPress={addMedicine} />} />
+      <TopTitle title="Barnat" right={<Button label="Shto bar" variant="tonal" size="small" onPress={addMedicine} />} />
       <SearchField label="Kërko në katalog" value={query} onChangeText={setQuery} />
 
       {!data ? (

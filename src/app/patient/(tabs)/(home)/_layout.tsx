@@ -6,7 +6,7 @@ import { useStackOptions } from '@/components/nav';
 export const unstable_settings = { anchor: 'index' };
 
 export default function Layout() {
-  const options = useStackOptions(false);
+  const options = useStackOptions(false, '/patient');
   const reducedMotion = useReducedMotion();
 
   return (

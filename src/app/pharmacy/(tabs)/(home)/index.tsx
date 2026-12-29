@@ -157,7 +157,7 @@ function AnsweredRow({ request: r }: { request: PharmacyRequest }) {
   return (
     <Row quiet leading={<FormIcon form={r.medicine.form} />} title={medicineTitle(r.medicine)} meta={shortName(r.patientName)}
       trailing={r.myAnswer && !hidden ? <StatusText tone={r.myAnswer === 'has' ? 'ok' : 'neutral'} label={label[r.myAnswer]} icon={null} /> : undefined}
-      onPress={() => setOpen((was) => !was)} accessibilityHint={open ? 'Mbyll' : 'Ndrysho përgjigjen'}
+      expanded={open} onPress={() => setOpen((was) => !was)} accessibilityHint={open ? 'Mbyll' : 'Ndrysho përgjigjen'}
       footer={open || problems[key] ? (
         <>
           {problems[key] ? <Notice tone="error" text={problems[key]} /> : null}

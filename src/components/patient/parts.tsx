@@ -41,8 +41,10 @@ export function PageHeader({ title = '', right }: { title?: string; right?: Reac
       title,
       // The browser's header has no margin of its own on the right.
       headerRight: right ? () => (Platform.OS === 'web' ? <View style={{ marginRight: space[20] }}>{right}</View> : right) : undefined,
-      headerLeft: router.canGoBack() ? undefined
-        : () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Barnat" onPress={home} />,
+      // The browser's own way back does this by itself (`headerBack`).
+      ...(Platform.OS === 'web' || router.canGoBack() ? {} : {
+        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Barnat" onPress={home} />,
+      }),
     }} />
   );
 }
