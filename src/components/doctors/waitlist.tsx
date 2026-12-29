@@ -44,7 +44,7 @@ export function Waitlist({ doctorId, full }: { doctorId: string; full: boolean }
     <View style={styles.box}>
       {joined ? (
         <>
-          <Notice tone="info" text="Je në listën e pritjes. Të njoftojmë kur lirohet një orë; e merr ai që e cakton i pari. Vlen 30 ditë." />
+          <Notice tone="info" text="Je në listën e pritjes. Të njoftojmë kur ka orë të lira; e merr ai që e cakton i pari. Vlen 30 ditë." />
           <Button label="Hiqmë nga lista" variant="link" small disabled={busy} onPress={() => void change(leaveWaitlist)} />
         </>
       ) : (

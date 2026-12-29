@@ -35,6 +35,12 @@ function parseCoords(text: string): { latitude: number; longitude: number } | nu
 const showCoords = (lat?: number, lng?: number) =>
   lat === undefined || lng === undefined ? '' : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
+/** "27.12.2026": a suspension can be from another year. */
+const fullDate = (time: number) => {
+  const date = new Date(time);
+  return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
+};
+
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/verify'));
 
 export default function VerifyLicense() {
@@ -234,6 +240,10 @@ function VerifyRequest({ kind, id }: { kind: VerificationKind; id: string }) {
           {isPharmacy ? 'Farmacisti përgjegjës' : 'Mjeku'}: {item.responsible}
         </Muted>
       </View>
+
+      {item.suspendedBefore ? (
+        <Notice tone="warn" text={`Licenca me këtë numër u pezullua më ${fullDate(item.suspendedBefore.at)}${item.suspendedBefore.name ? ` te profili “${item.suspendedBefore.name}”` : ''}. Arsyeja: ${item.suspendedBefore.reason}`} />
+      ) : null}
 
       {deciding ? (
         <Notice tone="info" text="Vendimi po ruhet. Mund ta zhbësh nga njoftimi poshtë." />

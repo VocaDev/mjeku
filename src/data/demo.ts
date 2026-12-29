@@ -709,7 +709,9 @@ export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Dat
   if (!byId(state.doctors, doctorId)) return { ok: false, reason: 'not-found' };
   if (!validWorkingHours(hours)) return { ok: false, reason: 'invalid' };
   const next: WorkingHours = { slotMinutes: hours.slotMinutes, days: hours.days.map((d) => (d ? { ...d } : null)) };
+  const wasFull = !firstOpenSlot(doctorId, now);
   setState((s) => ({ ...s, doctors: s.doctors.map((d) => (d.id === doctorId ? { ...d, workingHours: next } : d)) }));
+  if (wasFull) announceOpenings(doctorId, now);
   const outsideHours = state.appointments.filter(
     (a) =>
       a.doctorId === doctorId &&
@@ -805,6 +807,28 @@ function updateWaitlist(before: Appointment[], announce: boolean) {
       notify(patientId, 'appointment', 'U lirua një orë',
         `${doctor.name}, ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctor.id}`);
     }
+  }
+}
+
+/** The first free hour in the 7 days the app shows. */
+function firstOpenSlot(doctorId: string, now = Date.now()): number | undefined {
+  const day = new Date(startOfDay(now));
+  for (let i = 0; i < 7; i++) {
+    const [slot] = freeSlots(state, doctorId, day.getTime());
+    if (slot !== undefined) return slot;
+    day.setDate(day.getDate() + 1);
+  }
+  return undefined;
+}
+
+/** The doctor had no free hour and now has one. The database does this with a job that runs every 5 minutes, in the daytime. */
+function announceOpenings(doctorId: string, now = Date.now()) {
+  const doctor = byId(state.doctors, doctorId);
+  const slot = firstOpenSlot(doctorId, now);
+  if (doctor?.verification !== 'verified' || slot === undefined) return;
+  for (const { patientId } of waiting(doctorId, now)) {
+    notify(patientId, 'appointment', 'Ka orë të lira',
+      `${doctor.name}, ora e parë: ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctorId}`);
   }
 }
 
@@ -990,6 +1014,29 @@ export function suspendProvider(kind: VerificationKind, id: string, reason: stri
   }
   notify(id, 'verification', 'Profili u pezullua', `Arsyeja: ${reason}`, `/${kind}/profile`);
   return true;
+}
+
+/** Suspended licences whose account was deleted. The database keeps them for 2 years, only for the admin. */
+let suspendedLicenses: { kind: VerificationKind; key: string; name: string; reason: string; at: number }[] = [];
+const licenseKey = (number: string) => number.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+function keepSuspendedLicense(kind: VerificationKind, id: string) {
+  const profile = byId<Pharmacy | Doctor>(kind === 'pharmacy' ? state.pharmacies : state.doctors, id);
+  const key = licenseKey(profile?.license?.number ?? '');
+  if (!key || profile?.verification !== 'suspended' || !profile.license) return;
+  const { note = '', decidedAt = Date.now() } = profile.license;
+  suspendedLicenses = [...suspendedLicenses, { kind, key, name: profile.name, reason: note, at: decidedAt }];
+}
+
+/** The latest suspension of the same licence on another profile, deleted or still there. */
+export function suspendedBefore(kind: VerificationKind, number: string, id: string) {
+  const key = licenseKey(number);
+  const live = (kind === 'pharmacy' ? state.pharmacies : state.doctors).flatMap((p: Pharmacy | Doctor) =>
+    p.id !== id && p.verification === 'suspended' && p.license && licenseKey(p.license.number) === key
+      ? [{ name: p.name, reason: p.license.note ?? '', at: p.license.decidedAt ?? 0 }] : []);
+  const deleted = suspendedLicenses.filter((l) => l.kind === kind && l.key === key)
+    .map(({ name, reason, at }) => ({ name, reason, at }));
+  return key ? [...live, ...deleted].sort((a, b) => b.at - a.at)[0] : undefined;
 }
 
 export function restoreProvider(kind: VerificationKind, id: string, now = Date.now()): boolean {
@@ -1257,9 +1304,12 @@ export function addTimeOff(doctorId: string, start: number, end: number, note?: 
 }
 
 export function removeTimeOff(id: string): ActionResult {
-  if (!byId(timeOff, id)) return 'not-allowed';
-  timeOff = timeOff.filter((period) => period.id !== id);
+  const period = byId(timeOff, id);
+  if (!period) return 'not-allowed';
+  const wasFull = !firstOpenSlot(period.doctorId);
+  timeOff = timeOff.filter((other) => other.id !== id);
   changed();
+  if (wasFull) announceOpenings(period.doctorId);
   return 'ok';
 }
 
@@ -1338,6 +1388,7 @@ export function deleteAccount(account?: Account): ActionResult {
       .forEach((a) => notify(a.patientId, 'appointment', 'Termini u anulua', 'Mjeku e anuloi terminin.', '/patient/mine'));
   }
   if (linkedId && role !== 'patient') {
+    keepSuspendedLicense(role, linkedId);
     personalLists.removeFavorite(role, linkedId);
     forgetCoords(linkedId);
     timeOff = timeOff.filter((period) => period.doctorId !== linkedId);

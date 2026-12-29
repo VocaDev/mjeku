@@ -143,3 +143,38 @@ test('"E kemi" confirms the reservation at once and closes the request', () => {
   assert.ok(reservation.pickupToken && reservation.expiresAt > Date.now());
   assert.equal(demo.getState().requests.find((r) => r.id === request.id).status, 'closed');
 });
+
+test('a suspended licence is shown to the admin when somebody signs up with it again', () => {
+  const signUp = (name, number) => demo.addPharmacyAccount({
+    email: `${name}@example.invalid`, password: 'prove-prove', ownerName: 'Provë', name, address: 'Rruga 1', phone: '1',
+    license: { number, fileName: 'a.pdf', responsible: 'Provë' },
+  });
+  const old = signUp('Pezull', 'PR-0000 77');
+  demo.decideVerification('pharmacy', old.pharmacy.id, 'verified');
+  assert.equal(demo.suspendProvider('pharmacy', old.pharmacy.id, 'Licenca u tërhoq'), true);
+  assert.equal(demo.suspendedBefore('pharmacy', 'PR-0000 77', old.pharmacy.id), undefined);
+  const again = signUp('Përsëri', 'pr000077').pharmacy;
+  const seen = () => demo.suspendedBefore('pharmacy', again.license.number, again.id);
+  assert.equal(seen().reason, 'Licenca u tërhoq');
+  assert.equal(demo.deleteAccount(old.account), 'ok');
+  assert.deepEqual([seen().name, seen().reason], ['Pezull', 'Licenca u tërhoq']);
+  assert.equal(demo.suspendedBefore('doctor', 'PR-0000 77', 'x'), undefined);
+  assert.equal(demo.suspendedBefore('pharmacy', 'PR-0000-78', 'x'), undefined);
+});
+
+test('the waiting list hears when the doctor opens hours, once', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const hours = doctor.workingHours;
+  const told = () => demo.getState().notifications.filter((n) => n.recipientId === 't-wait' && n.title === 'Ka orë të lira').length;
+  const closed = { slotMinutes: 30, days: Array(7).fill(null) };
+  const open = { slotMinutes: 30, days: Array(7).fill({ from: 540, to: 960 }) };
+  demo.setWorkingHours(doctor.id, closed);
+  assert.equal(demo.joinWaitlist(doctor.id, 't-wait'), true);
+  demo.setWorkingHours(doctor.id, open);
+  assert.equal(told(), 1);
+  demo.setWorkingHours(doctor.id, hours);
+  assert.equal(told(), 1);
+  const off = demo.addTimeOff(doctor.id, Date.now() + 9 * 24 * 60 * MIN, Date.now() + 10 * 24 * 60 * MIN);
+  demo.removeTimeOff(off.id);
+  assert.equal(told(), 1);
+});
