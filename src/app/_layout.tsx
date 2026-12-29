@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
 import { ConfigProblem } from '@/components/ConfigProblem';
+import { DoubleTapGuard } from '@/components/DoubleTapGuard';
 import { useStackOptions } from '@/components/nav';
 import { useAppFonts } from '@/components/ui/fonts';
 import { DATA_SOURCE } from '@/data/api';
@@ -45,7 +46,9 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <AuthProvider>
           <StatusBar style="auto" />
-          <RootStack />
+          <DoubleTapGuard>
+            <RootStack />
+          </DoubleTapGuard>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

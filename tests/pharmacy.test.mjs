@@ -2,8 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, stockUnsure, together, validPhone,
+  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, stockUnsure, together,
 } from '../src/components/pharmacy/logic.ts';
+import { barcodeProblem, validPhone, wholeBarcode } from '../src/data/data-contract.ts';
+import { connectionLost, SourceError } from '../src/data/news.ts';
+import { isStrayTap } from '../src/lib/taps.ts';
 import { openStatus } from '../src/components/hours.ts';
 
 const MIN = 60_000;
@@ -56,9 +59,40 @@ test('the time moves by half an hour and goes round midnight', () => {
   assert.equal(shiftTime(23 * 60 + 30, 1), 0);
 });
 
-test('a phone number needs digits', () => {
-  for (const ok of ['028 000 101', '+383 44 000 000', '044/000-000']) assert.equal(validPhone(ok), true, ok);
-  for (const bad of ['', '12345', 'telefon', '044 abc 000']) assert.equal(validPhone(bad), false, bad);
+test('a phone number is groups of digits, not only signs', () => {
+  for (const ok of ['', '028 000 101', '+383 44 000 000', '044/000-000', '(028) 000 101', '+383 (0)44 000 000', '044 - 000 000', ' 044000000 ']) {
+    assert.equal(validPhone(ok), true, ok);
+  }
+  for (const bad of ['12345', 'telefon', '044 abc 000', '((((((123456', '123456((((', '(044 000 000', '044) 000 000', '044----000000',
+    '+-044000000', '1234567890123456', '1'.repeat(40) + 'x']) {
+    assert.equal(validPhone(bad), false, bad);
+  }
+});
+
+test('a barcode with a wrong or swapped digit is refused: EAN-13, EAN-8 and UPC-A', () => {
+  for (const ok of ['2000000000015', '4006381333931', '96385074', '036000291452']) assert.equal(barcodeProblem(ok), undefined, ok);
+  for (const bad of ['2000000000016', '4006381333913', '96385075', '036000291453']) assert.match(barcodeProblem(bad), /nuk përputhet/, bad);
+  for (const bad of ['', '123', '123456789', '40063813339310', 'abcdefgh']) assert.match(barcodeProblem(bad), /8, 12 ose 13/, bad);
+  assert.equal(wholeBarcode('036000291452'), '0036000291452');
+  assert.equal(barcodeProblem(wholeBarcode('036000291452')), undefined);
+  assert.equal(wholeBarcode('96385074'), '96385074');
+});
+
+test('the second half of a double tap is recognised only when the screen changed under it', () => {
+  const first = { x: 100, y: 400, at: 1000, path: '/register' };
+  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1200, path: '/patient' }), true);
+  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1200, path: '/register' }), false);
+  assert.equal(isStrayTap(first, { x: 103, y: 398, at: 1600, path: '/patient' }), false);
+  assert.equal(isStrayTap(first, { x: 180, y: 398, at: 1200, path: '/patient' }), false);
+  assert.equal(isStrayTap(undefined, first), false);
+});
+
+test('news that did not load blames the connection only when nothing answered', () => {
+  const unreachable = new TypeError('Network request failed');
+  assert.equal(connectionLost([unreachable, unreachable]), true);
+  assert.equal(connectionLost([unreachable, new SourceError('HTTP 500')]), false);
+  assert.equal(connectionLost([unreachable], true), false);
+  assert.equal(connectionLost([unreachable], false), true);
 });
 
 test('a number keeps its unit and a name its initial, long strengths can still wrap', () => {
