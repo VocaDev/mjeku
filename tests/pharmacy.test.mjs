@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  handoverProblem, hoursText, parseHours, pharmacyQueue, shiftTime, together, validPhone,
+} from '../src/components/pharmacy/logic.ts';
+import { openStatus } from '../src/components/hours.ts';
+
+const MIN = 60_000;
+const now = new Date(2026, 11, 28, 12, 0).getTime();
+const question = (id, minutes, myAnswer = null) => ({ id, createdAt: now - minutes * MIN, myAnswer });
+const reservation = (id, minutes, status = 'pending', more = {}) =>
+  ({ id, createdAt: now - minutes * MIN, status, pharmacyId: 'ph1', pharmacy: { name: 'Barnatorja Ibri' }, ...more });
+
+test('the queue: whoever waited longest first, but a reservation about to close goes before', () => {
+  const order = (requests, reservations) => pharmacyQueue(requests, reservations, now).map((t) => t.key.split(':')[1]);
+  assert.deepEqual(order([question('q7', 7), question('q35', 35)], [reservation('r12', 12)]), ['q35', 'r12', 'q7']);
+  assert.deepEqual(order([question('q300', 300)], [reservation('r45', 45), reservation('r5', 5)]), ['r45', 'q300', 'r5']);
+});
+
+test('the queue leaves out what is answered, confirmed or already closed', () => {
+  assert.deepEqual(pharmacyQueue([question('a', 5, 'has'), question('b', 5, 'no')],
+    [reservation('c', 5, 'confirmed'), reservation('d', 61), reservation('e', 5, 'picked')], now), []);
+});
+
+test('a handover is refused with the reason', () => {
+  const ready = reservation('r', 30, 'confirmed', { expiresAt: now + MIN });
+  assert.equal(handoverProblem(ready, 'ph1', now), undefined);
+  assert.match(handoverProblem(ready, 'ph2', now), /te Barnatorja Ibri/);
+  assert.match(handoverProblem(null, 'ph1', now), /nuk është te barnatorja jote/);
+  assert.match(handoverProblem({ ...ready, expiresAt: now }, 'ph1', now), /skadoi në 12:00/);
+  for (const status of ['pending', 'picked', 'cancelled', 'rejected', 'unanswered', 'expired']) {
+    assert.ok(handoverProblem({ ...ready, status, closedAt: now }, 'ph1', now), status);
+  }
+});
+
+test('hours are written in the form the app and the database read', () => {
+  for (const text of ['08:00–22:00', '22:00–06:00', '07:30–00:00', '24 orë']) {
+    assert.equal(hoursText(parseHours(text)), text);
+    assert.equal(openStatus(text, new Date(now)).known, true, text);
+  }
+  for (const text of ['08:00-22:00', '8–22', 'Hën–Pre 08:00–20:00', '']) assert.equal(parseHours(text), undefined, text);
+});
+
+test('the time moves by half an hour and goes round midnight', () => {
+  assert.equal(shiftTime(8 * 60, 1), 8 * 60 + 30);
+  assert.equal(shiftTime(8 * 60 + 10, 1), 8 * 60 + 30);
+  assert.equal(shiftTime(8 * 60 + 10, -1), 8 * 60);
+  assert.equal(shiftTime(0, -1), 23 * 60 + 30);
+  assert.equal(shiftTime(23 * 60 + 30, 1), 0);
+});
+
+test('a phone number needs digits', () => {
+  for (const ok of ['028 000 101', '+383 44 000 000', '044/000-000']) assert.equal(validPhone(ok), true, ok);
+  for (const bad of ['', '12345', 'telefon', '044 abc 000']) assert.equal(validPhone(bad), false, bad);
+});
+
+test('a number keeps its unit and a name its initial, long strengths can still wrap', () => {
+  assert.equal(together('Ibuprofen 400 mg'), 'Ibuprofen 400\u00a0mg');
+  assert.equal(together('Liridon K., me recetë'), 'Liridon\u00a0K., me recetë');
+  assert.equal(together('Caffetin 250 mg + 210 mg'), 'Caffetin 250\u00a0mg + 210\u00a0mg');
+  assert.equal(together('Insulinë Lantus'), 'Insulinë Lantus');
+});

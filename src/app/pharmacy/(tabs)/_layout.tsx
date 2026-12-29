@@ -3,15 +3,17 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { Platform, Text } from 'react-native';
 
-import { requestKey, reservationKey, usePharmacyWork } from '@/components/PharmacyActions';
+import { pharmacyQueue } from '@/components/pharmacy/logic';
+import { usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
+import { useNow } from '@/lib/useNow';
 import { sys, type, useColors } from '@/theme';
 
 const tabs = [
   { name: '(home)', label: 'Sot', ios: 'calendar', md: 'today' },
-  { name: 'stock', label: 'Stoku', ios: 'shippingbox', md: 'inventory' },
-  { name: 'reservations', label: 'Rezervimet', ios: 'receipt', md: 'receipt_long' },
+  { name: 'reservations', label: 'Rezervimet', ios: 'list.bullet', md: 'list' },
+  { name: 'stock', label: 'Stoku', ios: 'shippingbox', md: 'inventory_2' },
   { name: 'profile', label: 'Profili', ios: 'person', md: 'person' },
 ] as const satisfies readonly { name: string; label: string; ios: SFSymbol; md: AndroidSymbol }[];
 
@@ -19,19 +21,18 @@ export default function PharmacyTabs() {
   const c = useColors();
   const { requests, reservations } = usePharmacyWork();
   const pending = usePendingKeys();
-  const badge =
-    (requests.data?.filter((r) => !r.myAnswer && !pending.has(requestKey(r.id))).length ?? 0) +
-    (reservations.data?.filter((r) => r.status === 'pending' && !pending.has(reservationKey(r.id))).length ?? 0);
+  const now = useNow();
+  const badge = pharmacyQueue(requests.data ?? [], reservations.data ?? [], now).filter((task) => !pending.has(task.key)).length;
 
   if (Platform.OS === 'web') {
     return (
       <Tabs screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: c.ink,
+        tabBarActiveTintColor: c.greenText,
         tabBarInactiveTintColor: c.muted,
         tabBarAllowFontScaling: true,
         tabBarLabelPosition: 'below-icon',
-        tabBarStyle: { height: 72, paddingTop: 5, paddingBottom: 8, backgroundColor: c.card, borderTopColor: c.line },
+        tabBarStyle: { height: 72, paddingTop: 5, paddingBottom: 8, backgroundColor: c.surface, borderTopColor: c.hairline },
         tabBarItemStyle: { minHeight: 48, minWidth: 48 },
         tabBarBadgeStyle: { backgroundColor: c.red, color: c.onRed, ...sys.bold, fontSize: 14 },
       }}>
@@ -49,7 +50,7 @@ export default function PharmacyTabs() {
     );
   }
   return (
-    <NativeTabs tintColor={c.greenText} backgroundColor={c.card} disableIndicator
+    <NativeTabs tintColor={c.greenText} backgroundColor={c.surface} disableIndicator
       labelStyle={{ ...sys.bold, fontSize: type.tabLabel.fontSize }}
       badgeBackgroundColor={c.red} badgeTextColor={c.onRed}>
       {tabs.map(({ name, label, ios, md }) => (

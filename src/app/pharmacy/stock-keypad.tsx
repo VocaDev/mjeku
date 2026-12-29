@@ -1,134 +1,74 @@
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ScrollView } from 'react-native';
 
-import { SlideIn } from '@/components/motion';
-import { ChangePill, closePharmacyScreen, heldMinimum, PharmacyKeypad, PharmacyMedicine, usePharmacyWork } from '@/components/PharmacyActions';
-import { BigNumber, Button, Chip, Empty, ErrorState, Muted, Notice, Skeleton, Title } from '@/components/ui';
-import { getMedicine, getStock, type StockLine } from '@/data/api';
-import { haptic } from '@/lib/haptics';
+import { QuantityPad } from '@/components/pharmacy/quantity';
+import { boxes, closePharmacyScreen, medicineTitle, PharmacyMedicine, usePharmacyWork, useStockLine } from '@/components/PharmacyActions';
+import { SheetFrame } from '@/components/SheetFrame';
+import { showToast } from '@/components/Toast';
+import { Button, EmptyState, ErrorState, LoadingRows, Notice, SheetBody } from '@/components/ui';
+import { getMedicine, type Medicine } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
-import { palettes, radius, useColors } from '@/theme';
 
+/** The number counted on the shelf, typed instead of tapped. */
 export default function StockKeypad() {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
-  const { medId, mode } = useLocalSearchParams<{ medId?: string; mode?: string }>();
-  const { phId, stock } = usePharmacyWork();
-  const own = stock.data?.find(({ medicine }) => medicine.id === medId);
-  // A medicine the pharmacy has not added yet is not in its stock list: read it from the catalogue.
-  const isNew = !!stock.data && !own;
-  const found = useQuery(async () => {
-    if (!isNew) return undefined;
-    const medicine = medId ? await getMedicine(medId) : null;
-    return medicine ? (await getStock(phId, medicine.name)).find((l) => l.medicine.id === medId) ?? null : null;
-  }, [phId, medId, isNew]);
-  const line = own ?? found.data;
+  const { medId } = useLocalSearchParams<{ medId?: string }>();
+  const { stock } = usePharmacyWork();
+  // A medicine the pharmacy has not added yet is not in its stock list: it comes from the catalogue.
+  const found = useQuery(() => (medId ? getMedicine(medId) : Promise.resolve(null)), [medId]);
+  const own = stock.data?.find(({ medicine }) => medicine.id === medId)?.medicine;
+  const medicine = own ?? found.data;
   const close = () => closePharmacyScreen('/pharmacy/stock');
-  const web = Platform.OS === 'web';
-  const content = (
-    <ScrollView style={{ flexGrow: web ? 0 : 1 }} keyboardShouldPersistTaps="handled"
-      contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 16 }]}>
-      {web && <View aria-hidden style={[styles.handle, { backgroundColor: c.line }]} />}
-      {line ? <QuantityForm key={line.medicine.id} line={line} adding={mode === 'add'} close={close} /> : (
-        <>
-          {found.data === null ? <Empty title="Bari nuk u gjet" text="Kërko barin te Stoku." actionLabel="Hap stokun" onAction={close} />
-            : stock.error || found.error ? <ErrorState onRetry={() => { void stock.refresh(); void found.refresh(); }} /> : <Skeleton />}
-          <Button label="Anulo" variant="ghost" small onPress={close} />
-        </>
-      )}
-    </ScrollView>
-  );
-
-  if (!web) return <View style={{ flex: 1, backgroundColor: c.card }}>{content}</View>;
   return (
-    <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: palettes.dark.paper, opacity: 0.55 }]} />
-      <SlideIn from="bottom" duration={340} style={{ backgroundColor: c.card, borderTopLeftRadius: 26,
-        borderTopRightRadius: 26, maxHeight: '100%', flexShrink: 1, overflow: 'hidden' }}>
-        {content}
-      </SlideIn>
-    </View>
+    <SheetFrame>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <SheetBody>
+          {medicine && stock.data ? <CountForm key={medicine.id} medicine={medicine} close={close} /> : (
+            <>
+              {found.data === null ? <EmptyState title="Ky bar nuk u gjet" text="Kërkoje me emër te Stoku." />
+                : stock.error || found.error ? <ErrorState onRetry={() => { void stock.retry(); void found.retry(); }} /> : <LoadingRows count={2} leading="thumb" />}
+              <Button label="Mbyll" variant="tonal" onPress={close} />
+            </>
+          )}
+        </SheetBody>
+      </ScrollView>
+    </SheetFrame>
   );
 }
 
-function QuantityForm({ line, adding, close }: { line: StockLine; adding: boolean; close: () => void }) {
-  const c = useColors();
-  const { changeStock } = usePharmacyWork();
-  const [digits, setDigits] = useState<string | null>(null);
-  const [chip, setChip] = useState<number | null>(null);
+function CountForm({ medicine, close }: { medicine: Medicine; close: () => void }) {
+  const { countStock } = usePharmacyWork();
+  const line = useStockLine(medicine);
+  const [typed, setTyped] = useState<number>();
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const locked = useRef(false);
-  const focused = useRef(false);
-  useFocusEffect(useCallback(() => {
-    focused.current = true;
-    return () => { focused.current = false; };
-  }, []));
-  const amount = digits === null ? (adding ? 0 : line.qty) : Number(digits);
-  const next = adding ? line.qty + amount : amount;
-  const belowHeld = next < line.held;
-  const change = next - line.qty;
-  const update = (value: string, quick: number | null = null) => {
-    if (locked.current) return;
-    setDigits(value);
-    setChip(quick);
-    setError(null);
-  };
+  const [failure, setFailure] = useState<string>();
+  const qty = line?.qty ?? 0;
+  const held = line?.held ?? 0;
+  const amount = typed ?? qty;
+  const below = amount < held;
 
   const save = async () => {
-    if (locked.current || belowHeld || amount > 9999 || (adding && !amount)) return;
-    locked.current = true;
+    if (saving || below || amount === qty) return;
     setSaving(true);
-    setError(null);
-    const result = await changeStock(line, { mode: adding ? 'add' : 'set', amount });
-    if ('error' in result) {
-      locked.current = false;
+    setFailure(undefined);
+    const result = await countStock(medicine, amount);
+    if (!result.ok) {
       setSaving(false);
-      setError(result.error);
-      haptic.error();
+      setFailure(result.message);
       return;
     }
-    if (focused.current) close();
-    result.announce?.();
+    close();
+    showToast({ message: `${medicineTitle(medicine)}: tani ${boxes(result.qty)}` });
   };
 
   return (
     <>
-      <View style={styles.header}>
-        <View style={{ flex: 1 }}>
-          <PharmacyMedicine medicine={line.medicine} />
-          <Muted>Tani: {line.qty} kuti</Muted>
-        </View>
-        {change !== 0 && <ChangePill change={change} />}
-        <Button label="Anulo" small variant="link" disabled={saving} onPress={close} />
-      </View>
-      {adding && <Title style={{ textAlign: 'center', fontSize: 22 }}>Shto kutitë e pranuara</Title>}
-      <BigNumber style={{ fontSize: 64, textAlign: 'center', color: c.ink }}>{amount}</BigNumber>
-      <View style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 8 }}>
-        {[5, 10, 20, 50].map((n) => (
-          <Chip key={n} label={'+' + n} active={chip === n} onPress={() => {
-            if (amount + n <= 9999) update(String(amount + n), n);
-          }} />
-        ))}
-      </View>
-      <PharmacyKeypad disabled={saving}
-        onDigit={(digit) => {
-          const previous = digits ? String(Number(digits)) : '';
-          if (previous.length < 4) update(previous + digit);
-        }}
-        onDelete={() => update((digits ?? String(amount)).slice(0, -1))} />
-      {belowHeld ? <Notice tone="error" text={heldMinimum(line.held)} /> : null}
-      {error ? <Notice tone="error" text={error} /> : null}
-      <Button variant="green" disabled={saving || belowHeld || amount > 9999 || (adding && amount === 0)} onPress={() => void save()}
-        label={saving ? 'Duke ruajtur…' : adding ? 'Shto: +' + amount + ' → ' + next + ' kuti' : 'Ruaj: ' + amount + ' kuti'} />
+      <PharmacyMedicine medicine={medicine} note={`Në sistem ${boxes(qty)}${held ? `, ${held} të mbajtura` : ''}`} />
+      <QuantityPad typed={typed} start={qty} disabled={saving} onChange={(next) => { setTyped(next); setFailure(undefined); }} />
+      {below ? <Notice tone="warn" text={`Rezervimet mbajnë ${boxes(held)}. Stoku nuk mund të jetë më i vogël.`} /> : null}
+      {failure ? <Notice tone="error" text={failure} /> : null}
+      <Button label={amount === qty ? 'Ruaj' : `Ruaj ${boxes(amount)}`} variant="green" busy={saving} disabled={below || amount === qty} onPress={() => void save()} />
+      <Button label="Mbyll" variant="tonal" disabled={saving} onPress={close} />
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 12, gap: 10 },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  handle: { width: 40, height: 5, borderRadius: radius.pill, borderCurve: 'continuous', alignSelf: 'center' },
-});
