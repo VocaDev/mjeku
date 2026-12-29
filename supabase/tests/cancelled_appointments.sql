@@ -8,7 +8,9 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('76000000-0000-4000-8000-000000000012', 'cnc-doctor@example.invalid',
     '{"account_type":"doctor","name":"Dr. Anuluar","specialty":"Kardiologji","clinic":"Klinika","address":"Rruga 2","phone":"2","licenseNumber":"CN-2","licenseFile":"b.pdf"}');
 update public.profiles set role = 'admin' where id = '76000000-0000-4000-8000-000000000001';
-update public.doctors set verification = 'verified', location_confirmed = true where owner_id = '76000000-0000-4000-8000-000000000012';
+update public.doctors set location_confirmed = true where owner_id = '76000000-0000-4000-8000-000000000012';
+-- An approval needs a licence file; this fixture has none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where number = 'CN-2';
 
 create temp table ids (key text primary key, id uuid) on commit drop;
 insert into ids select 'doc', id from public.doctors where owner_id = '76000000-0000-4000-8000-000000000012';
@@ -33,6 +35,16 @@ $$;
 grant execute on function pg_temp.id_of(text), pg_temp.act_as(text), pg_temp.row_of(text) to authenticated;
 
 set local role authenticated;
+
+-- Only an approved profile can be suspended further down.
+select pg_temp.act_as('01');
+do $$
+begin
+  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true) is distinct from 'ok' then
+    raise exception 'fixture: approve';
+  end if;
+end;
+$$;
 
 select pg_temp.act_as('02');
 do $$
