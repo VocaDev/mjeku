@@ -497,8 +497,24 @@ export const MIN_PASSWORD_LENGTH = 6;
 /** A phone number as typed, or empty (no number): digits with spaces, +, ( ) / . -, at least six digits, 40 long. */
 export function validPhone(phone: string): boolean {
   const text = phone.trim();
-  return !text || (text.length <= 40 && /^\+?[0-9 ()/.-]+$/.test(text) && text.replace(/\D/g, '').length >= 6);
+  // Groups of digits, some in brackets, with a few signs between them: "044 123 456", "(028) 000-101", "+383 (0)44/123-456".
+  const groups = /^\+?(?:\(\d+\)|\d)(?:[ /.-]{0,3}(?:\(\d+\)|\d))*$/;
+  const digits = text.replace(/\D/g, '').length;
+  return !text || (text.length <= 40 && digits >= 6 && digits <= 15 && groups.test(text));
 }
+
+/**
+ * What is wrong with a number typed from under a barcode, in words for the person, or nothing. Medicine packs carry EAN-13,
+ * EAN-8 or UPC-A, and the last digit of each is worked out from the others: one wrong or swapped digit does not pass.
+ */
+export function barcodeProblem(code: string): string | undefined {
+  if (!/^(\d{8}|\d{12,13})$/.test(code)) return 'Barkodi ka 8, 12 ose 13 shifra.';
+  const sum = [...code].reverse().reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+  return sum % 10 ? 'Një shifër nuk përputhet. Krahasoje numrin me paketën.' : undefined;
+}
+
+/** The same pack reads as 12 digits on Android and 13 on iOS (UPC-A is an EAN-13 that starts with 0). Always keep 13. */
+export const wholeBarcode = (code: string) => (/^\d{12}$/.test(code) ? `0${code}` : code);
 
 export const mimeOfName = (name: string): string =>
   /\.pdf$/i.test(name) ? 'application/pdf' : /\.png$/i.test(name) ? 'image/png' : 'image/jpeg';

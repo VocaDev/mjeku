@@ -11,7 +11,7 @@ import { touch, type, useColors } from '@/theme';
 
 const TABS = [
   { name: '(home)', title: 'Paneli', sf: 'square.grid.2x2', md: 'dashboard' },
-  { name: 'verify', title: 'Verifiko', sf: 'checkmark.seal', md: 'verified' },
+  { name: 'verify', title: 'Verifikimet', sf: 'checkmark.seal', md: 'verified' },
   { name: 'catalogue', title: 'Barnat', sf: 'books.vertical', md: 'library_books' },
   { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
 ] as const;
@@ -39,7 +39,7 @@ export default function AdminTabs() {
           <Tabs.Screen key={name} name={name} options={{
             title,
             tabBarBadge: name === 'verify' && waiting ? waiting : undefined,
-            tabBarAccessibilityLabel: name === 'verify' && waiting ? `Verifiko, ${waiting} në pritje` : title,
+            tabBarAccessibilityLabel: name === 'verify' && waiting ? `Verifikimet, ${waiting} në pritje` : title,
             tabBarIcon: ({ focused }) => <Icon ios={sf} md={md} color={focused ? c.greenText : c.muted} />,
           }} />
         ))}
