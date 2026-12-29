@@ -31,6 +31,7 @@ const device = createPushToken(
 
 export const registerPushDevice = device.register;
 export const releasePushDevice = device.release;
+export const isPushDevice = device.isRegistered;
 
 /** Whether the area a route belongs to is open to this account. The patient area is also open to guests. */
 function canOpen(route: string, role: User['role'] | undefined) {

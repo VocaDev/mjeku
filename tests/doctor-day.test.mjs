@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { addDays, dateRange, dayMonth, dayPhrase, longDate, whenTitle } from '../src/components/doctors/dates.ts';
-import { closedIn, closedRows, dayCells, fitsHours, mergeSlots, visitNow } from '../src/components/doctors/day.ts';
+import { closedIn, closedRows, dayCells, fitsHours, mergeSlots, ownVisit, visitNow } from '../src/components/doctors/day.ts';
 
 const at = (d, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const HOURS = { slotMinutes: 30, days: [null, ...Array.from({ length: 5 }, () => ({ from: 540, to: 960 })), null] };
@@ -31,6 +31,16 @@ test('the block shows the patient inside, then the one whose time it is, then an
   // Nobody marked the last visit of the day: it stays until somebody does.
   assert.equal(visitNow(list.slice(2), at(28, 12)).id, 'c');
   assert.equal(visitNow([visit('b', at(28, 10), 'done')], at(28, 10, 5)), undefined);
+});
+
+test('after a lost answer the patient finds their own booking, and never somebody else’s hour', () => {
+  const mine = [{ ...visit('a', at(29, 10)), doctorId: 'd1' }, { ...visit('b', at(29, 11), 'cancelled'), doctorId: 'd1' }];
+  assert.equal(ownVisit(mine, { doctorId: 'd1', start: at(29, 10) })?.id, 'a');
+  assert.equal(ownVisit(mine, { doctorId: 'd2', start: at(29, 10) }), undefined);
+  assert.equal(ownVisit(mine, { doctorId: 'd1', start: at(29, 11) }), undefined);
+  // A move counts only when it is this appointment that stands at the new hour.
+  assert.equal(ownVisit(mine, { doctorId: 'd1', start: at(29, 10), move: 'a' })?.id, 'a');
+  assert.equal(ownVisit(mine, { doctorId: 'd1', start: at(29, 10), move: 'z' }), undefined);
 });
 
 test('free slots become stretches, and the day a row of cells', () => {

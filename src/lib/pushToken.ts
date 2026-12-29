@@ -117,5 +117,12 @@ export function createPushToken(phone: PushPhone, server: PushServer, store: () 
     accountId = undefined;
   }
 
-  return { register, release, finishRelease, leave };
+  /** Whether the server has this phone for the signed-in account, so that it sends the notifications itself. */
+  async function isRegistered(): Promise<boolean> {
+    // A registration already on its way counts.
+    await queue;
+    return !!accountId && !!registered?.startsWith(`${accountId} `);
+  }
+
+  return { register, release, finishRelease, leave, isRegistered };
 }

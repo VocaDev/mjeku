@@ -7,7 +7,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { openLogin } from '@/auth/gate';
 import { dayWord, downloadCalendar, timesLike, type MoveParams } from '@/components/doctors/booking';
 import { longDate, whenPhrase, whenTitle } from '@/components/doctors/dates';
-import { endOf, isOpen } from '@/components/doctors/day';
+import { endOf, isOpen, ownVisit } from '@/components/doctors/day';
 import { Field } from '@/components/Field';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SheetFrame } from '@/components/SheetFrame';
@@ -61,6 +61,8 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
   /** Free times close to the one somebody else just took. */
   const [others, setOthers] = useState<{ taken: number; slots: number[] }>();
   const [refused, setRefused] = useState<{ text: string; final?: boolean }>();
+  /** The answer to the last try was lost and the list could not be read: the next tap looks there first. */
+  const [unsure, setUnsure] = useState(false);
 
   const details = useQuery(() => (valid ? getDoctor(doctorId) : Promise.resolve(null)), [doctorId, valid]);
   // Only a warning: without this list the appointment can still be booked.
@@ -68,6 +70,9 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
   const write = useMutation((time: number, text: string) => move ? rescheduleAppointment(move, time) : bookAppointment({
     doctorId, patientId: user.id, patientName: shortName(user.name), start: time, reason: text,
   }));
+  /** What the patient's own list says about this hour, read again from the server. */
+  const check = useMutation(async (time: number) => ownVisit(await listPatientAppointments(user.id), { doctorId, start: time, move }) ?? null);
+  const pending = write.pending || check.pending;
   const doctor = details.data;
 
   if (!valid || doctor === null) {
@@ -96,14 +101,33 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
   const prefix = forOther ? `Për ${name.trim()}` : '';
 
   const submit = async () => {
-    if (write.pending || taken) return;
+    if (pending || taken) return;
     if (forOther && !name.trim()) return setNameMissing(true);
     setRefused(undefined);
     const text = [prefix, reason.trim()].filter(Boolean).join(': ').slice(0, REASON_LENGTH);
-    const result = await write.run(start, text);
-    if (result.ok && result.value.ok) {
+    const done = (appointment: Appointment) => {
       haptic.success();
-      return setBooked(result.value.appointment);
+      setBooked(appointment);
+    };
+    if (unsure) {
+      const found = await check.run(start);
+      if (found.ok && found.value) return done(found.value);
+      haptic.error();
+      setUnsure(!found.ok);
+      return setRefused({ text: found.ok ? `Termini nuk u ${move ? 'zhvendos' : 'caktua'}. Provo përsëri.` : found.message });
+    }
+    const result = await write.run(start, text);
+    if (result.ok && result.value.ok) return done(result.value.appointment);
+    const lost = !result.ok && (result.code === 'network' || result.code === 'unknown');
+    if (result.ok || lost) {
+      // The hour may be taken by this same patient: the answer to an earlier try can be the only thing that was lost.
+      const own = await check.run(start);
+      if (own.ok && own.value) return done(own.value);
+      if (lost && !own.ok) {
+        haptic.error();
+        setUnsure(true);
+        return setRefused({ text: `Lidhja u ndërpre dhe nuk dihet nëse termini u ${move ? 'zhvendos' : 'caktua'}. Kontrolloje para se ta provosh përsëri.` });
+      }
     }
     haptic.error();
     if (result.ok) {
@@ -152,10 +176,10 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
           <Segmented accessibilityLabel="Për kë është termini?" values={['Për mua', 'Për dikë tjetër']} index={forOther ? 1 : 0}
             onChange={(i) => { setForOther(i === 1); setNameMissing(false); }} />
           {forOther ? (
-            <Field label="Kush vjen te mjeku?" placeholder="Emri dhe mbiemri" value={name} maxLength={NAME_LENGTH} editable={!write.pending} autoCapitalize="words"
+            <Field label="Kush vjen te mjeku?" placeholder="Emri dhe mbiemri" value={name} maxLength={NAME_LENGTH} editable={!pending} autoCapitalize="words"
               error={nameMissing ? 'Shkruaj emrin, që mjeku të dijë kë pret.' : undefined} onChangeText={(text) => { setName(text); setNameMissing(false); }} />
           ) : null}
-          <Field label="Arsyeja (nuk është e detyrueshme)" placeholder="P.sh. kontroll i tensionit" value={reason} editable={!write.pending}
+          <Field label="Arsyeja (nuk është e detyrueshme)" placeholder="P.sh. kontroll i tensionit" value={reason} editable={!pending}
             maxLength={REASON_LENGTH - (forOther ? NAME_LENGTH + 6 : 0)} onChangeText={setReason} />
         </>
       )}
@@ -164,10 +188,10 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
       {refused ? <Notice tone="error" text={refused.text} /> : null}
       <View style={styles.actions}>
         {refused?.final ? <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} /> : (
-          <Button label={move ? 'Zhvendose terminin' : clash ? 'Caktoje gjithsesi' : 'Cakto terminin'} variant="blue" busy={write.pending}
+          <Button label={unsure ? 'Kontrollo terminin' : move ? 'Zhvendose terminin' : clash ? 'Caktoje gjithsesi' : 'Cakto terminin'} variant="blue" busy={pending}
             disabled={taken || (!mine.data && !mine.error)} onPress={() => void submit()} />
         )}
-        <Button label="Mbyll" variant="text" tone="neutral" disabled={write.pending} onPress={dismiss} />
+        <Button label="Mbyll" variant="text" tone="neutral" disabled={pending} onPress={dismiss} />
       </View>
     </SheetBody>
   );

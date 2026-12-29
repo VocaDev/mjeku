@@ -25,6 +25,8 @@ select set_config('mjeku_alerts.ph_near', p.id::text, true) from public.pharmaci
   where p.owner_id = '20000000-0000-4000-8000-000000000021';
 select set_config('mjeku_alerts.ph_far', p.id::text, true) from public.pharmacies as p
   where p.owner_id = '20000000-0000-4000-8000-000000000022';
+-- An approval needs a licence file; these fixtures have none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 
 -- The admin adds a medicine and approves both pharmacies. Near is at the city centre (42.891, 20.866);
 -- far is about 9 km away (42.95, 20.95): outside 5 km, inside 10 km.
@@ -291,6 +293,7 @@ select set_config('mjeku_alerts.ph_pending', p.id::text, true) from public.pharm
   where p.owner_id = '20000000-0000-4000-8000-000000000023';
 select set_config('mjeku_alerts.ph_retired', p.id::text, true) from public.pharmacies as p
   where p.owner_id = '20000000-0000-4000-8000-000000000024';
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"20000000-0000-4000-8000-000000000001","role":"authenticated"}';

@@ -18,7 +18,7 @@ Të shpikura, që të tregohet skanimi. Fillojnë me 20, që është për përdo
 
 - Pacienti: Kërko → **Skano**. Barnatorja: Stoku → **Skano** ose **Pranim**.
 - Pa kamerë, shkruaje numrin me dorë. Për kamerën, krijo barkodin me një gjenerues EAN-13 dhe hape në një ekran tjetër.
-- Çdo barkod tjetër është i ri: te **Pranim** barnatorja zgjedh një herë barin, pastaj njihet.
+- Çdo barkod tjetër nuk është në katalog: te **Pranim** barnatorja e gjen barin me emër, dhe telefoni e mban mend derisa të mbyllet aplikacioni. Për të gjithë e shton vetëm admini, te **Barnat**.
 
 ## Çfarë nuk ndodh vërtet
 

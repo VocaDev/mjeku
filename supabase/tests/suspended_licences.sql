@@ -7,6 +7,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
   ('73000000-0000-4000-8000-000000000003', 'sl-b@example.invalid', '{"account_type":"pharmacy","responsible":"F","pharmacyName":"SL Rregullt","address":"Rruga 2","phone":"2","licenseNumber":"SL-0000-88","licenseFile":"b.pdf"}');
 update public.profiles set role = 'admin' where id = '73000000-0000-4000-8000-000000000001';
 update public.pharmacies set location_confirmed = true where name like 'SL %';
+-- An approval needs a licence file; these fixtures have none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 
 create function pg_temp.act(p_user int) returns void language sql as $$
   select set_config('request.jwt.claims', '{"sub":"73000000-0000-4000-8000-00000000000' || p_user || '","role":"authenticated"}', true)

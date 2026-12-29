@@ -107,6 +107,25 @@ test('the waiting list hears about an hour the patient gives up, not one the doc
   assert.equal(told(), 1);
 });
 
+test('a patient books at most ten times in an hour, also when they cancel, and has five ahead', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const tomorrow = new Date().setHours(48, 0, 0, 0);
+  const slots = Array.from({ length: 5 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, tomorrow + i * 24 * 60 * MIN)).flat();
+  const book = (patientId, start, now) =>
+    demo.bookAppointment({ doctorId: doctor.id, patientId, patientName: 'Provë Prova', start, reason: '' }, now);
+  const limited = (error) => error instanceof DataError && error.code === 'limit-reached';
+  const now = Date.now();
+  for (let i = 0; i < 10; i += 1) {
+    const booked = book('t-loop', slots[0], now);
+    assert.ok(booked.ok);
+    assert.ok(demo.setAppointmentStatus(booked.appointment.id, 'cancelled'));
+  }
+  assert.throws(() => book('t-loop', slots[0], now), limited);
+  assert.ok(book('t-loop', slots[0], now + 61 * MIN).ok);
+  for (let i = 1; i <= 5; i += 1) assert.ok(book('t-five', slots[i], now).ok);
+  assert.throws(() => book('t-five', slots[6], now), limited);
+});
+
 test('a request reaches only the pharmacies it was sent to', () => {
   const med = demo.getState().medicines.at(-1).id;
   const { id } = demo.broadcastRequest({ medId: med, patientId: 't-request', patientName: 'Provë Prova' });
@@ -274,6 +293,16 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
   demo.suspendProvider('pharmacy', pharmacy.id, 'Provë');
   assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
   assert.equal(now().verification, 'suspended');
+});
+
+test('only the admin adds a barcode to the shared catalogue', () => {
+  const medicine = demo.getState().medicines[0];
+  const pharmacist = { id: 'u-ph', role: 'pharmacy', linkedId: 'ph1', name: 'F', email: 'f@example.test' };
+  assert.equal(demo.addMedicineBarcode(pharmacist, medicine.id, '40000001'), 'not-allowed');
+  assert.equal(demo.addMedicineBarcode(undefined, medicine.id, '40000001'), 'not-allowed');
+  assert.equal(demo.findMedicineByBarcode('40000001'), null);
+  assert.equal(demo.addMedicineBarcode({ ...pharmacist, id: 'u-a', role: 'admin', linkedId: undefined }, medicine.id, '40000001'), 'ok');
+  assert.equal(demo.findMedicineByBarcode('40000001').id, medicine.id);
 });
 
 test('the demo barcodes in docs/DEMO.md are real EAN-13 numbers and find their medicines', () => {
