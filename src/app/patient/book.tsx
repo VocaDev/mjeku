@@ -1,208 +1,227 @@
 import { createEventInCalendarAsync } from 'expo-calendar/legacy';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
 
 import { usePatient } from '@/auth/AuthContext';
+import { openLogin } from '@/auth/gate';
+import { dayWord, downloadCalendar, timesLike, type MoveParams } from '@/components/doctors/booking';
+import { longDate, whenPhrase, whenTitle } from '@/components/doctors/dates';
+import { endOf, isOpen } from '@/components/doctors/day';
+import { Field } from '@/components/Field';
 import { LoginRequired } from '@/components/LoginRequired';
-import { bookingDate, bookingLabel, downloadCalendar, moveLabel, ReasonInput, type MoveParams } from '@/components/doctors/booking';
-import { SlideIn } from '@/components/motion';
-import { Button, Empty, ErrorState, Icon, Muted, Notice, SheetBody, Skeleton, Title } from '@/components/ui';
-import { bookAppointment, getDoctor, rescheduleAppointment, startOfDay, type Appointment, type User } from '@/data/api';
-import { dayLabel, hhmm, shortName } from '@/lib/format';
+import { SheetFrame } from '@/components/SheetFrame';
+import {
+  Avatar, Body, Button, ButtonPair, EmptyState, ErrorState, Group, LoadingRows, Meta, Notice, Row, Segmented, SheetBody, SlotRow, Title,
+} from '@/components/ui';
+import {
+  bookAppointment, getDoctor, listPatientAppointments, rescheduleAppointment, startOfDay, type Appointment, type Doctor, type User,
+} from '@/data/api';
+import { hhmm, shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { useQuery } from '@/lib/useApi';
-import { makeStyles, palettes } from '@/theme';
+import { useMutation, useQuery } from '@/lib/useApi';
+import { space } from '@/theme';
+
+/** The reason is one short line in the database, and the name of another person goes in front of it. */
+const REASON_LENGTH = 120;
+const NAME_LENGTH = 40;
+
+type Params = { doctorId: string; start: string; reason?: string; who?: string } & MoveParams;
 
 const dismiss = () => router.canGoBack() ? router.back() : router.replace('/patient/doctors');
+const showMine = () => {
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate('/patient/mine');
+};
 
 export default function BookSheet() {
-  const st = useStyles();
-  const reducedMotion = useReducedMotion();
   const patient = usePatient();
-  const { doctorId, start, reason, move, from } = useLocalSearchParams<{ doctorId: string; start: string; reason?: string } & MoveParams>();
+  const params = useLocalSearchParams<Params>();
+  const { doctorId, start, move } = params;
   const content = patient ? (
-    <BookForm
-      key={`${patient.id}:${doctorId}:${start}:${reason ?? ''}:${move ?? ''}`}
-      user={patient}
-      doctorId={doctorId}
-      start={Number(start)}
-      initialReason={reason}
-      move={move && Number(from) > 0 ? { move, from } : undefined}
-    />
-  ) : (
-    <LoginRequired reason="book" sheet />
-  );
-
-  if (Platform.OS !== 'web') {
-    return (
-      <>
-        <Stack.Screen options={{ animation: reducedMotion ? 'none' : 'default' }} />
-        <ScrollView keyboardShouldPersistTaps="handled" style={st.nativeScroll}>{content}</ScrollView>
-      </>
-    );
-  }
-
+    <BookForm key={`${patient.id}:${doctorId}:${start}:${move ?? ''}`} user={patient} {...params} />
+  ) : <LoginRequired reason="book" sheet />;
   return (
-    <>
-      <Stack.Screen options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
-      <View style={st.backdrop}>
-        <SlideIn from="bottom" duration={340} style={st.webSheet}>
-          <View style={st.grabber} aria-hidden />
-          <ScrollView keyboardShouldPersistTaps="handled">{content}</ScrollView>
-        </SlideIn>
-      </View>
-    </>
+    <SheetFrame>
+      {/* A small phone with large text: the native sheet does not scroll by itself. */}
+      {Platform.OS === 'web' ? content : <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll}>{content}</ScrollView>}
+    </SheetFrame>
   );
 }
 
-function BookForm({ user, doctorId, start, initialReason, move }: {
-  user: User;
-  doctorId: string;
-  start: number;
-  initialReason?: string;
-  /** Set when the patient is moving an appointment instead of booking a new one. */
-  move?: MoveParams;
-}) {
-  const [reason, setReason] = useState(initialReason?.trim() ?? '');
-  const [booked, setBooked] = useState<Appointment | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<'slot-taken' | 'not-allowed' | 'failed' | null>(null);
-  const [calendarFailed, setCalendarFailed] = useState(false);
-  const submitting = useRef(false);
-  const valid = !!doctorId && start > 0 && !Number.isNaN(new Date(start).getTime());
-  const details = useQuery(() => valid ? getDoctor(doctorId) : Promise.resolve(null), [doctorId, valid]);
+function BookForm({ user, doctorId, start: startParam, reason: typedReason, who, move, from }: Params & { user: User }) {
+  const wanted = Number(startParam);
+  const valid = !!doctorId && wanted > 0 && !Number.isNaN(new Date(wanted).getTime());
+  const [start, setStart] = useState(wanted);
+  const [forOther, setForOther] = useState(!!who);
+  const [name, setName] = useState(who ?? '');
+  const [reason, setReason] = useState(typedReason?.trim() ?? '');
+  const [nameMissing, setNameMissing] = useState(false);
+  const [booked, setBooked] = useState<Appointment>();
+  /** Free times close to the one somebody else just took. */
+  const [others, setOthers] = useState<{ taken: number; slots: number[] }>();
+  const [refused, setRefused] = useState<{ text: string; final?: boolean }>();
+
+  const details = useQuery(() => (valid ? getDoctor(doctorId) : Promise.resolve(null)), [doctorId, valid]);
+  // Only a warning: without this list the appointment can still be booked.
+  const mine = useQuery(() => listPatientAppointments(user.id), [user.id]);
+  const write = useMutation((time: number, text: string) => move ? rescheduleAppointment(move, time) : bookAppointment({
+    doctorId, patientId: user.id, patientName: shortName(user.name), start: time, reason: text,
+  }));
   const doctor = details.data;
 
-  const chooseAnotherTime = () => {
-    const note = reason.trim();
+  if (!valid || doctor === null) {
+    return (
+      <SheetBody>
+        <EmptyState tone="blue" title="Kjo orë nuk hapet" text="Kthehu te mjekët dhe zgjidh një orë të lirë." actionLabel="Shfaq mjekët"
+          onAction={() => router.replace('/patient/doctors')} />
+      </SheetBody>
+    );
+  }
+  if (!doctor) {
+    return (
+      <SheetBody>
+        {details.error ? <ErrorState title="Termini nuk u ngarkua" text={details.failure?.message} onRetry={() => void details.retry()} /> : <LoadingRows count={3} leading="avatar" />}
+        <Button label="Mbyll" variant="text" tone="neutral" size="small" onPress={dismiss} />
+      </SheetBody>
+    );
+  }
+  if (booked) return <Booked appointment={booked} doctor={doctor} moved={!!move} />;
+
+  const today = startOfDay();
+  const minutes = doctor.workingHours.slotMinutes;
+  const end = start + minutes * 60_000;
+  const clash = mine.data?.find((a) => a.id !== move && isOpen(a) && a.start < end && endOf(a) > start);
+  const taken = others?.taken === start;
+  const prefix = forOther ? `Për ${name.trim()}` : '';
+
+  const submit = async () => {
+    if (write.pending || taken) return;
+    if (forOther && !name.trim()) return setNameMissing(true);
+    setRefused(undefined);
+    const text = [prefix, reason.trim()].filter(Boolean).join(': ').slice(0, REASON_LENGTH);
+    const result = await write.run(start, text);
+    if (result.ok && result.value.ok) {
+      haptic.success();
+      return setBooked(result.value.appointment);
+    }
+    haptic.error();
+    if (result.ok) {
+      // Somebody was faster. Everything typed stays, and the nearest other times are one tap away.
+      return setOthers({ taken: start, slots: await timesLike(doctorId, start, today).catch(() => []) });
+    }
+    if (result.code === 'not-signed-in') return openLogin('book');
+    setRefused(move && result.code === 'not-allowed'
+      ? { text: 'Ky termin nuk zhvendoset më. Ora ndryshohet deri 2 orë para fillimit.', final: true }
+      : { text: result.message });
+  };
+
+  const allTimes = () => {
     const href = {
       pathname: '/patient/doctor/[id]',
-      params: { id: doctorId, day: String(startOfDay(start)), ...(note ? { reason: note } : {}), ...move },
+      params: {
+        id: doctorId, day: String(startOfDay(start)), ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(forOther && name.trim() ? { who: name.trim() } : {}), ...(move ? { move, from } : {}),
+      },
     } as const;
     if (router.canDismiss()) router.dismissTo(href);
     else router.replace(href);
   };
 
-  const submit = async () => {
-    if (!doctor || submitting.current || error === 'slot-taken' || error === 'not-allowed') return;
-    submitting.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = move?.move ? await rescheduleAppointment(move.move, start) : await bookAppointment({
-        doctorId: doctor.id,
-        patientId: user.id,
-        patientName: shortName(user.name),
-        start,
-        reason: reason.trim(),
-      });
-      if (result.ok) {
-        setBooked(result.appointment);
-        haptic.success();
-      } else {
-        setError(result.reason);
-        haptic.error();
-      }
-    } catch {
-      submitting.current = false;
-      setError('failed');
-      haptic.error();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const showMine = () => {
-    router.dismissAll();
-    router.navigate('/patient/mine');
-  };
-
-  const saveCalendar = async () => {
-    if (!booked || !doctor) return;
-    setCalendarFailed(false);
-    try {
-      const title = `Vizitë: ${doctor.name}`;
-      const location = `${doctor.clinic}, ${doctor.address}, Mitrovicë`;
-      const startDate = new Date(booked.start);
-      const endDate = new Date(booked.start + (booked.minutes ?? 30) * 60_000);
-      const notes = booked.reason ? `Arsyeja: ${booked.reason}` : undefined;
-      if (Platform.OS === 'web') {
-        downloadCalendar({ id: booked.id, title, startDate, endDate, location, notes });
-      } else {
-        await createEventInCalendarAsync({ title, startDate, endDate, location, notes });
-      }
-    } catch {
-      setCalendarFailed(true);
-    }
-  };
-
   return (
     <SheetBody>
-      {!valid || doctor === null ? (
-        <Empty actionVariant="blue" title="Termini nuk mund të hapet" text="Kthehu te mjekët dhe zgjidh një orar të lirë."
-          actionLabel="Shfaq mjekët" onAction={() => router.replace('/patient/doctors')} />
-      ) : details.error && !doctor ? (
-        <ErrorState actionVariant="blue" title="Termini nuk u ngarkua" onRetry={details.refresh} />
-      ) : !doctor ? (
-        <Skeleton />
-      ) : (
-        <>
-          <Title>{booked ? (move ? 'Termini u zhvendos' : 'Termini u caktua') : move ? moveLabel(start) : bookingLabel(start)}</Title>
-          <View>
-            <Muted>{doctor.name}</Muted>
-            <Muted>{doctor.clinic}</Muted>
-            <Muted>{bookingDate(start)} · {hhmm(start)}</Muted>
-            {move ? <Muted>Më parë: {dayLabel(Number(move.from))} · {hhmm(Number(move.from))}</Muted> : null}
-          </View>
-          {booked?.reason || (!booked && initialReason?.trim()) ? (
-            <Muted>Arsyeja: {booked?.reason ?? reason}</Muted>
-          ) : !booked && !move ? (
-            <ReasonInput value={reason} onChangeText={setReason} disabled={busy} />
+      <View>
+        <Title>{whenTitle(start, today)}</Title>
+        <Body>{longDate(start)}, {hhmm(start)} deri {hhmm(end)}</Body>
+        {move && Number(from) > 0 ? <Meta>Zëvendëson terminin e tanishëm, {whenPhrase(Number(from), today)}.</Meta> : null}
+      </View>
+      <DoctorLine doctor={doctor} />
+
+      {others && taken ? (
+        <View style={styles.others}>
+          <Notice tone="error" text={`Ora ${hhmm(others.taken)} sapo u zu nga dikush tjetër.${others.slots.length ? ' Zgjidh një tjetër:' : " Këtë javë s'ka më orë të lirë."}`} />
+          {others.slots.length ? (
+            <SlotRow label={dayWord(others.slots[0], today)} of={doctor.name} slots={others.slots.map((t) => ({ key: t, label: hhmm(t) }))} onSelect={setStart} />
           ) : null}
-          <Muted>Vizita {doctor.price} €, paguhet në ordinancë.</Muted>
-          {booked ? (
-            <>
-              {move ? <Muted>Nëse e kishe në kalendar, fshije orën e vjetër.</Muted> : null}
-              {calendarFailed && <Notice tone="error" text="Kalendari nuk u hap. Provo përsëri ose shtoje terminin me dorë." />}
-              <Button
-                label="Shto në kalendar"
-                variant="ghost"
-                icon={<Icon ios="calendar.badge.plus" md="event_available" size={20} />}
-                onPress={saveCalendar}
-              />
-              <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} />
-            </>
-          ) : error === 'slot-taken' ? (
-            <>
-              <Notice tone="error" text="Ky orar sapo u zu. Zgjidh një orë tjetër." />
-              <Button label="Zgjidh orë tjetër" variant="blue" onPress={chooseAnotherTime} />
-            </>
-          ) : error === 'not-allowed' ? (
-            <>
-              <Notice tone="error" text="Ky termin nuk mund të zhvendoset më. Ora ndryshohet deri 2 orë para fillimit." />
-              <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} />
-            </>
-          ) : (
-            <>
-              {error === 'failed' && <Notice tone="error" text={move ? 'Termini nuk u zhvendos. Provo përsëri.' : 'Termini nuk u caktua. Provo përsëri.'} />}
-              <Button label={busy ? (move ? 'Po zhvendoset' : 'Po caktohet') : move ? moveLabel(start) : bookingLabel(start)} variant="blue" disabled={busy} onPress={submit} />
-            </>
-          )}
+          <Button label={others.slots.length ? 'Shfaq të gjitha orët' : 'Shko te mjeku'} variant="text" tone="blue" size="small" style={styles.start} onPress={allTimes} />
+        </View>
+      ) : null}
+
+      {move ? null : (
+        <>
+          <Segmented accessibilityLabel="Për kë është termini?" values={['Për mua', 'Për dikë tjetër']} index={forOther ? 1 : 0}
+            onChange={(i) => { setForOther(i === 1); setNameMissing(false); }} />
+          {forOther ? (
+            <Field label="Kush vjen te mjeku?" placeholder="Emri dhe mbiemri" value={name} maxLength={NAME_LENGTH} editable={!write.pending} autoCapitalize="words"
+              error={nameMissing ? 'Shkruaj emrin, që mjeku të dijë kë pret.' : undefined} onChangeText={(text) => { setName(text); setNameMissing(false); }} />
+          ) : null}
+          <Field label="Arsyeja (nuk është e detyrueshme)" placeholder="P.sh. kontroll i tensionit" value={reason} editable={!write.pending}
+            maxLength={REASON_LENGTH - (forOther ? NAME_LENGTH + 6 : 0)} onChangeText={setReason} />
         </>
       )}
-      {!booked && <Button label="Anulo" small variant="link" disabled={busy} onPress={dismiss} />}
+
+      {clash ? <Notice tone="warn" text={`Në këtë orë ke edhe një termin: ${clash.doctor.name}, ${hhmm(clash.start)}.`} /> : null}
+      {refused ? <Notice tone="error" text={refused.text} /> : null}
+      <View style={styles.actions}>
+        {refused?.final ? <Button label="Shiko terminet e mia" variant="blue" onPress={showMine} /> : (
+          <Button label={move ? 'Zhvendose terminin' : clash ? 'Caktoje gjithsesi' : 'Cakto terminin'} variant="blue" busy={write.pending}
+            disabled={taken || (!mine.data && !mine.error)} onPress={() => void submit()} />
+        )}
+        <Button label="Mbyll" variant="text" tone="neutral" disabled={write.pending} onPress={dismiss} />
+      </View>
     </SheetBody>
   );
 }
 
-const useStyles = makeStyles((c) => StyleSheet.create({
-  nativeScroll: { flexGrow: 0 },
-  backdrop: { flex: 1, justifyContent: 'flex-end', backgroundColor: `${palettes.dark.paper}66` },
-  webSheet: {
-    width: '100%', maxWidth: 540, maxHeight: '100%', alignSelf: 'center', backgroundColor: c.card,
-    borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: 'hidden',
-  },
-  grabber: { width: 40, height: 5, borderRadius: 3, borderCurve: 'continuous', marginTop: 10, alignSelf: 'center', backgroundColor: c.line },
-}));
+function DoctorLine({ doctor }: { doctor: Doctor }) {
+  return (
+    <Group>
+      <Row leading={<Avatar name={doctor.name} />} title={doctor.name}
+        meta={[`${doctor.clinic}, ${doctor.address}`, doctor.price > 0 && `Vizita ${doctor.price}\u00a0€, paguhet në ordinancë`]} />
+    </Group>
+  );
+}
+
+function Booked({ appointment, doctor, moved }: { appointment: Appointment; doctor: Doctor; moved: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const saveCalendar = async () => {
+    setFailed(false);
+    const event = {
+      title: `Vizitë: ${doctor.name}`,
+      location: `${doctor.clinic}, ${doctor.address}`,
+      startDate: new Date(appointment.start),
+      endDate: new Date(endOf(appointment)),
+      notes: appointment.reason || undefined,
+    };
+    try {
+      if (Platform.OS === 'web') downloadCalendar({ id: appointment.id, ...event });
+      else await createEventInCalendarAsync(event);
+    } catch {
+      setFailed(true);
+    }
+  };
+  return (
+    <SheetBody>
+      <View accessibilityLiveRegion="polite">
+        <Title>{moved ? 'Termini u zhvendos' : 'Termini u caktua'}</Title>
+        <Body>{longDate(appointment.start)}, {hhmm(appointment.start)} deri {hhmm(endOf(appointment))}</Body>
+        {appointment.reason ? <Meta>{appointment.reason}</Meta> : null}
+      </View>
+      <DoctorLine doctor={doctor} />
+      {moved ? <Meta>Nëse e kishe në kalendar, fshije orën e vjetër.</Meta> : null}
+      {failed ? <Notice tone="error" text="Kalendari nuk u hap. Provo përsëri, ose shënoje vetë." /> : null}
+      <ButtonPair>
+        <Button label="Terminet e mia" variant="blue" onPress={showMine} />
+        <Button label="Në kalendar" variant="tonal" accessibilityLabel="Shto terminin në kalendar" onPress={() => void saveCalendar()} />
+      </ButtonPair>
+      <Button label="Mbyll" variant="text" tone="neutral" onPress={dismiss} />
+    </SheetBody>
+  );
+}
+
+const styles = StyleSheet.create({
+  scroll: { flexGrow: 0 },
+  others: { gap: space[12] },
+  start: { alignSelf: 'flex-start' },
+  actions: { gap: space[4] },
+});

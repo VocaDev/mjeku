@@ -16,6 +16,11 @@ export default function PatientLayout() {
       <Stack key={left} screenOptions={options}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="medicine/[id]" options={{ title: '' }} />
+        <Stack.Screen name="medicine/map" options={{ title: 'Harta' }} />
+        <Stack.Screen name="pharmacy/[id]" options={{ title: '' }} />
+        <Stack.Screen name="reminder" options={{ title: 'Kujtesa' }} />
+        <Stack.Screen name="history" options={{ title: 'Të kaluarat' }} />
+        <Stack.Screen name="visit/[id]" options={{ title: '' }} />
         <Stack.Screen name="doctor/[id]" options={{ title: '' }} />
         <Stack.Screen name="reservation/[id]" options={{ title: 'Rezervimi' }} />
         <Stack.Screen name="notifications" options={{ title: 'Njoftimet' }} />

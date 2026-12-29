@@ -10,6 +10,8 @@ export type TestUser = {
   role: Role;
   name: string;
   email: string;
+  /** The person's own number. A doctor's is the one patients call, a pharmacy account's the pharmacy's. */
+  phone?: string;
   /** Pharmacy or doctor record this account manages in the demo data. */
   linkedId?: string;
 };

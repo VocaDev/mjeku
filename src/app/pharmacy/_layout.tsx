@@ -17,15 +17,15 @@ export default function PharmacyLayout() {
   const onKeypad = path === '/pharmacy/stock-keypad';
   return (
     <PharmacyProvider>
-      <View style={{ flex: 1, backgroundColor: c.paper }}>
-        <Stack screenOptions={{ ...options, headerShown: false, animation: reduced ? 'none' : 'default' }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="handover" />
-          <Stack.Screen name="stock-keypad" options={Platform.OS === 'web'
-            ? { presentation: 'transparentModal', contentStyle: { backgroundColor: 'transparent' }, animation: 'none' }
-            : { ...sheet, sheetAllowedDetents: [0.82, 1], animation: reduced ? 'none' : 'default' }} />
-          <Stack.Screen name="stock-history" />
-          <Stack.Screen name="notifications" />
+      <View style={{ flex: 1, backgroundColor: c.page }}>
+        <Stack screenOptions={{ ...options, animation: reduced ? 'none' : 'default' }}>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="handover" options={{ title: 'Dorëzimi' }} />
+          <Stack.Screen name="receive" options={{ title: 'Pranim malli' }} />
+          <Stack.Screen name="stock-history" options={{ title: 'Historiku i stokut' }} />
+          <Stack.Screen name="contact" options={{ title: 'Telefoni dhe orari' }} />
+          <Stack.Screen name="stock-keypad" options={{ ...sheet, animation: reduced ? 'none' : 'default' }} />
+          <Stack.Screen name="notifications" options={{ headerShown: false }} />
         </Stack>
         <View pointerEvents="box-none" style={[styles.toastLayer, onKeypad && styles.aboveKeypad]}>
           <ToastHost bottomOffset={onTabs ? (Platform.OS === 'web' ? 72 : 64) : 0} />

@@ -1,4 +1,6 @@
 // Public data API. Expo inlines the direct environment access at bundle time.
+import * as Linking from 'expo-linking';
+
 import { demoApi } from './demo-api';
 import { createSupabaseApi } from './supabase-api';
 import { getSupabaseClient } from './supabase-client';
@@ -6,7 +8,7 @@ import type { DataSource } from './data-contract';
 
 export const DATA_SOURCE = process.env.EXPO_PUBLIC_DATA_SOURCE === 'supabase' ? 'supabase' : 'demo';
 
-const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient) : demoApi;
+const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient, () => Linking.createURL('/login')) : demoApi;
 
 export const {
   onDataChange,
@@ -100,6 +102,9 @@ export const {
   updatePassword,
   uploadLicense,
   setProfileLocation,
+  openRecoveryLink,
+  updateMyProfile,
+  getLicenseFile,
   restoreSession,
   onSessionChange,
 } = source;
@@ -171,10 +176,15 @@ export type {
   UpdatePasswordResult,
   LicenseUpload,
   UploadLicenseResult,
+  RecoveryResult,
+  ProfileInput,
+  ProfileProblem,
+  UpdateProfileResult,
+  LicenseFile,
   DataErrorCode,
   DataSource,
 } from './data-contract';
-export { ALERT_RADIUS_OPTIONS, DEFAULT_ALERT_RADIUS_KM, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, roundCoordinate, startOfDay, validCoordinates, ANSWER_MS, RESCHEDULE_NOTICE_MS, rxStatus } from './data-contract';
+export { ALERT_RADIUS_OPTIONS, DEFAULT_ALERT_RADIUS_KM, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, roundCoordinate, startOfDay, validCoordinates, validPhone, validLicenseFile, mimeOfName, ANSWER_MS, RESCHEDULE_NOTICE_MS, rxStatus } from './data-contract';
 export { ROLE_LABEL, looksLikeEmail, type Role } from '../config/test-users';
 export { NEWS_SOURCES, SCOPE_LABEL, type NewsItem, type NewsScope } from './news';
 export { useNews } from './useNews';

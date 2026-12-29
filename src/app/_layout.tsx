@@ -11,6 +11,7 @@ import { DATA_SOURCE } from '@/data/api';
 import { supabaseConfigProblem } from '@/data/supabase-client';
 import { PushNotifications } from '@/lib/pushDevice';
 import { useReservationExpiry } from '@/lib/useApi';
+import { ReminderBridge } from '@/lib/useReminders';
 import { useColors, useIsDark } from '@/theme';
 import '@/web.css';
 
@@ -65,6 +66,7 @@ function RootStack() {
   return (
     <>
       <PushNotifications user={user} />
+      <ReminderBridge />
       <Stack screenOptions={{ ...options, headerShown: false }}>
         <Stack.Screen name="index" />
         {/* Open to every role: it ends the session and still shows that the account is gone. */}

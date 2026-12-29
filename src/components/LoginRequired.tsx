@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { openLogin, openRegister, type GateReason } from '@/auth/gate';
-import { Body, Button, Icon, SheetBody, Title } from '@/components/ui';
-import { makeStyles, space, sys, touch, type, useColors } from '@/theme';
+import { Body, Button, SheetBody, Title } from '@/components/ui';
+import { makeStyles, radius, space } from '@/theme';
 
 export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
   reserve: {
@@ -17,7 +17,7 @@ export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
   },
   waitlist: {
     title: 'Hyr që të të njoftojmë',
-    text: 'Të njoftojmë kur te mjeku lirohet një orë. Pas hyrjes të kthejmë këtu.',
+    text: 'Të njoftojmë kur mjeku ka orë të lira. Pas hyrjes të kthejmë këtu.',
   },
   request: {
     title: 'Hyr që të të njoftojmë',
@@ -39,6 +39,10 @@ export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
     title: 'Hyr për të ruajtur barnat',
     text: 'Barnat që i merr çdo muaj i ruan këtu dhe të tregojmë ku ka në stok. Pas hyrjes të kthejmë këtu.',
   },
+  favorite: {
+    title: 'Hyr për të ruajtur barnatoren',
+    text: 'Barnatoret e tua i gjen gjithmonë te “Të miat”. Pas hyrjes të kthejmë këtu.',
+  },
 };
 
 /**
@@ -51,24 +55,14 @@ export function GateCard({ reason, onEmail, onRegister, onDismiss }: {
   onRegister: () => void;
   onDismiss: () => void;
 }) {
-  const c = useColors();
-  const st = useStyles();
   const { title, text } = GATE_COPY[reason];
   return (
     <>
-      <View style={st.lock}>
-        <Icon ios="lock.open" md="lock_open" size={34} color={c.greenText} />
-      </View>
-      <Title style={st.title}>{title}</Title>
-      <Body style={st.copy}>{text}</Body>
-      <View style={st.actions}>
-        <Button label="Hyr me email" variant="green" onPress={onEmail} />
-        <Button label="Krijo llogari" variant="ghost" onPress={onRegister} />
-        <Pressable accessibilityRole="button" onPress={onDismiss}
-          style={({ pressed }) => [st.dismiss, pressed && { opacity: 0.75 }]}>
-          <Text style={st.dismissLabel} maxFontSizeMultiplier={1.4}>Jo tani</Text>
-        </Pressable>
-      </View>
+      <Title>{title}</Title>
+      <Body>{text}</Body>
+      <Button label="Hyr me email" variant="green" onPress={onEmail} />
+      <Button label="Krijo llogari" variant="tonal" onPress={onRegister} />
+      <Button label="Jo tani" variant="text" tone="neutral" onPress={onDismiss} />
     </>
   );
 }
@@ -103,16 +97,10 @@ export function LoginRequired({ reason, sheet }: { reason: GateReason; sheet?: b
 }
 
 const useStyles = makeStyles((c) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: c.paper },
+  screen: { flex: 1, backgroundColor: c.page },
   screenContent: { flexGrow: 1, justifyContent: 'flex-end', paddingTop: space[20] },
   surface: {
-    backgroundColor: c.card, borderTopLeftRadius: 28, borderTopRightRadius: 28,
+    backgroundColor: c.surface, borderTopLeftRadius: radius.sheet, borderTopRightRadius: radius.sheet,
     padding: space[20], gap: space[12],
   },
-  lock: { width: 64, height: 64, borderRadius: 20, borderCurve: 'continuous', backgroundColor: c.greenSoft, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 24, lineHeight: 30 },
-  copy: { color: c.muted },
-  actions: { gap: space[12], marginTop: space[8] },
-  dismiss: { minHeight: touch.min, minWidth: touch.min, alignItems: 'center', justifyContent: 'center', padding: space[8] },
-  dismissLabel: { ...type.body, ...sys.bold, color: c.muted, textAlign: 'center' },
 }));
