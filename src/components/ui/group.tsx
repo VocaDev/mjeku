@@ -74,6 +74,8 @@ export type RowProps = {
   footer?: ReactNode;
   /** The row opens another screen. */
   chevron?: boolean;
+  /** The row folds something out right under it: whether that is open now. Draws an arrow down or up. */
+  expanded?: boolean;
   /** Red title: sign out, cancel, delete. */
   destructive?: boolean;
   disabled?: boolean;
@@ -93,7 +95,7 @@ export type RowProps = {
 };
 
 export function Row({
-  title, meta, status, leading, trailing, action, footer, chevron, destructive, disabled, busy, quiet, dense,
+  title, meta, status, leading, trailing, action, footer, chevron, expanded, destructive, disabled, busy, quiet, dense,
   align = 'center', onPress, onLongPress, accessibilityRole = 'button', accessibilityLabel, accessibilityHint,
 }: RowProps) {
   const c = useColors();
@@ -108,12 +110,12 @@ export function Row({
         {lines.map((line, i) => isText(line) ? <Text key={i} style={st.meta}>{line}</Text> : <View key={i}>{line}</View>)}
         {status ? <View style={st.status}>{status}</View> : null}
       </View>
-      <RowEnd trailing={trailing} chevron={chevron} busy={busy} />
+      <RowEnd trailing={trailing} chevron={chevron} expanded={expanded} busy={busy} />
     </>
   );
   const shape = [st.main, dense && st.dense, lines.length || status ? st.twoLines : null, align === 'top' && st.alignTop];
   const main = onPress || onLongPress ? (
-    <RowPressable style={shape} disabled={disabled || busy} busy={busy} onPress={onPress} onLongPress={onLongPress}
+    <RowPressable style={shape} disabled={disabled || busy} busy={busy} expanded={expanded} onPress={onPress} onLongPress={onLongPress}
       accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint}>
       {content}
     </RowPressable>
@@ -176,7 +178,7 @@ export function ValueRow({ label, value, strong, chevron, busy, disabled, onPres
  * A number that opens its list: "Gati për marrje 4". The quick numbers of a home screen are these, one under the other,
  * never boxes side by side.
  */
-export function CountRow({ label, count, onPress, tone = 'neutral', accessibilityHint }: {
+export function CountRow({ label, count, onPress, tone = 'neutral', expanded, accessibilityHint }: {
   /** What is counted: "Gati për marrje", "Pa stok". */
   label: string;
   count: number;
@@ -184,6 +186,8 @@ export function CountRow({ label, count, onPress, tone = 'neutral', accessibilit
   onPress?: () => void;
   /** `low`: the number asks for something, e.g. medicines without stock. */
   tone?: 'neutral' | 'low';
+  /** The list folds out right under the row instead of opening a screen: whether it is open now. */
+  expanded?: boolean;
   accessibilityHint?: string;
 }) {
   const c = useColors();
@@ -192,13 +196,13 @@ export function CountRow({ label, count, onPress, tone = 'neutral', accessibilit
     <>
       <Text style={[st.countLabel, !count && { color: c.secondary }]}>{label}</Text>
       <Text style={[type.number, { color: !count ? c.secondary : tone === 'low' ? c.amberText : c.ink }]}>{count}</Text>
-      {onPress ? <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} /> : null}
+      {onPress ? <RowArrow expanded={expanded} /> : null}
     </>
   );
   return (
     <RowFrame>
       {onPress ? (
-        <RowPressable style={st.count} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${count}`}
+        <RowPressable style={st.count} expanded={expanded} onPress={onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${count}`}
           accessibilityHint={accessibilityHint}>
           {content}
         </RowPressable>
@@ -267,24 +271,31 @@ function RowFrame({ children }: { children: ReactNode }) {
   return <View style={[styles.frame, { borderColor: c.hairline, backgroundColor: ground }]}>{children}</View>;
 }
 
-function RowEnd({ trailing, chevron, busy }: { trailing?: ReactNode; chevron?: boolean; busy?: boolean }) {
+function RowArrow({ expanded }: { expanded?: boolean }) {
+  const c = useColors();
+  if (expanded === undefined) return <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} />;
+  return <Icon ios={expanded ? 'chevron.up' : 'chevron.down'} md={expanded ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} size={20} color={c.muted} />;
+}
+
+function RowEnd({ trailing, chevron, expanded, busy }: { trailing?: ReactNode; chevron?: boolean; expanded?: boolean; busy?: boolean }) {
   const c = useColors();
   const st = useStyles();
   return (
     <>
       {isText(trailing) ? <Text style={st.trailing}>{trailing}</Text> : trailing ? <View style={st.trailingBox}>{trailing}</View> : null}
       {busy ? <ActivityIndicator size="small" color={c.secondary} /> : null}
-      {chevron && !busy ? <Icon ios="chevron.right" md="chevron_right" size={20} color={c.muted} /> : null}
+      {(chevron || expanded !== undefined) && !busy ? <RowArrow expanded={expanded} /> : null}
     </>
   );
 }
 
-function RowPressable({ children, style, disabled, busy, checked, onPress, onLongPress, ...a11y }: {
+function RowPressable({ children, style, disabled, busy, checked, expanded, onPress, onLongPress, ...a11y }: {
   children: ReactNode;
   style: StyleProp<ViewStyle>;
   disabled?: boolean;
   busy?: boolean;
   checked?: boolean;
+  expanded?: boolean;
   onPress?: () => void;
   onLongPress?: () => void;
   accessibilityRole: AccessibilityRole;
@@ -295,7 +306,7 @@ function RowPressable({ children, style, disabled, busy, checked, onPress, onLon
   const { opacity, ...pressEvents } = useRowHighlight();
   return (
     <Pressable {...a11y} {...pressEvents} onPress={onPress} onLongPress={onLongPress} delayLongPress={350}
-      disabled={disabled} aria-disabled={!!disabled} aria-busy={busy} aria-checked={checked}
+      disabled={disabled} aria-disabled={!!disabled} aria-busy={busy} aria-checked={checked} aria-expanded={expanded}
       android_ripple={{ color: c.hairline, foreground: true }} style={style}>
       <RowHighlight opacity={opacity} />
       {children}

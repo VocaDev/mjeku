@@ -1,69 +1,56 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Field } from '@/components/Field';
 import { showToast } from '@/components/Toast';
-import { Body, Button, Notice } from '@/components/ui';
+import { Body, Button, ButtonPair, Notice } from '@/components/ui';
 import { cancelAppointmentByDoctor, type Appointment } from '@/data/api';
 import { haptic } from '@/lib/haptics';
+import { useMutation } from '@/lib/useApi';
+import { space } from '@/theme';
 
-/** The doctor cancels an upcoming appointment: a button that opens the reason and the confirmation. */
-export function CancelVisit({ appointment, onChanged }: { appointment: Appointment; onChanged: () => Promise<void> }) {
+/** The doctor cancels an upcoming visit: a button that folds out the reason and the confirmation. */
+export function CancelVisit({ appointment, onCancelled }: { appointment: Appointment; onCancelled: () => void }) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState('');
   const [missing, setMissing] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const sending = useRef(false);
+  const cancel = useMutation(cancelAppointmentByDoctor);
 
   if (!open) {
-    return <Button label="Anulo terminin" variant="danger" small onPress={() => { haptic.warning(); setOpen(true); }} />;
+    return <Button label="Anulo terminin" variant="destructive" style={styles.open} onPress={() => { haptic.warning(); setOpen(true); }} />;
   }
 
   async function send() {
-    if (sending.current) return;
-    if (!reason.trim()) {
-      setMissing(true);
-      return;
-    }
-    sending.current = true;
-    setBusy(true);
+    if (cancel.pending) return;
+    if (!reason.trim()) return setMissing(true);
     setError('');
-    try {
-      if (await cancelAppointmentByDoctor(appointment.id, reason.trim()) === 'ok') {
-        haptic.success();
-        showToast({ message: appointment.patientName + ' · Termini u anulua' });
-      } else {
-        haptic.error();
-        setError('Termini ka ndryshuar ose ka nisur, prandaj nuk u anulua.');
-      }
-      await onChanged();
-    } catch {
-      haptic.error();
-      setError('Termini nuk u anulua. Kontrollo lidhjen dhe provo përsëri.');
-    } finally {
-      sending.current = false;
-      setBusy(false);
+    const result = await cancel.run(appointment.id, reason.trim());
+    if (result.ok) {
+      haptic.success();
+      showToast({ message: `Termini u anulua. ${appointment.patientName} u njoftua.` });
+      return onCancelled();
     }
+    haptic.error();
+    setError(result.code === 'not-allowed' ? 'Termini ka ndryshuar ose ka nisur, prandaj nuk u anulua.' : result.message);
   }
 
   return (
     <View style={styles.form}>
-      <Body>Ta anulosh terminin? Ora lirohet dhe pacienti e merr arsyen si njoftim.</Body>
-      <Field label="Arsyeja për pacientin" placeholder="P.sh. mungoj për urgjencë" value={reason} maxLength={120}
-        editable={!busy} error={missing ? 'Shkruaj një arsye të shkurtër.' : undefined}
+      <Body>Ora lirohet dhe pacienti e merr arsyen si njoftim.</Body>
+      <Field label="Arsyeja për pacientin" placeholder="P.sh. mungoj për urgjencë" value={reason} maxLength={120} autoFocus
+        editable={!cancel.pending} error={missing ? 'Shkruaj një arsye të shkurtër.' : undefined}
         onChangeText={(text) => { setReason(text); setMissing(false); }} />
       {error ? <Notice tone="error" text={error} /> : null}
-      <View style={styles.actions}>
-        <Button label="Po, anuloje" variant="danger" small style={styles.action} disabled={busy} onPress={() => void send()} />
-        <Button label="Jo" variant="ghost" small style={styles.action} disabled={busy} onPress={() => { setOpen(false); setError(''); setMissing(false); }} />
-      </View>
+      <ButtonPair>
+        <Button label="Anulo terminin" variant="destructive" busy={cancel.pending} onPress={() => void send()} />
+        <Button label="Mos e anulo" variant="tonal" disabled={cancel.pending} onPress={() => { setOpen(false); setError(''); setMissing(false); }} />
+      </ButtonPair>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  form: { gap: 12 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  action: { flexBasis: 104, flexGrow: 1 },
+  open: { alignSelf: 'center', marginTop: space[24] },
+  form: { gap: space[16], marginTop: space[24] },
 });
