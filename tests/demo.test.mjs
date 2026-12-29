@@ -178,3 +178,66 @@ test('the waiting list hears when the doctor opens hours, once', () => {
   demo.removeTimeOff(off.id);
   assert.equal(told(), 1);
 });
+
+test('opened hours are told at most every 6 hours', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const hours = doctor.workingHours;
+  const told = () => demo.getState().notifications.filter((n) => n.recipientId === 't-often' && n.title === 'Ka orë të lira').length;
+  const closed = { slotMinutes: 30, days: Array(7).fill(null) };
+  const now = Date.now();
+  const reopen = (minutes) => {
+    demo.setWorkingHours(doctor.id, closed, now + minutes * MIN);
+    demo.setWorkingHours(doctor.id, { slotMinutes: 30, days: Array(7).fill({ from: 540, to: 960 }) }, now + minutes * MIN);
+  };
+  demo.setWorkingHours(doctor.id, closed);
+  assert.equal(demo.joinWaitlist(doctor.id, 't-often'), true);
+  reopen(0);
+  reopen(5);
+  assert.equal(told(), 1);
+  // Joining again does not start the 6 hours over.
+  assert.equal(demo.joinWaitlist(doctor.id, 't-often'), true);
+  reopen(359);
+  assert.equal(told(), 1);
+  reopen(360);
+  assert.equal(told(), 2);
+  demo.leaveWaitlist(doctor.id, 't-often');
+  demo.setWorkingHours(doctor.id, hours);
+});
+
+test('an hour the doctor cancelled does not count as open for the waiting list', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const hours = doctor.workingHours;
+  const told = () => demo.getState().notifications.filter((n) => n.recipientId === 't-away' && n.title === 'Ka orë të lira').length;
+  const day = new Date();
+  day.setDate(day.getDate() + 3);
+  day.setHours(0, 0, 0, 0);
+  // One hour a week, booked, then cancelled by the doctor.
+  const only = (to) => ({ slotMinutes: 30, days: Array.from({ length: 7 }, (_, i) => (i === day.getDay() ? { from: 1200, to } : null)) });
+  demo.setWorkingHours(doctor.id, only(1230));
+  const [start] = demo.freeSlots(demo.getState(), doctor.id, day.getTime());
+  const booked = demo.bookAppointment({ doctorId: doctor.id, patientId: 't-gone', patientName: 'Provë Prova', start, reason: '' });
+  assert.ok(booked.ok);
+  assert.equal(demo.joinWaitlist(doctor.id, 't-away'), true);
+  assert.equal(demo.cancelAppointmentByDoctor(booked.appointment.id, 'Jam në trajnim'), true);
+  demo.setWorkingHours(doctor.id, only(1230));
+  assert.equal(told(), 0);
+  // The doctor counted as full, so one more hour is news, and it is the hour in the notice.
+  demo.setWorkingHours(doctor.id, only(1260));
+  assert.equal(told(), 1);
+  assert.match(demo.getState().notifications.find((n) => n.recipientId === 't-away').body, /20:30/);
+  demo.leaveWaitlist(doctor.id, 't-away');
+  demo.setWorkingHours(doctor.id, hours);
+});
+
+test('whoever gives an hour up while on the list counts as told', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const today = new Date().setHours(12, 0, 0, 0);
+  const [start] = Array.from({ length: 14 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, new Date(today + (i + 1) * 24 * 60 * MIN).setHours(0, 0, 0, 0))).flat();
+  const booked = demo.bookAppointment({ doctorId: doctor.id, patientId: 't-gives', patientName: 'Provë Prova', start, reason: '' });
+  assert.ok(booked.ok);
+  assert.equal(demo.joinWaitlist(doctor.id, 't-gives'), true);
+  assert.equal(demo.setAppointmentStatus(booked.appointment.id, 'cancelled'), true);
+  assert.equal(demo.getState().notifications.some((n) => n.recipientId === 't-gives' && n.title === 'U lirua një orë'), false);
+  assert.ok(demo.waiting(doctor.id).find((w) => w.patientId === 't-gives').notifiedAt);
+  demo.leaveWaitlist(doctor.id, 't-gives');
+});

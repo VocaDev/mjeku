@@ -51,6 +51,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 22. `20261228000100_waitlist_doctor_cancel.sql`
 23. `20261229000100_suspended_licences.sql`
 24. `20261229000200_waitlist_openings.sql`
+25. `20261230000100_waitlist_notice_limits.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 

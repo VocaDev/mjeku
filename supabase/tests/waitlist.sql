@@ -117,7 +117,8 @@ begin
       app_private.appointment_when(app_private.from_ms(pg_temp.slot('s1'))) || '. E merr ai që e cakton i pari.' then
     raise exception 'wrong notification: %', to_jsonb(v_n);
   end if;
-  if (select count(*) from public.waitlist where doctor_id = pg_temp.id_of('A') and notified_at is not null) <> 2 then
+  -- The two who were told, and the patient who gave the slot up: that one knows.
+  if (select count(*) from public.waitlist where doctor_id = pg_temp.id_of('A') and notified_at is not null) <> 3 then
     raise exception 'notified_at was not stored';
   end if;
 end;
