@@ -1,6 +1,6 @@
 // The patient's "Njoftimet" on Profile: the phone's permission, and the alerts for saved medicines. The alerts are OFF
 // until the patient turns them on; turning them on also asks the phone for permission (once). The per-medicine switches
-// in "Të ruajturat" only count while this one is on.
+// in "Barnat e mia" only count while this one is on.
 import { useRef, useState } from 'react';
 
 import { PhoneNotificationsRow, useAlertPermission } from '@/components/NotificationSettings';
@@ -48,10 +48,10 @@ export function StockAlertsSettings() {
   return (
     <Section title="Njoftimet">
       <Group>
-        <PhoneNotificationsRow permission={permission} what="Rezervimet, terminet dhe barnat e ruajtura" onChange={setPermission} />
+        <PhoneNotificationsRow permission={permission} what="Rezervimet, terminet dhe barnat e mia" onChange={setPermission} />
         <SwitchRow
-          title="Barnat e ruajtura"
-          meta="Kur një bar i ruajtur ka në stok afër teje"
+          title="Barnat e mia"
+          meta="Kur një bar që e ke ruajtur vjen në një barnatore afër teje"
           value={settings.enabled}
           disabled={!loaded}
           onChange={(next) => void toggle(next)}
