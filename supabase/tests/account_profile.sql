@@ -43,7 +43,9 @@ begin
     or public.get_my_profile()->>'phone' is distinct from '+383 44 000 000' then
     raise exception 'patient profile not saved';
   end if;
-  if public.update_my_profile('Arbër Hoxha', '') is distinct from 'ok' or public.get_my_profile() ? 'phone' then
+  -- Written and read in two statements: inside one, get_my_profile() still sees the profile from before the change.
+  if public.update_my_profile('Arbër Hoxha', '') is distinct from 'ok' then raise exception 'removing the phone was refused'; end if;
+  if public.get_my_profile() ? 'phone' then
     raise exception 'the phone could not be removed';
   end if;
   if public.license_file('pharmacy', current_setting('mjeku_test.ph')::uuid) is not null then
@@ -67,8 +69,8 @@ begin
   if public.update_my_profile('Dr. Tjetër Emër', '028 333 333') is distinct from 'not-allowed' then
     raise exception 'a doctor renamed a verified profile';
   end if;
-  if public.update_my_profile('Dr. Profil Prova', '028 333 333') is distinct from 'ok'
-    or public.get_my_profile()->>'phone' is distinct from '028 333 333' then
+  if public.update_my_profile('Dr. Profil Prova', '028 333 333') is distinct from 'ok' then raise exception 'the doctor phone was refused'; end if;
+  if public.get_my_profile()->>'phone' is distinct from '028 333 333' then
     raise exception 'doctor phone not saved';
   end if;
   if public.license_file('doctor', current_setting('mjeku_test.doc')::uuid) is not null then
