@@ -4,12 +4,13 @@
 // - nothing is lost when the app is left: what still waits is written then.
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
 import { requestKey, reservationKey, stockKey, stockUnsure, together } from '@/components/pharmacy/logic';
 import { flushToasts, showToast } from '@/components/Toast';
 import { FormIcon, formLabel, Meta } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import {
   adjustStock, answerRequest, cancelReservation, confirmReservation, findMedicineByBarcode, getReservation,
   getStock, handOverReservation, listPharmacyRequests, listPharmacyReservations, rejectReservation, setStock,

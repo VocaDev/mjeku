@@ -2,17 +2,18 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { usePatient } from '@/auth/AuthContext';
 import { useAccountScreen } from '@/auth/gate';
 import { FavoriteDoctor, priceLabel, type MoveParams } from '@/components/doctors/booking';
 import { bookingDays, dayPhrase, longDate, whenTitle } from '@/components/doctors/dates';
-import { stillFree } from '@/components/doctors/day';
+import { stillAt, stillFree } from '@/components/doctors/day';
 import { Waitlist } from '@/components/doctors/waitlist';
 import { headerBack } from '@/components/nav';
 import {
   Avatar, Button, dayItem, DayStrip, distanceLabel, EmptyState, ErrorState, Group, LoadingRows, Meta, NowBlock, OfflineNote, Row, Screen,
   Section, SlotGrid, Title, ValueRow,
 } from '@/components/ui';
-import { getDoctor, listFreeSlots, startOfDay } from '@/data/api';
+import { getDoctor, listFreeSlots, listPatientAppointments, startOfDay } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { distanceKm } from '@/lib/location';
 import { call, directions } from '@/lib/native';
@@ -37,7 +38,10 @@ function DoctorScreen({ id, day: dayParam, reason, who, move, from }: Params) {
   const now = useNow();
   const today = startOfDay(now);
   const [picked, setPicked] = useState(Number(dayParam));
+  const patientId = usePatient()?.id;
   const moving = move && Number(from) > 0 ? { move, from } : undefined;
+  // Back in the browser after the move: the old time on this page is no longer true, and it must not be moved again.
+  const own = useQuery(async () => (move && patientId ? stillAt(await listPatientAppointments(patientId), { move, from }) : true), [move, from, patientId]);
 
   const details = useQuery(() => getDoctor(id), [id]);
   const times = useQuery(async () => ({
@@ -79,7 +83,10 @@ function DoctorScreen({ id, day: dayParam, reason, who, move, from }: Params) {
         details.error ? <ErrorState title="Mjeku nuk u ngarkua" text={details.failure?.message} onRetry={() => void Promise.all([details.retry(), times.retry()])} /> : <LoadingRows leading="avatar" />
       ) : doctor === null ? (
         <EmptyState tone="blue" title="Mjeku nuk u gjet" text="Ndoshta nuk pranon më termine këtu." actionLabel="Shfaq mjekët" onAction={() => router.replace('/patient/doctors')} />
-      ) : (
+      ) : moving && own.data === false ? (
+        <EmptyState tone="blue" title="Ora ka ndryshuar tashmë" text="Terminin e gjen me orën e re te terminet e tua."
+          actionLabel="Shiko terminin" onAction={() => router.dismissTo({ pathname: '/patient/visit/[id]', params: { id: moving.move } })} />
+      ) : moving && own.data === undefined && !own.error ? <LoadingRows leading="avatar" /> : (
         <>
           <View style={styles.head}>
             <Avatar name={doctor.name} size={72} />

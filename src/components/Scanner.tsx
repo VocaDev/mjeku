@@ -155,7 +155,7 @@ function Camera({ mode, done, message, busy, onText, onType, onClose }: {
       )}
       <View style={[styles.bottom, { paddingBottom: insets.bottom + space[20] }]}>
         {done && !message ? <StatusText tone="ok" label={done} /> : null}
-        <Title>{denied ? 'Kamera është e fikur për Mjekun' : copy.title}</Title>
+        <Title>{denied ? 'Kamera është e fikur për aplikacionin' : copy.title}</Title>
         {message ? <Notice tone="warn" text={message} /> : (
           <Body>{busy ? 'Po kontrollohet…' : denied ? 'Lejoje kamerën, ose vazhdo pa të.' : copy.hint}</Body>
         )}

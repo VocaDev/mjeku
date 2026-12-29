@@ -13,7 +13,7 @@ import { pharmacyLine, pharmacyNow } from '@/components/patient/words';
 import { MyMedicine } from '@/components/SavedMedicines';
 import {
   Body, Button, ButtonPair, distanceLabel, EmptyState, ErrorState, formLabel, Group, HeaderAction, LoadingRows, Meta, Notice,
-  NowBlock, Row, rxLabel, Screen, Section, StatusText, Title,
+  NowBlock, Row, rxLabel, Screen, Section, StatusText, Title, TITLE, useWordFit,
 } from '@/components/ui';
 import {
   broadcastRequest, closeRequest, getMedicine, getPharmacy, listPatientRequests, pharmaciesWithMedicine, rxStatus,
@@ -101,18 +101,23 @@ function MedicinePage({ id }: { id: string }) {
 
 // ---------- the medicine ----------
 
+const PACK = 104;
+const PACK_SMALL = 64;
+
 function Heading({ medicine }: { medicine: Medicine }) {
   const rx = rxStatus(medicine) === 'yes' ? 'Me recetë. Merre me vete.' : rxLabel(medicine);
+  // A long name on a narrow phone, or with large text: the picture gives way first, then the letters.
+  const pack = useWordFit(medicine.name, TITLE, PACK + space[12]).fits ? PACK : PACK_SMALL;
   return (
     <View style={styles.heading}>
       <View style={styles.words}>
-        <Title>{medicine.name}</Title>
+        <Title beside={pack + space[12]}>{medicine.name}</Title>
         <Body>{[medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', ')}</Body>
         <Meta>{rx}</Meta>
         <Button label="Rreth barit" variant="text" size="small" style={styles.about}
           onPress={() => router.push({ pathname: '/patient/medicine-info', params: { id: medicine.id, from: 'medicine' } })} />
       </View>
-      <MedicinePack name={medicine.name} strength={medicine.strength} form={medicine.form} imageUrl={medicine.imageUrl} width={104} />
+      <MedicinePack name={medicine.name} strength={medicine.strength} form={medicine.form} imageUrl={medicine.imageUrl} width={pack} />
     </View>
   );
 }

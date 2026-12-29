@@ -5,8 +5,9 @@ import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
+import { HeaderBack } from '@/components/nav';
 import {
-  Button, EmptyState, ErrorState, Group, HeaderAction, LoadingRows, Notice, OfflineNote, Row, Screen, Section, StatusText,
+  Button, EmptyState, ErrorState, Group, LoadingRows, Notice, OfflineNote, Row, Screen, Section, StatusText,
 } from '@/components/ui';
 import {
   listNotifications, markAllNotificationsRead, markNotificationRead, recipientOf, startOfDay,
@@ -35,7 +36,7 @@ export function NotificationsHeader({ role }: { role: User['role'] }) {
     headerShown: true,
     title: 'Njoftimet',
     headerBackVisible: false,
-    headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Kthehu" onPress={back} />,
+    headerLeft: () => <HeaderBack accessibilityLabel="Kthehu" onPress={back} />,
   }} />;
 }
 

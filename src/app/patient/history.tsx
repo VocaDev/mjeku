@@ -1,6 +1,7 @@
 // What is over: reservations and appointments, newest first. A medicine opens its page, to reserve it again.
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
+import { cancelledText, isAhead } from '@/components/doctors/day';
 import { openTicket } from '@/components/patient/focus';
 import { Offline, PageHeader } from '@/components/patient/parts';
 import { AppointmentStatusText, ReservationStatusText } from '@/components/status';
@@ -23,7 +24,7 @@ function History({ patientId }: { patientId: string }) {
     return { reservations: reservations.filter((r) => !isOpenReservation(r)), visits };
   }, [patientId]);
   const { refreshing, onRefresh } = useRefresh(refresh);
-  const visits = (data?.visits ?? []).filter((visit) => visit.status !== 'booked' || visit.start <= now).reverse();
+  const visits = (data?.visits ?? []).filter((visit) => !isAhead(visit, now)).reverse();
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <PageHeader title="Të kaluarat" />
@@ -46,8 +47,8 @@ function History({ patientId }: { patientId: string }) {
             <Section title="Vizitat">
               <Group>
                 {visits.map((visit) => (
-                  <Row key={visit.id} title={`${dayLabel(visit.start)}, ${hhmm(visit.start)}`} meta={[visit.doctor.name, visit.doctor.clinic]}
-                    status={<AppointmentStatusText status={visit.status} />} />
+                  <Row key={visit.id} title={`${dayLabel(visit.start)}, ${hhmm(visit.start)}`} meta={[visit.doctor.name, visit.status === 'cancelled' ? cancelledText(visit) : visit.doctor.clinic]}
+                    status={<AppointmentStatusText status={visit.status} cancelledBy={visit.cancelledBy} />} />
                 ))}
               </Group>
             </Section>

@@ -61,7 +61,7 @@ export default function AdminHome() {
         <>
           {error ? <OfflineNote onRetry={onRefresh} /> : null}
           {oldest ? null : <Meta>Asnjë kërkesë nuk pret vendim.</Meta>}
-          <Section title="Sot në Mjeku" footnote={<Footnote>Vetëm numra, pa të dhëna të pacientëve.</Footnote>}>
+          <Section title="Sot në aplikacion" footnote={<Footnote>Vetëm numra, pa të dhëna të pacientëve.</Footnote>}>
             <Group>
               <CountRow label="Barnatore aktive" count={summary?.activePharmacies ?? 0} />
               <CountRow label="Mjekë aktivë" count={summary?.activeDoctors ?? 0} />

@@ -1,7 +1,7 @@
 // A reminder for a saved medicine: which hours, which days, and the person's own words. It lives on this phone.
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { Field } from '@/components/Field';
@@ -11,6 +11,7 @@ import { TimeField } from '@/components/TimeField';
 import {
   Body, Button, ButtonPair, EmptyState, ErrorState, Footnote, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, Row, Screen, Section, SwitchRow, Title,
 } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import { getMedicine } from '@/data/api';
 import { alertPermission, openAlertSettings, type AlertPermissionState } from '@/lib/alertPush';
 import { haptic } from '@/lib/haptics';
@@ -157,14 +158,14 @@ function ReminderForm({ patientId, medId, old }: { patientId: string; medId: str
       <Section title="Çfarë të të shkruajmë?">
         <View style={styles.note}>
           <Field label="Shënimi yt (mund ta lësh bosh)" placeholder="P.sh. pas mëngjesit" value={note} maxLength={NOTE_MAX} onChangeText={setNote} />
-          <Footnote>Merre barin siç të ka thënë mjeku ose farmacisti. Mjeku nuk jep këshilla për sasinë.</Footnote>
+          <Footnote>Merre barin siç të ka thënë mjeku ose farmacisti. Aplikacioni nuk jep këshilla për sasinë.</Footnote>
         </View>
       </Section>
 
       {!REMINDERS_WORK ? (
         <Notice tone="warn" text="Kujtesat bien vetëm në aplikacionin e telefonit, jo në shfletues." />
       ) : permission && permission.status !== 'granted' && !canAskForAlerts(permission) ? (
-        <Notice tone="warn" text="Telefoni i ka të fikura njoftimet për Mjekun, prandaj kujtesa nuk bie. Lejoji te Cilësimet." actionLabel="Hap Cilësimet" onAction={openAlertSettings} />
+        <Notice tone="warn" text="Telefoni i ka të fikura njoftimet për aplikacionin, prandaj kujtesa nuk bie. Lejoji te Cilësimet." actionLabel="Hap Cilësimet" onAction={openAlertSettings} />
       ) : permission && permission.status !== 'granted' ? (
         <Meta>Kur ta ruash, telefoni të pyet a i lejon njoftimet. Pa to kujtesa nuk bie.</Meta>
       ) : null}

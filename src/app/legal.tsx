@@ -18,7 +18,7 @@ const PARTS: { title: string; sections: [heading: string, toWrite: string][] }[]
   {
     title: 'Kushtet',
     sections: [
-      ['Çfarë është Mjeku', 'përshkrimi i shërbimit dhe kufijtë e tij (nuk jep këshillë mjekësore).'],
+      ['Çfarë është aplikacioni', 'përshkrimi i shërbimit dhe kufijtë e tij (nuk jep këshillë mjekësore).'],
       ['Rezervimet dhe terminet', 'rregullat e anulimit dhe të mosardhjes.'],
       ['Barnatoret dhe mjekët', 'kushtet e verifikimit, të pezullimit dhe përgjegjësitë.'],
       ['Kontakti', 'kush e mban aplikacionin dhe si kontaktohet.'],

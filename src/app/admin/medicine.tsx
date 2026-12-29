@@ -5,9 +5,10 @@ import { StyleSheet, View } from 'react-native';
 
 import { ChoiceRow } from '@/components/admin/ChoiceRow';
 import { Field } from '@/components/Field';
+import { HeaderBack } from '@/components/nav';
 import { showToast } from '@/components/Toast';
 import {
-  Body, Button, EmptyState, ErrorState, Footnote, FormIcon, formLabel, Group, HeaderAction, LoadingRows, Meta, Notice,
+  Body, Button, EmptyState, ErrorState, Footnote, FormIcon, formLabel, Group, LoadingRows, Meta, Notice,
   Screen, Section, Title,
 } from '@/components/ui';
 import {
@@ -29,7 +30,7 @@ export default function MedicineScreen() {
         headerShown: true,
         title: '',
         headerBackVisible: false,
-        headerLeft: () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} label="Barnat" onPress={leave} />,
+        headerLeft: () => <HeaderBack label="Barnat" onPress={leave} />,
       }} />
       <Loaded id={id} />
     </>

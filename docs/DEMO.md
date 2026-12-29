@@ -4,7 +4,7 @@ Pa `EXPO_PUBLIC_DATA_SOURCE=supabase` aplikacioni punon me të dhëna demo. Ruhe
 
 ## Llogaritë
 
-Një për rol: `pacienti@mjeku.test`, `barnatorja@mjeku.test`, `mjeku@mjeku.test` dhe `admin@mjeku.test`. Te hyrja, **Plotëso llogarinë test** i shkruan vetë. Vlerat janë te `src/config/test-users.ts`.
+Një për rol: `pacienti@mjeku.test`, `barnatorja@mjeku.test`, `mjeku@mjeku.test` dhe `admin@mjeku.test`. Te **Hyr me email**, butoni **Plotëso llogarinë test** e shkruan vetë atë të pacientit. Për rolet e tjera: Profili → **Jam barnatore, mjek ose admin**, ku një prekje hyn menjëherë. Vlerat janë te `src/config/test-users.ts`.
 
 ## Barkodet
 

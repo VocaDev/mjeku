@@ -40,6 +40,12 @@ export function openLogin(reason?: GateReason, next?: Href) {
   router.push({ pathname: '/login', params: reason ? { reason } : {} });
 }
 
+/** "Hyr me email" on a card that has already said why (`GateCard`): straight to the form, not to the same card again. */
+export function openLoginForm(reason: GateReason) {
+  pending = null;
+  router.push({ pathname: '/login', params: { reason, form: '1' } });
+}
+
 export function openRegister() {
   pending = null;
   router.push('/register');

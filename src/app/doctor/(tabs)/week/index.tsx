@@ -10,7 +10,7 @@ import { usePendingKeys } from '@/components/Toast';
 import { TopTitle } from '@/components/nav';
 import { ErrorState, Group, HeaderAction, LoadingRows, OfflineNote, Row, Screen, StatusText } from '@/components/ui';
 import { getWorkingHours, listDoctorAppointments, listFreeSlots, listTimeOff, startOfDay } from '@/data/api';
-import { dayLabel, hhmm, minutesLabel } from '@/lib/format';
+import { dayLabel, freeCount, hhmm, minutesLabel } from '@/lib/format';
 import { useOnline, useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
@@ -88,7 +88,7 @@ export default function DoctorWeek() {
             const off = allDay || !shift;
             const title = visits.length ? visitCount(visits.length) : off ? (allDay ? 'E mbyllur' : 'Pushim') : 'Asnjë vizitë';
             const meta = off ? (visits.length ? (allDay ? 'E mbyllur' : 'Pushim') : allDay ? closed[0]?.note : undefined)
-              : day < today ? undefined : free ? `${free} të lira` : 'Plot';
+              : day < today ? undefined : free ? freeCount(free) : 'Plot';
             const shut = allDay ? '' : closed.map((o) => `E mbyllur ${hhmm(o.from)} deri ${hhmm(o.to)}`).join(', ');
             return (
               <Row key={day} chevron
@@ -155,7 +155,7 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   arrows: { flexDirection: 'row', marginRight: -space[12] },
   date: { width: 38, alignItems: 'center' },
   weekday: { ...type.footnote, color: c.secondary },
-  number: { ...sys.bold, fontSize: 19, lineHeight: 24, fontVariant: ['tabular-nums'], color: c.ink },
+  number: { ...sys.bold, fontSize: 19, lineHeight: 24, color: c.ink },
   today: { color: c.blueText },
   head: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: space[12] },
   count: { ...type.rowTitle, color: c.ink },
@@ -173,6 +173,6 @@ const useStyles = makeStyles((c) => StyleSheet.create({
   over: { backgroundColor: c.field, opacity: 0.55 },
   legend: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6, paddingTop: space[8] },
   key: { width: 14, height: 14, borderRadius: 3 },
-  legendText: { ...type.footnote, color: c.muted, fontVariant: ['tabular-nums'] },
+  legendText: { ...type.footnote, color: c.muted },
   legendWord: { ...type.footnote, color: c.muted, marginRight: space[12] },
 }));

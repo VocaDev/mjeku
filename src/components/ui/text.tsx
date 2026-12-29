@@ -2,6 +2,10 @@ import { type ReactNode } from 'react';
 import { StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { makeStyles, space, sys, type } from '@/theme';
+import { useWordFit } from './fit';
+
+/** For `useWordFit`. */
+export const TITLE = { fontSize: type.title.fontSize, maxScale: 1.3 };
 
 type TextProps = { children: ReactNode; style?: StyleProp<TextStyle> };
 
@@ -9,10 +13,14 @@ type TextProps = { children: ReactNode; style?: StyleProp<TextStyle> };
 export const SCREEN_GAP = 10;
 
 /** 30 semibold: the title of a sheet or a pushed screen. A tab's root uses `TopTitle` (nav.tsx) instead. */
-export function Title({ children, style }: TextProps) {
+export function Title({ children, style, beside }: TextProps & {
+  /** The width of what stands next to it, with the gap. */
+  beside?: number;
+}) {
   const st = useStyles();
+  const fit = useWordFit(typeof children === 'string' ? children : '', TITLE, beside);
   return (
-    <Text style={[st.title, style]} maxFontSizeMultiplier={1.3} accessibilityRole="header">
+    <Text style={[st.title, fit.style, style]} maxFontSizeMultiplier={TITLE.maxScale} accessibilityRole="header">
       {children}
     </Text>
   );
