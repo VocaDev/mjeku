@@ -42,11 +42,12 @@ function ChooseMedicine() {
     async () => (await Promise.all(saved.items.map((item) => getMedicine(item.medId)))).filter((medicine) => medicine !== null),
     [saved.items.map((item) => item.medId).join()],
   );
+  const problem = saved.failure ?? failure;
   return (
     <Screen>
       <PageHeader title="Kujtesë e re" />
       <Title>Për cilin bar?</Title>
-      {!data || !saved.loaded ? (failure ? <ErrorState text={failure.message} onRetry={() => void retry()} /> : <LoadingRows leading="thumb" />) : data.length ? (
+      {!data || !saved.loaded ? (problem ? <ErrorState text={problem.message} onRetry={() => void Promise.all([saved.refresh(), retry()])} /> : <LoadingRows leading="thumb" />) : data.length ? (
         <Group>
           {data.map((medicine) => (
             <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`} meta={formLabel(medicine.form)}
@@ -133,20 +134,15 @@ function ReminderForm({ patientId, medId, old }: { patientId: string; medId: str
       <Group><Row leading={<FormIcon form={medicine.form} />} title={medicine.name} meta={formLabel(medicine.form)} /></Group>
 
       <Section title="Në cilat orë?">
-        <Group>
-          {times.map((time, index) => (
-            <Row key={index} title={`Ora ${index + 1}`}
-              action={(
-                <View style={styles.time}>
-                  <TimeField label={`Ora ${index + 1}`} value={time} onChange={(next) => setTimes(times.map((t, i) => (i === index ? next : t)))} />
-                  {times.length > 1 ? (
-                    <Button label="Hiqe" variant="text" tone="neutral" size="small" accessibilityLabel={`Hiqe orën ${time}`}
-                      onPress={() => setTimes(times.filter((_, i) => i !== index))} />
-                  ) : null}
-                </View>
-              )} />
-          ))}
-        </Group>
+        {times.map((time, index) => (
+          <View key={index} style={styles.time}>
+            <TimeField label={`Ora ${index + 1}`} value={time} onChange={(next) => setTimes(times.map((t, i) => (i === index ? next : t)))} />
+            {times.length > 1 ? (
+              <Button label="Hiqe" variant="text" tone="neutral" size="small" accessibilityLabel={`Hiqe orën ${time}`}
+                onPress={() => setTimes(times.filter((_, i) => i !== index))} />
+            ) : null}
+          </View>
+        ))}
         {times.length < MAX_TIMES ? (
           <Button label="Shto një orë" variant="text" size="small" style={styles.start} onPress={() => setTimes([...times, nextTime(times)])} />
         ) : null}
@@ -216,7 +212,7 @@ function Days({ selected, onChange }: { selected: number[]; onChange: (next: num
 }
 
 const styles = StyleSheet.create({
-  time: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
+  time: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: space[8] },
   start: { alignSelf: 'flex-start' },
   note: { gap: space[8], marginTop: space[4] },
   question: { gap: space[12] },

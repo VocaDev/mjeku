@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { openMedicinePage } from '@/components/patient/focus';
+import { WhoHasIt } from '@/components/patient/parts';
 import { pharmacyNow } from '@/components/patient/words';
 import { SaveButton } from '@/components/SaveButton';
 import { distanceLabel, ErrorState, FormIcon, Group, LoadingRows, Meta, Notice, Row, Section, StatusText, SwitchRow } from '@/components/ui';
@@ -39,7 +40,7 @@ export function SavedMedicinesSection({ items }: { items: SavedMedicine[] }) {
                 onPress={() => openMedicinePage(medicine.id)}
                 meta={nearest ? `${nearest.pharmacy.name}, ${distanceLabel(distanceKm(coords, nearest.pharmacy))}` : undefined}
                 status={nearest ? <StatusText tone="ok" icon={null} label="Ka në stok" />
-                  : <StatusText tone="neutral" label={found.length ? 'Barnatoret që e kanë janë mbyllur' : "S'ka tani, pyeti barnatoret"} />} />
+                  : found.length ? <StatusText tone="neutral" label="Barnatoret që e kanë janë mbyllur" /> : <WhoHasIt count={0} />} />
             );
           })}
         </Group>

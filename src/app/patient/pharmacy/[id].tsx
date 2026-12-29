@@ -10,7 +10,7 @@ import { Offline, PageHeader, StockWords } from '@/components/patient/parts';
 import { pharmacyNow } from '@/components/patient/words';
 import {
   Button, ButtonPair, distanceLabel, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, Row, Screen,
-  SearchField, Section, StatusText, Title, ValueRow,
+  SearchField, Section, StatusText, SwitchRow, Title, ValueRow,
 } from '@/components/ui';
 import { getPharmacy, listPharmacyAvailability, setFavorite, type Medicine } from '@/data/api';
 import { useFavoritePharmacies } from '@/lib/favorites';
@@ -137,9 +137,7 @@ function Favorite({ id }: { id: string }) {
   };
   return (
     <>
-      <Row title={on ? 'Te barnatoret e mia' : 'Shtoje te barnatoret e mia'} meta={on ? 'Prek për ta hequr' : 'E gjen shpejt te “Të miat”'}
-        busy={pending} disabled={!loaded} onPress={() => void toggle()}
-        trailing={on ? <StatusText tone="ok" label="Shtuar" /> : undefined} />
+      <SwitchRow title="Te barnatoret e mia" meta="E gjen shpejt te “Të miat”" value={on} disabled={!loaded || pending} onChange={() => void toggle()} />
       {failure ? <Notice tone="error" text="Nuk u ruajt. Provo përsëri." /> : null}
     </>
   );

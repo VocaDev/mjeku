@@ -8,8 +8,7 @@ Burimet janë dokumentet në `docs/`, propozimi i dizajnit v2 (§6 dhe §8, “L
 | --- | --- | --- |
 | Dorëzim me QR | `pickupQrPayload`, `parsePickupQr`, `getReservation`, `handOverReservation(id, code)` | Trego QR te `patient/reservation/[id].tsx`. Te `pharmacy/handover.tsx` skano, trego rezervimin me `getReservation(id)` dhe dërgo `code` nga `parsePickupQr`. Sot ka hyrje me 4 shifra. |
 | Barkod dhe “Pranim malli” | `findMedicineByBarcode`, `addMedicineBarcode`, `adjustStock` | Shto skanimin dhe rrjedhën skano → sasia → barkodi tjetër te `pharmacy/(tabs)/stock/index.tsx`. Lidh barkodet me katalogun te `admin/medicine.tsx`. |
-| Të preferuarat | `listFavorites`, `setFavorite` | Shto ruajtjen te `patient/medicine/[id].tsx` dhe `patient/doctor/[id].tsx`, listën te `patient/(tabs)/profile/index.tsx` dhe kontrollin për barnatoren te faqja e saj e re. |
-| Kërkimet e fundit | `listRecentSearches`, `addRecentSearch`, `clearRecentSearches` | Lidhi te `patient/(tabs)/(home)/index.tsx`. |
+| Mjekët e preferuar | `listFavorites`, `setFavorite` | Barnatoret janë gati (`patient/pharmacy/[id].tsx`, lista te “Të miat”). Mbetet mjeku te `patient/doctor/[id].tsx`. |
 | Kujtesat për marrjen dhe terminin | Cron: `app_private.send_reminders`. Aplikacioni: `listNotifications` | Kujtesat hyjnë në listën ekzistuese te `patient/notifications.tsx`. Krijohen deri 30 min para skadimit dhe deri 24 orë para terminit. Dërgohen edhe si push. |
 | Push | `registerPushToken`, `unregisterPushToken` | Serveri është gati (Edge Function `send-push`, [udhëzuesi](BACKEND.md), pjesa 11), si dhe regjistrimi pas hyrjes dhe hapja e ekranit (`src/lib/pushDevice.ts`). Mbeten projekti EAS, kredencialet dhe prova në telefon. |
 | Fjalëkalimi i ri | `requestPasswordReset`, `updatePassword` | `forgot.tsx` kërkon email-in. Shto ekranin dhe lidhjen e rikuperimit. |

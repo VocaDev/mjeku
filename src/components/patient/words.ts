@@ -4,9 +4,9 @@ import { distanceLabel } from '@/components/ui';
 import type { Pharmacy } from '@/data/api';
 import { distanceKm, type Coords } from '@/lib/location';
 
-/** "asnjë barnatore s'e ka tani", "1 barnatore e ka", "5 barnatore e kanë" */
+/** "1 barnatore e ka", "5 barnatore e kanë" */
 export const pharmaciesHaveIt = (n: number) =>
-  n === 0 ? "asnjë barnatore s'e ka tani" : n === 1 ? '1 barnatore e ka' : `${n} barnatore e kanë`;
+  n === 1 ? '1 barnatore e ka' : `${n} barnatore e kanë`;
 
 /**
  * Whether a pharmacy takes reservations now, and its hours in words. On duty it is open at any hour. Hours the app can't

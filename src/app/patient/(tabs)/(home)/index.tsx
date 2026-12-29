@@ -6,13 +6,13 @@ import { usePatient } from '@/auth/AuthContext';
 import { NewsList, openNews, pickMedia } from '@/components/NewsCards';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { findFocus, FocusBlock, openMedicinePage, openReservations, openTicket } from '@/components/patient/focus';
-import { Offline } from '@/components/patient/parts';
+import { Offline, WhoHasIt } from '@/components/patient/parts';
 import { pharmaciesHaveIt, pharmacyLine } from '@/components/patient/words';
 import { Scanner } from '@/components/Scanner';
 import { ReservationStatusText } from '@/components/status';
 import {
   Body, Button, EmptyState, ErrorState, FormIcon, formLabel, Group, LoadingRows, Meta, Notice, Row, rxLabel, Screen, SearchField,
-  Section, StatusText, Title, TopBar,
+  Section, Title, TopBar,
 } from '@/components/ui';
 import {
   addRecentSearch, clearRecentSearches, findMedicineByBarcode, getMedicine, listOnDutyPharmacies, listPatientAppointments,
@@ -33,6 +33,8 @@ import { useRefresh } from '@/lib/useRefresh';
 const POPULAR = ['Paracetamol', 'Ibuprofen', 'Aspirin'];
 const ROWS = 3;
 
+/** Kept with the strength: Euthyrox 50 and Euthyrox 100 are not the same medicine. The search knows only the name. */
+const recentText = ({ name, strength }: Medicine) => (strength ? `${name}, ${strength}` : name);
 
 export default function PatientHome() {
   const patientId = usePatient()?.id;
@@ -72,7 +74,7 @@ function Home({ patientId }: { patientId?: string }) {
     markHintSeen();
     Keyboard.dismiss();
     // Only a convenience: a guest in Supabase mode has no list, and that is fine.
-    addRecentSearch(medicine.name).catch(() => undefined);
+    addRecentSearch(recentText(medicine)).catch(() => undefined);
     openMedicinePage(medicine.id);
   };
 
@@ -100,7 +102,7 @@ function Home({ patientId }: { patientId?: string }) {
           {mine.error && !mine.data ? (
             <Notice tone="error" text="Rezervimet e tua nuk u ngarkuan." actionLabel="Provo përsëri" onAction={() => void mine.refresh()} />
           ) : null}
-          {focus ? null : <FirstTime />}
+          {focus || patientId ? null : <FirstTime />}
           <Waiting reservations={waiting} />
           <Medicines onOpen={openMedicine} />
           <OnDuty coords={coords} now={now} />
@@ -162,9 +164,7 @@ function SearchResults({ term, onClear, onOpen }: { term: string; onClear: () =>
       {data.map((medicine) => (
         <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`}
           meta={`${formLabel(medicine.form)}, ${rxLabel(medicine).toLowerCase()}`}
-          status={medicine.pharmacyCount
-            ? <StatusText tone="ok" icon={null} label={pharmaciesHaveIt(medicine.pharmacyCount)} />
-            : <StatusText tone="neutral" label="S'ka tani, pyeti barnatoret" />}
+          status={<WhoHasIt count={medicine.pharmacyCount} />}
           chevron onPress={() => onOpen(medicine)} />
       ))}
     </Group>
@@ -200,9 +200,10 @@ function Medicines({ onOpen }: { onOpen: (medicine: Medicine) => void }) {
       return medicine ? [{ medicine, count: found.length }] : [];
     }))).flat();
     // The best match for each name, not the whole catalogue of thousands.
-    const byName = async (names: string[]): Promise<Listed[]> => (await Promise.all(names.map(async (name) => {
+    const byName = async (texts: string[]): Promise<Listed[]> => (await Promise.all(texts.map(async (text) => {
+      const [name] = text.split(', ');
       const hits = await searchMedicines(name);
-      const hit = hits.find((medicine) => medicine.name === name) ?? hits[0];
+      const hit = hits.find((medicine) => recentText(medicine) === text) ?? hits.find((medicine) => medicine.name === name) ?? hits[0];
       return hit ? [{ medicine: hit, count: hit.pharmacyCount }] : [];
     }))).flat();
     const names = await listRecentSearches().catch(() => []);
@@ -232,7 +233,8 @@ function MedicineList({ title, items, onOpen, right }: { title: string; items: L
       <Group>
         {items.map(({ medicine, count }) => (
           <Row key={medicine.id} leading={<FormIcon form={medicine.form} />} title={`${medicine.name} ${medicine.strength}`}
-            meta={`${formLabel(medicine.form)}, ${pharmaciesHaveIt(count)}`} chevron onPress={() => onOpen(medicine)} />
+            meta={count ? `${formLabel(medicine.form)}, ${pharmaciesHaveIt(count)}` : formLabel(medicine.form)}
+            status={count ? undefined : <WhoHasIt count={0} />} chevron onPress={() => onOpen(medicine)} />
         ))}
       </Group>
     </Section>

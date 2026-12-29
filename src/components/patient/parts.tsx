@@ -1,9 +1,13 @@
 // Pieces the patient's screens share.
 import { router, Stack } from 'expo-router';
 import type { ReactNode } from 'react';
+import { Platform, View } from 'react-native';
 
 import { HeaderAction, OfflineNote, StatusText } from '@/components/ui';
 import { useOnline } from '@/lib/useApi';
+import { space } from '@/theme';
+
+import { pharmaciesHaveIt } from './words';
 
 /** Up to this many boxes the number itself is said: "Edhe 2 kuti". */
 const LOW_STOCK = 3;
@@ -17,10 +21,14 @@ export const StockWords = ({ qty }: { qty: number }) => (
   <StatusText tone={qty <= 0 ? 'neutral' : qty > LOW_STOCK ? 'ok' : 'low'} icon={null} label={stockWords(qty)} />
 );
 
+/** How many pharmacies have a medicine. Green with a tick, or red with a cross: it is the answer a search is about. */
+export const WhoHasIt = ({ count }: { count: number }) =>
+  <StatusText tone={count ? 'ok' : 'out'} label={count ? pharmaciesHaveIt(count) : "S'e ka asnjë barnatore tani"} />;
+
 /** The note over data that may be old: the last read failed, or the server can't be reached. Nothing otherwise. */
 export function Offline({ failed, onRetry }: { failed?: boolean; onRetry: () => void }) {
   const online = useOnline();
-  return failed || !online ? <OfflineNote onRetry={onRetry} /> : null;
+  return failed || !online ? <View style={{ marginBottom: space[8] }}><OfflineNote onRetry={onRetry} /></View> : null;
 }
 
 const home = () => router.replace('/patient');
@@ -31,7 +39,8 @@ export function PageHeader({ title = '', right }: { title?: string; right?: Reac
     <Stack.Screen options={{
       headerShown: true,
       title,
-      headerRight: right ? () => right : undefined,
+      // The browser's header has no margin of its own on the right.
+      headerRight: right ? () => (Platform.OS === 'web' ? <View style={{ marginRight: space[20] }}>{right}</View> : right) : undefined,
       headerLeft: router.canGoBack() ? undefined
         : () => <HeaderAction icon={{ ios: 'chevron.left', md: 'arrow_back' }} accessibilityLabel="Barnat" onPress={home} />,
     }} />

@@ -270,7 +270,7 @@ function Closed({ state, medicine, pharmacy, offers, again, busy, onReserve, onS
         <NowBlock title={`${first.name} e\u00a0ka`} form={medicine.form}
           lines={[
             [distanceLabel(first.km), first.hours].filter(Boolean).join(', '),
-            `${first.qty > LOW_STOCK ? 'Ka në stok' : stockWords(first.qty)}${first.seenAt ? `, parë ${timeAgo(first.seenAt)}` : ''}`,
+            `${first.qty > LOW_STOCK ? 'Ka në stok' : stockWords(first.qty)}${first.seenAt ? `, përditësuar ${timeAgo(first.seenAt)}` : ''}`,
             `${medicine.name} ${medicine.strength}`,
           ]}
           action={{ label: `Rezervo te ${shortPharmacy(first.name)}`, busy: busy === first.pharmacyId, disabled: !!busy && busy !== first.pharmacyId,

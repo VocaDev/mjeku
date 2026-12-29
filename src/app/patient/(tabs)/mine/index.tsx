@@ -66,12 +66,12 @@ function MineList({ patientId }: { patientId: string }) {
   // The block already shows it.
   const reservations = open.filter((r) => focus?.kind !== 'ready' || r.id !== focus.reservation.id);
   const requests = data.requests.filter((r) => focus?.kind !== 'reply' || r.id !== focus.request.id);
-  const nothing = !focus && !open.length && !requests.length && !visits.length && !saved.items.length;
+  const nothing = saved.loaded && !focus && !open.length && !requests.length && !visits.length && !saved.items.length;
 
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
       {title}
-      <Offline failed={!!failure} onRetry={onRefresh} />
+      <Offline failed={!!failure || !!saved.failure} onRetry={onRefresh} />
       {focus ? <FocusBlock focus={focus} coords={coords} now={now} /> : null}
       {nothing ? (
         <EmptyState title={past ? 'Asgjë për momentin' : "Ende s'ke asgjë këtu"} text="Kur rezervon një bar, cakton një termin ose ruan një bar, e gjen këtu."

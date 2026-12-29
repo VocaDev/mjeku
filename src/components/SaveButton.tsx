@@ -12,7 +12,7 @@ export function SaveButton({ medId, name, saved }: { medId: string; name: string
   return (
     <>
       {failure ? <Notice tone="error" text="Bari nuk u ruajt. Provo përsëri." /> : null}
-      <Button label="Ruaje barin" variant="tonal" busy={pending} accessibilityLabel={`Ruaje ${name}`}
+      <Button label="Ruaje barin" variant="tonal" busy={pending} accessibilityLabel={`Ruaje barin ${name}`}
         icon={{ ios: 'bookmark', md: 'bookmark' }}
         onPress={() => void run(signedIn, medId, false).then((result) => {
           if (result.ok && result.value === 'saved') haptic.success();

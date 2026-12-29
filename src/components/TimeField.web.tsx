@@ -16,7 +16,7 @@ export function TimeField({ value, onChange, label }: TimeFieldProps) {
     onChange: (event: { target: { value: string } }) => event.target.value && onChange(event.target.value),
     style: {
       ...type.buttonSmall, lineHeight: '22px', fontVariantNumeric: 'tabular-nums', color: c.ink, colorScheme: dark ? 'dark' : 'light',
-      minHeight: touch.row, padding: '4px 12px', border: 'none', borderRadius: radius.rowButton, backgroundColor: c.raised,
+      boxSizing: 'border-box', minHeight: touch.hit, padding: '4px 12px', border: 'none', borderRadius: radius.rowButton, backgroundColor: c.raised,
     },
   });
 }
