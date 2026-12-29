@@ -1169,7 +1169,15 @@ export function findReservationByCode(pharmacyId: string, code: string): Reserva
   return found;
 }
 
-const barcodes = new Map<string, string>();
+/**
+ * Made-up barcodes for showing the scanner (docs/DEMO.md). They start with 20, which shops may use for
+ * themselves, so none belongs to a real pack.
+ */
+const barcodes = new Map<string, string>([
+  ['2000000000015', 'm1'],
+  ['2000000000022', 'm2'],
+  ['2000000000039', 'm3'],
+]);
 
 export function findMedicineByBarcode(barcode: string): Medicine | null {
   const id = barcodes.get(barcode.trim());

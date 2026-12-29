@@ -4,7 +4,6 @@ import { useContext } from 'react';
 import { AccountContext } from '@/auth/account';
 import { useSheetOptions, useStackOptions } from '@/components/nav';
 import { StockAlertBridge } from '@/components/StockAlertBridge';
-import { ReminderBridge } from '@/lib/useReminders';
 
 export default function PatientLayout() {
   const options = useStackOptions(false);
@@ -13,7 +12,6 @@ export default function PatientLayout() {
   return (
     <>
       <StockAlertBridge />
-      <ReminderBridge />
       {/* A new key after sign-out: screens that stay open start empty, without what the last person typed. */}
       <Stack key={left} screenOptions={options}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -49,7 +49,7 @@ export interface SupabaseClientLike {
     signUp(credentials: {
       email: string;
       password: string;
-      options: { data: Record<string, unknown> };
+      options: { data: Record<string, unknown>; emailRedirectTo?: string };
     }): Promise<Response<{ user: AuthUser | null; session: SupabaseSessionLike | null }>>;
     signOut(options?: { scope: 'local' }): Promise<{ error: SupabaseErrorLike | null }>;
     getSession(): Promise<Response<{ session: SupabaseSessionLike | null }>>;
@@ -58,7 +58,7 @@ export interface SupabaseClientLike {
     };
     resetPasswordForEmail(email: string, options?: { redirectTo: string }): Promise<Response<unknown>>;
     updateUser(attributes: { password: string }): Promise<Response<{ user: AuthUser | null }>>;
-    setSession(tokens: { access_token: string; refresh_token: string }): Promise<Response<{ session: SupabaseSessionLike | null }>>;
+    exchangeCodeForSession(code: string): Promise<Response<{ session: SupabaseSessionLike | null }>>;
   };
   channel(name: string): SupabaseChannelLike;
   removeChannel(channel: SupabaseChannelLike): PromiseLike<unknown>;
@@ -107,6 +107,9 @@ export function getSupabaseClient(): SupabaseClientLike {
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
+      // A link in an email carries a code that only this phone can use, never the session itself.
+      // https://supabase.com/docs/guides/auth/sessions/pkce-flow
+      flowType: 'pkce',
     },
     // Every request tells the app whether the server can be reached (`useOnline`).
     global: { fetch: trackedFetch },

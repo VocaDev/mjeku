@@ -88,3 +88,20 @@ test('a closed pharmacy says when it opens', () => {
   assert.equal(opensLabel('24 orë', at(3)), undefined);
   assert.equal(opensLabel('sipas marrëveshjes', at(3)), undefined);
 });
+
+test('a deleted account leaves no reminders, and the other accounts keep theirs', () => {
+  const kept = new Map();
+  const store = { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => void kept.set(key, value) };
+  const reminders = createReminders(() => store);
+  reminders.save('p1', draft);
+  reminders.save('p2', draft);
+  let told = 0;
+  reminders.subscribe(() => told++);
+  reminders.forget('p1');
+  assert.equal(told, 1);
+  assert.deepEqual(planAlerts('p1', reminders.list('p1')), []);
+  const reopened = createReminders(() => store);
+  assert.deepEqual(reopened.list('p1'), []);
+  assert.equal(reopened.list('p2').length, 1);
+  assert.ok(!kept.get(REMINDERS_KEY).includes('"p1"'));
+});

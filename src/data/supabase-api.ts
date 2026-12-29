@@ -130,7 +130,7 @@ const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as 
 const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
 const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
 
-/** The parameters of an auth link: after the "#" (implicit flow), or in the query. */
+/** The parameters of an auth link, from the query or after the "#". */
 function linkParams(url: string): Record<string, string | undefined> {
   const params: Record<string, string> = {};
   for (const pair of url.split(/[?#&]/).slice(1)) {
@@ -141,7 +141,8 @@ function linkParams(url: string): Record<string, string | undefined> {
 }
 const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
-export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
+/** `loginScreen`: where the link in the confirmation email comes back to. The person then signs in there. */
+export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScreen?: () => string): DataSource {
   let location = locationParams(undefined, undefined);
   let accountRevision = 0;
   const observers = createSupabaseObservers(getClient, readProfile, () => {
@@ -253,7 +254,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
 
   async function signUp(email: string, password: string, data: AccountMetadata): Promise<RegisterResult> {
     return observers.duringAuth(async () => {
-      const response = await call(() => getClient().auth.signUp({ email, password, options: { data } }));
+      const response = await call(() => getClient().auth.signUp({
+        email, password, options: { data, ...(loginScreen ? { emailRedirectTo: loginScreen() } : {}) },
+      }));
       if (response.error) {
         if (hasErrorCode(response.error, 'email_exists', 'user_already_exists') ||
           /user already registered|email (?:address )?already (?:in use|registered|exists)/i.test(response.error.message)) {
@@ -543,12 +546,11 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return { ok: true };
     },
     async openRecoveryLink(url) {
-      // The implicit flow puts the recovery session after the "#"; a failed link says why there.
-      const params = linkParams(url);
-      const { access_token, refresh_token, type } = params;
-      if (type !== 'recovery' || !access_token || !refresh_token) return { ok: false, reason: 'invalid' };
+      // PKCE: the code works once, for a few minutes, and only on the phone that asked for the link.
+      const { code } = linkParams(url);
+      if (!code) return { ok: false, reason: 'invalid' };
       return observers.duringAuth(async () => {
-        const { data, error } = await call(() => getClient().auth.setSession({ access_token, refresh_token }));
+        const { data, error } = await call(() => getClient().auth.exchangeCodeForSession(code));
         if (error) {
           if (isNetwork(error)) throw new DataError('network');
           return { ok: false, reason: 'invalid' };

@@ -49,7 +49,7 @@ function openLabel({ reservations, appointments }: { reservations: number; appoi
 // Kept in step with `delete_my_account` in supabase/migrations.
 const EFFECTS: Record<'patient' | 'doctor' | 'pharmacy', { gone: string[]; stays: string[] }> = {
   patient: {
-    gone: ['Emri, email-i dhe hyrja në llogari.', 'Njoftimet, të ruajturat dhe kërkimet e fundit.'],
+    gone: ['Emri, email-i dhe hyrja në llogari.', 'Njoftimet, të ruajturat dhe kërkimet e fundit.', 'Kujtesat e barnave në këtë telefon.'],
     stays: ['Rezervimet dhe vizitat e kaluara mbeten te barnatorja dhe mjeku, pa emrin tënd.'],
   },
   doctor: {

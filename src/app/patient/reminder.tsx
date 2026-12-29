@@ -21,7 +21,8 @@ import {
 } from '@/lib/reminders';
 import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
-import { reminders, useReminders } from '@/lib/useReminders';
+import { reminders } from '@/lib/reminderStore';
+import { useReminders } from '@/lib/useReminders';
 import { makeStyles, radius, space, touch, type } from '@/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/patient/mine'));

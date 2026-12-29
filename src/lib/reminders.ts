@@ -141,5 +141,17 @@ export function createReminders(store: () => Store | undefined) {
     remove(userId: string, id: string) {
       write(userId, list(userId).filter((r) => r.id !== id));
     },
+    /** The account is gone: nothing of it stays on the phone. Never throws, the account can't come back for it. */
+    forget(userId: string) {
+      if (!read()[userId]) return;
+      const { [userId]: _gone, ...rest } = read();
+      saved = rest;
+      try {
+        store()?.setItem(REMINDERS_KEY, JSON.stringify(rest));
+      } catch {
+        // The list in memory is empty, so the phone's alerts still go.
+      }
+      listeners.forEach((listener) => listener());
+    },
   };
 }

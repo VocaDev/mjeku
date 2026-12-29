@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useAuth, useUser } from '@/auth/AuthContext';
 import { openStatus } from '@/components/hours';
 import { TopTitle } from '@/components/nav';
+import { PhoneNotifications } from '@/components/NotificationSettings';
 import { usePharmacyWork } from '@/components/PharmacyActions';
 import { parseHours } from '@/components/pharmacy/logic';
 import {
@@ -53,10 +54,14 @@ export default function PharmacyProfile() {
       {ph ? <PharmacyDetails pharmacy={ph} refresh={refresh} /> : ph === null
         ? <EmptyState title="Barnatorja nuk u gjet" text="Rifreskoje, ose shkruaji adminit." actionLabel="Rifresko" onAction={onRefresh} />
         : error ? <ErrorState onRetry={onRefresh} busy={refreshing} /> : <LoadingRows count={3} />}
-      <Section title="Llogaria" footnote={DATA_SOURCE === 'demo' ? 'Të dhënat janë demo dhe rikthehen kur rihapet aplikacioni.' : undefined}>
+      <Section title="Njoftimet">
+        <PhoneNotifications what="Kërkesat dhe rezervimet e reja" />
+      </Section>
+      <Section title="Llogaria" footnote={DATA_SOURCE === 'demo' ? 'Provë: të dhënat janë demo dhe fshihen kur rihapet aplikacioni.' : undefined}>
         <Group>
           <Row leading={<Avatar name={user.name} />} title={user.name} meta={user.email} />
-          <Row title="Dil nga llogaria" destructive busy={leaving} onPress={() => void leave()} />
+          <Row title="Privatësia dhe kushtet" chevron onPress={() => router.push('/legal')} />
+          <Row title="Dil nga llogaria" busy={leaving} onPress={() => void leave()} />
           <Row title="Fshije llogarinë" destructive disabled={leaving} onPress={() => void openDelete()} />
         </Group>
         {failed ? <Notice tone="error" text="Nuk u bë dalja nga llogaria. Provo përsëri." /> : null}

@@ -3,11 +3,10 @@ import { useContext, useEffect, useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import { AccountContext } from '@/auth/account';
-import { usePatient } from '@/auth/AuthContext';
+import { useAuth, usePatient } from '@/auth/AuthContext';
 import { syncReminderAlerts } from '@/lib/reminderPush';
-import { createReminders, planAlerts } from '@/lib/reminders';
-
-export const reminders = createReminders(() => (typeof localStorage === 'undefined' ? undefined : localStorage));
+import { planAlerts } from '@/lib/reminders';
+import { reminders } from '@/lib/reminderStore';
 
 export function useReminders() {
   const patientId = usePatient()?.id;
@@ -16,18 +15,20 @@ export function useReminders() {
 }
 
 /**
- * Mounted once in the patient area; it draws nothing. After a sign-out the phone stops reminding (the next person must not
- * read them) and starts again when that account signs in. A guest on a fresh start changes nothing: the session may only
- * be waiting for a connection, and a reminder must not be lost for that.
+ * Mounted once, above every role; it draws nothing. After a sign-out, or when somebody who is not that patient signs in,
+ * the phone stops reminding (the next person must not read them) and starts again when that account signs in. A guest on
+ * a fresh start changes nothing: the session may only be waiting for a connection, and a reminder must not be lost for that.
  */
 export function ReminderBridge() {
+  const { user } = useAuth();
   const patientId = usePatient()?.id;
+  const someoneElse = !!user && !patientId;
   const left = useContext(AccountContext);
   const list = useReminders();
   useEffect(() => {
     const update = () => {
       if (patientId) void syncReminderAlerts(planAlerts(patientId, list));
-      else if (left) void syncReminderAlerts([]);
+      else if (left || someoneElse) void syncReminderAlerts([]);
     };
     update();
     // Back from the phone's Settings, where notifications may have been allowed.
@@ -35,6 +36,6 @@ export function ReminderBridge() {
       if (state === 'active') update();
     });
     return () => front.remove();
-  }, [patientId, left, list]);
+  }, [patientId, someoneElse, left, list]);
   return null;
 }

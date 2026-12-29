@@ -27,6 +27,7 @@ import {
 } from '@/data/api';
 import { onReconnect } from '@/lib/online';
 import { releasePushDevice } from '@/lib/pushDevice';
+import { reminders } from '@/lib/reminderStore';
 
 import { AccountContext } from './account';
 import { clearDrafts } from './drafts';
@@ -167,6 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (outcome === 'ok') {
           // The server has already dropped this phone's token; this forgets it here and clears the shown notifications.
           void releasePushDevice();
+          // The medicine reminders live only on this phone. ReminderBridge takes the waiting ones off it.
+          if (user) reminders.forget(user.id);
           if (!usesSupabase) applySession(null);
         }
         return outcome;

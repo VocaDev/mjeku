@@ -1,5 +1,6 @@
 // The demo layer follows the database's rules, so a screen behaves the same with either one.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 
 const demo = await import('../src/data/demo.ts');
@@ -177,4 +178,16 @@ test('the waiting list hears when the doctor opens hours, once', () => {
   const off = demo.addTimeOff(doctor.id, Date.now() + 9 * 24 * 60 * MIN, Date.now() + 10 * 24 * 60 * MIN);
   demo.removeTimeOff(off.id);
   assert.equal(told(), 1);
+});
+
+test('the demo barcodes in docs/DEMO.md are real EAN-13 numbers and find their medicines', () => {
+  const doc = fs.readFileSync(new URL('../docs/DEMO.md', import.meta.url), 'utf8');
+  const rows = [...doc.matchAll(/^\| `(\d{13})` \| (.+) \|$/gm)];
+  assert.equal(rows.length, 3);
+  for (const [, code, name] of rows) {
+    const sum = [...code].reduce((total, digit, i) => total + Number(digit) * (i % 2 ? 3 : 1), 0);
+    assert.equal(sum % 10, 0, code);
+    const medicine = demo.findMedicineByBarcode(code);
+    assert.equal(`${medicine.name} ${medicine.strength}`, name);
+  }
 });

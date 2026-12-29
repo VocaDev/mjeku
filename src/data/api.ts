@@ -1,4 +1,6 @@
 // Public data API. Expo inlines the direct environment access at bundle time.
+import * as Linking from 'expo-linking';
+
 import { demoApi } from './demo-api';
 import { createSupabaseApi } from './supabase-api';
 import { getSupabaseClient } from './supabase-client';
@@ -6,7 +8,7 @@ import type { DataSource } from './data-contract';
 
 export const DATA_SOURCE = process.env.EXPO_PUBLIC_DATA_SOURCE === 'supabase' ? 'supabase' : 'demo';
 
-const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient) : demoApi;
+const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient, () => Linking.createURL('/login')) : demoApi;
 
 export const {
   onDataChange,

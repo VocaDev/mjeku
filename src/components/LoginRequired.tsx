@@ -17,7 +17,7 @@ export const GATE_COPY: Record<GateReason, { title: string; text: string }> = {
   },
   waitlist: {
     title: 'Hyr që të të njoftojmë',
-    text: 'Të njoftojmë kur te mjeku lirohet një orë. Pas hyrjes të kthejmë këtu.',
+    text: 'Të njoftojmë kur mjeku ka orë të lira. Pas hyrjes të kthejmë këtu.',
   },
   request: {
     title: 'Hyr që të të njoftojmë',

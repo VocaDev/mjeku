@@ -8,10 +8,10 @@ import { flushToasts } from '@/components/Toast';
 import { Avatar, Footnote, Group, Notice, Row, Screen, Section } from '@/components/ui';
 import { DATA_SOURCE, ROLE_LABEL } from '@/data/api';
 
-/** What arrives on the phone of each staff role. The patient has this inside their own section. */
+/** What arrives on the phone of each staff role. The patient has this inside their own section, the pharmacy its own screen. */
 const STAFF_NOTIFICATIONS = {
   doctor: 'Terminet e reja dhe të anuluara',
-  pharmacy: 'Kërkesat dhe rezervimet e reja',
+  pharmacy: undefined,
   admin: 'Kërkesat për verifikim',
 };
 

@@ -1,5 +1,6 @@
-// The link in the reset email opens this screen (`mjeku://reset-password#access_token=…` on the phone, the web address
-// with the same ending in a browser). It signs in with that link and asks for the new password. It sits outside every
+// The link in the reset email opens this screen (`mjeku://reset-password?code=…` on the phone, the web address
+// with the same ending in a browser). The code works only where the link was asked for. It signs in with it and asks for
+// the new password. It sits outside every
 // role guard: the link can be opened by a guest or by someone signed in.
 import * as Linking from 'expo-linking';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -99,7 +100,7 @@ export default function ResetPassword() {
       {state.step === 'invalid' ? (
         <>
           <Title>Lidhja nuk vlen më</Title>
-          <Body>Lidhja për fjalëkalim të ri vlen vetëm një herë dhe për pak kohë. Kërko një të re.</Body>
+          <Body>Lidhja vlen një herë, për pak kohë, dhe vetëm në telefonin ku e kërkove. Kërko një të re këtu.</Body>
           <Button label="Kërko lidhje të re" variant="green" onPress={askAgain} />
         </>
       ) : null}
