@@ -39,7 +39,7 @@ async function setup() {
     // The channel has to exist before the permission prompt on Android 13 and later.
     await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
       name: 'Njoftimet',
-      description: 'Rezervimet, kërkesat, terminet dhe barnat e ruajtura.',
+      description: 'Rezervimet, kërkesat, terminet dhe barnat e mia.',
       importance: AndroidImportance.DEFAULT,
     });
   }

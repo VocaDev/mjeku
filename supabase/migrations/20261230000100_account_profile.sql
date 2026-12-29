@@ -1,4 +1,3 @@
--- Not run yet: neither this migration nor supabase/tests/account_profile.sql has run against a database.
 -- The profile: name and phone can be edited, and the uploaded licence file can be found again.
 -- Who may change what (public.update_my_profile):
 --   patient, admin  their own name and phone, kept on public.profiles (readable only by themselves).
