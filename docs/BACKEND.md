@@ -53,6 +53,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 24. `20261229000200_waitlist_openings.sql`
 25. `20261230000100_account_profile.sql`
 26. `20261231000100_booking_and_licence_checks.sql`
+27. `20261231000200_corrected_answer_and_licence.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
@@ -101,6 +102,8 @@ select app_private.link_demo_account('mjeku@mjeku.test', 'doctor');
 select app_private.link_demo_account('pacienti@mjeku.test', 'patient');
 select app_private.link_demo_account('admin@mjeku.test', 'admin');
 ```
+
+Pasi të lidhet admini, ekzekuto `seed.sql` edhe një herë: vetëm atëherë barnatoret dhe mjekët e provës marrin licencë të miratuar, dhe admini mund t’i pezullojë.
 
 ## 9. Kontrolli i shërbimeve dhe koordinatave
 

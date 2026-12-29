@@ -164,6 +164,82 @@ test('"E kemi" confirms the reservation at once and closes the request', () => {
   assert.equal(demo.getState().requests.find((r) => r.id === request.id).status, 'closed');
 });
 
+test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
+  const stock = (med) => demo.getState().stock[first.id]?.[med] ?? 0;
+  const meds = [1, 2, 3, 4].map((n) => demo.addMedicine({ name: `Provë ${n}`, strength: '1 mg', form: 'tableta', rx: false, aliases: [] }).medicine.id);
+  const seen = (med) => demo.pharmaciesWith(demo.getState(), med).filter((x) => x.pharmacy.id === first.id).length;
+  const [plain, held, counted, same] = meds.map((med, i) => {
+    const { id } = demo.broadcastRequest({ medId: med, patientId: `t-ek${i}`, patientName: 'Provë Prova' });
+    assert.equal(stock(med), 0);
+    return { med, id, say: (answer) => assert.equal(demo.answerRequest(id, first.id, answer), true) };
+  });
+
+  // Said by mistake, twice: no patient sees the box any more, and the history has every change.
+  for (let i = 0; i < 2; i += 1) {
+    plain.say('has');
+    assert.equal(seen(plain.med), 1);
+    plain.say('no');
+    assert.deepEqual([stock(plain.med), seen(plain.med)], [0, 0]);
+  }
+  const history = demo.getState().stockHistory.filter((m) => m.medId === plain.med);
+  assert.deepEqual(history.map((m) => m.after), [0, 1, 0, 1]);
+  assert.equal(history[0].by, 'Përgjigje "Nuk e kemi" te një kërkesë');
+
+  // Held for a patient: it stays theirs when the next one hears "Nuk e kemi".
+  const next = demo.broadcastRequest({ medId: held.med, patientId: 't-ek-next', patientName: 'Provë Prova' });
+  held.say('has');
+  assert.equal(ask('t-ek1', held.med).status, 'confirmed');
+  assert.equal(demo.answerRequest(next.id, first.id, 'no'), true);
+  assert.deepEqual([stock(held.med), seen(held.med)], [1, 0]);
+
+  // Counted by hand since, also when the count is the same: newer than the answer.
+  counted.say('has');
+  demo.setStock(first.id, counted.med, 6);
+  counted.say('no');
+  assert.equal(stock(counted.med), 6);
+  same.say('has');
+  demo.setStock(first.id, same.med, 1);
+  same.say('no');
+  assert.equal(stock(same.med), 1);
+});
+
+test('every approved sample profile can be suspended and restored by the admin', () => {
+  const { pharmacies, doctors } = demo.getState();
+  for (const [kind, list] of [['pharmacy', pharmacies], ['doctor', doctors]]) {
+    const active = list.filter((p) => p.verification === 'verified' && /^(ph|d)[1-5]$/.test(p.id));
+    assert.equal(active.length, 5);
+    for (const { id, license } of active) {
+      assert.ok(license.number && license.decidedAt < Date.now(), id);
+    }
+    const [{ id }] = active.slice(-1);
+    const status = () => demo.getState()[kind === 'pharmacy' ? 'pharmacies' : 'doctors'].find((p) => p.id === id).verification;
+    assert.equal(demo.suspendProvider(kind, id, 'Provë'), true);
+    assert.equal(status(), 'suspended');
+    assert.equal(demo.restoreProvider(kind, id), true);
+    assert.equal(status(), 'verified');
+  }
+});
+
+test('after a refusal a new licence goes back to the admin, after a suspension it does not', () => {
+  const { account, pharmacy } = demo.addPharmacyAccount({
+    email: 'refuzim@example.invalid', password: 'prove-prove', ownerName: 'Provë', name: 'Barnatorja Refuzim', address: 'Rruga 1', phone: '1',
+    license: { number: 'PR-REF', fileName: 'a.pdf', responsible: 'Provë' },
+  });
+  const profile = () => demo.getState().pharmacies.find((p) => p.id === pharmacy.id);
+  const file = { name: 'e-re.pdf', mimeType: 'application/pdf', data: new TextEncoder().encode('%PDF-1.4 provë').buffer };
+  assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'rejected', 'Dokumenti nuk lexohet'), true);
+  assert.equal(demo.uploadLicense(account, file), 'ok');
+  assert.equal(profile().verification, 'pending');
+  assert.equal(profile().license.fileName, 'e-re.pdf');
+  assert.deepEqual([profile().license.note, profile().license.decidedAt], [undefined, undefined]);
+  assert.match(demo.getState().notifications[0].body, /licencë të re.*Dokumenti nuk lexohet/);
+  assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'verified'), true);
+  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
+  assert.equal(demo.suspendProvider('pharmacy', pharmacy.id, 'Provë'), true);
+  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
+  assert.equal(profile().verification, 'suspended');
+});
+
 test('a suspended licence is shown to the admin when somebody signs up with it again', () => {
   const signUp = (name, number) => demo.addPharmacyAccount({
     email: `${name}@example.invalid`, password: 'prove-prove', ownerName: 'Provë', name, address: 'Rruga 1', phone: '1',
