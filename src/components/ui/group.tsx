@@ -102,15 +102,22 @@ export function Row({
   const st = useStyles();
   const lines = (Array.isArray(meta) ? meta : [meta]).filter((line) => line !== undefined && line !== null && line !== false && line !== '');
   const color = disabled ? c.muted : destructive ? c.red : quiet ? c.secondary : c.ink;
+  // Beside an action the arrow stands after the first small line, so that the title keeps the whole width.
+  const inner = !!action && expanded !== undefined && !busy && isText(lines[0]);
   const content = (
     <>
       {leading}
       <View style={[st.text, align === 'top' && st.top]}>
         {isText(title) ? <Text style={[destructive ? st.plainTitle : st.title, { color }]}>{title}</Text> : title}
-        {lines.map((line, i) => isText(line) ? <Text key={i} style={st.meta}>{line}</Text> : <View key={i}>{line}</View>)}
+        {lines.map((line, i) => !isText(line) ? <View key={i}>{line}</View> : inner && i === 0 ? (
+          <View key={i} style={st.metaArrow}>
+            <Text style={[st.meta, st.shrink]}>{line}</Text>
+            <RowArrow expanded={expanded} />
+          </View>
+        ) : <Text key={i} style={st.meta}>{line}</Text>)}
         {status ? <View style={st.status}>{status}</View> : null}
       </View>
-      <RowEnd trailing={trailing} chevron={chevron} expanded={expanded} busy={busy} />
+      <RowEnd trailing={trailing} chevron={chevron} expanded={inner ? undefined : expanded} busy={busy} />
     </>
   );
   const { fontScale } = useWindowDimensions();
@@ -345,6 +352,8 @@ const useStyles = makeStyles((c) =>
     title: { ...type.rowTitle, color: c.ink },
     plainTitle: { ...type.body, ...sys.medium, color: c.ink },
     meta: { ...type.meta, color: c.secondary },
+    metaArrow: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
+    shrink: { flexShrink: 1 },
     status: { marginTop: 1, alignItems: 'flex-start' },
     trailing: { ...type.meta, color: c.secondary, textAlign: 'right', flexShrink: 1, maxWidth: '45%' },
     trailingBox: { flexShrink: 1, maxWidth: '50%', alignItems: 'flex-end' },
