@@ -441,6 +441,8 @@ export type VerificationItem = {
   note?: string;
   /** The same licence was suspended on another profile, maybe one that has been deleted. Shown before the admin decides. */
   suspendedBefore?: { name?: string; reason: string; at: number };
+  /** Why and when it was refused the last time. Only while a licence that was sent again waits for the admin. */
+  refusedBefore?: { reason: string; at: number };
   /** Whether the admin has confirmed the map location. Approval waits for it. */
   locationConfirmed: boolean;
   /** The confirmed point, or the one suggested at signup. Missing when there is neither. */
@@ -499,6 +501,7 @@ export type LicenseUpload = {
   uri?: string;
 };
 export type UploadLicenseResult = ActionResult | 'invalid-file';
+export type ResubmitLicenseResult = UploadLicenseResult | 'invalid-number';
 export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'code-blocked' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
 
 export const MIN_PASSWORD_LENGTH = 6;
@@ -561,6 +564,8 @@ export function registrationCoords(latitude?: number, longitude?: number): Coord
   }
   return { latitude, longitude };
 }
+
+export const validLicenseNumber = (number: string) => !!number.trim() && [...number.trim()].length <= 100;
 
 export function validLicenseFile(file: LicenseUpload): boolean {
   const size = 'byteLength' in file.data ? file.data.byteLength : file.data.size;
@@ -734,6 +739,8 @@ export interface DataSource {
   deleteAccount(): Promise<ActionResult>;
   updatePassword(newPassword: string): Promise<UpdatePasswordResult>;
   uploadLicense(file: LicenseUpload): Promise<UploadLicenseResult>;
+  /** A refused pharmacy or doctor sends the number and the file again. The profile goes back to `pending`. */
+  resubmitLicense(number: string, file: LicenseUpload): Promise<ResubmitLicenseResult>;
   setProfileLocation(kind: VerificationKind, id: string, lat: number, lng: number): Promise<ActionResult>;
   restoreSession(): Promise<User | null>;
   onSessionChange(listener: (user: User | null) => void): () => void;

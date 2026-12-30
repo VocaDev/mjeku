@@ -1,11 +1,11 @@
 import { looksLikeEmail, normalizeEmail } from '../config/test-users';
 import {
-  accountFieldProblem, ALERT_RADIUS_OPTIONS, DataError, DEFAULT_MEDICINE_ALERTS, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
-  validWorkingHours, mimeOfName,
+  accountFieldProblem, ALERT_RADIUS_OPTIONS, DataError, DEFAULT_MEDICINE_ALERTS, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates,
+  validLicenseFile, validLicenseNumber, validWorkingHours, mimeOfName,
 } from './data-contract';
 import type {
   ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult, RescheduleResult,
-  ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
+  ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, LicenseUpload, MedRequest, Medicine, MedicineHit, MedicineInput,
   MedicineAlertSettings, MedicineWrite, PatientRequest, SavedMedicine, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
   SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
@@ -127,6 +127,7 @@ const ZERO_ADMIN: AdminSummary = {
 };
 const ACTIONS = ['ok', 'not-allowed'] as const;
 const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
+const RESUBMISSIONS = ['ok', 'not-allowed', 'invalid-number'] as const;
 const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license'] as const;
 const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
 
@@ -199,6 +200,26 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     if (!choice) throw new DataError('unknown');
     if (choice === 'ok') observers.changed();
     return choice;
+  }
+
+  /** Puts the file in the signed-in person's own private folder. Gives its path, or null when that is not allowed. */
+  async function storeLicense(file: LicenseUpload): Promise<string | null> {
+    const activeSession = await session();
+    if (!activeSession) return null;
+    const safeName = file.name.trim().replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
+    const prefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const path = `${activeSession.user.id}/${prefix}-${safeName}`;
+    const buffer = await call(() => fileBytes(file.data));
+    const { data, error } = await call(() => getClient().storage.from('licenses').upload(
+      path, buffer, { contentType: file.mimeType, upsert: false },
+    ));
+    if (error) {
+      const mapped = failure(error);
+      if (mapped.code === 'not-allowed' || mapped.code === 'not-signed-in') return null;
+      throw mapped;
+    }
+    if (data?.path !== path) throw new DataError('unknown');
+    return path;
   }
 
   function action(name: string, params?: Params): Promise<ActionResult> {
@@ -616,22 +637,15 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     },
     async uploadLicense(file) {
       if (!validLicenseFile(file)) return 'invalid-file';
-      const activeSession = await session();
-      if (!activeSession) return 'not-allowed';
-      const safeName = file.name.trim().replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
-      const prefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-      const path = `${activeSession.user.id}/${prefix}-${safeName}`;
-      const buffer = await call(() => fileBytes(file.data));
-      const { data, error } = await call(() => getClient().storage.from('licenses').upload(
-        path, buffer, { contentType: file.mimeType, upsert: false },
-      ));
-      if (error) {
-        const mapped = failure(error);
-        if (mapped.code === 'not-allowed' || mapped.code === 'not-signed-in') return 'not-allowed';
-        throw mapped;
-      }
-      if (data?.path !== path) throw new DataError('unknown');
-      return action('set_license_file', { p_path: path });
+      const path = await storeLicense(file);
+      return path ? action('set_license_file', { p_path: path }) : 'not-allowed';
+    },
+    async resubmitLicense(number, file) {
+      // Checked before the upload: a file that is already in Storage can't be taken back from here.
+      if (!validLicenseNumber(number)) return 'invalid-number';
+      if (!validLicenseFile(file)) return 'invalid-file';
+      const path = await storeLicense(file);
+      return path ? writeChoice('resubmit_license', { p_number: number.trim(), p_path: path }, RESUBMISSIONS) : 'not-allowed';
     },
 
     async listVerifications(status = 'pending') {

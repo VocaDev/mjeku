@@ -27,12 +27,13 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 24. `20261229000200_waitlist_openings.sql`
 25. `20261230000100_account_profile.sql`
 26. `20261230000200_waitlist_notice_limits.sql`
-27. `20261231000100_booking_and_licence_checks.sql`
-28. `20261231000200_corrected_answer_and_licence.sql`
-29. `20261231000300_cancelled_appointments.sql`
-30. `20261231000400_search_suggestions.sql` (aktivizon `pg_trgm`, që vjen me Supabase)
-31. `20261231000500_booked_for_somebody_else.sql`
-32. `20261231000600_reminder_for_somebody_else.sql`
+27. `20261230000300_resubmit_license.sql`
+28. `20261231000100_booking_and_licence_checks.sql`
+29. `20261231000200_corrected_answer_and_licence.sql`
+30. `20261231000300_cancelled_appointments.sql`
+31. `20261231000400_search_suggestions.sql` (aktivizon `pg_trgm`, që vjen me Supabase)
+32. `20261231000500_booked_for_somebody_else.sql`
+33. `20261231000600_reminder_for_somebody_else.sql`
 
 Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.

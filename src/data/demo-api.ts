@@ -585,6 +585,7 @@ function verificationItem(kind: VerificationKind, p: Pharmacy | Doctor): Verific
     decidedAt: p.license.decidedAt,
     note: p.license.note,
     suspendedBefore: demo.suspendedBefore(kind, p.license.number, p.id),
+    refusedBefore: demo.refusedBefore(p),
   };
 }
 
@@ -813,6 +814,7 @@ export const demoApi = {
   },
   async updatePassword(password) { return demo.updatePassword(activeAccount, password); },
   async uploadLicense(file) { return demo.uploadLicense(activeAccount, file); },
+  async resubmitLicense(number, file) { return demo.resubmitLicense(activeAccount, number, file); },
   async setProfileLocation(kind, id, lat, lng) { return demo.setProfileLocation(kind, id, lat, lng); },
   async restoreSession() { return null; },
   onSessionChange() { return () => {}; },
