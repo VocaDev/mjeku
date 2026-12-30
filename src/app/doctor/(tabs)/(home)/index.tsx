@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { addDays, dayMonth, longDate } from '@/components/doctors/dates';
 import { closedIn, dayCells, endOf, isClosedAllDay, isOpen, mergeSlots, shiftOf, stillFree, visitNow, type Gap } from '@/components/doctors/day';
-import { closeTime, earlierVisits, markVisit, openTime, visitCount, withPending, type Mark } from '@/components/doctors/visits';
+import { closeTime, markVisit, openTime, visitCount, withPending, type Mark } from '@/components/doctors/visits';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { AppointmentStatusText } from '@/components/status';
 import { usePendingKeys } from '@/components/Toast';
@@ -15,7 +15,8 @@ import {
 } from '@/components/ui';
 import { VerificationBanner } from '@/components/VerificationBanner';
 import {
-  countWaitlist, getDoctor, getWorkingHours, listDoctorAppointments, listFreeSlots, listTimeOff, startOfDay, type Appointment,
+  countWaitlist, getDoctor, getWorkingHours, listDoctorAppointments, listEarlierVisits, listFreeSlots, listTimeOff, startOfDay,
+  type Appointment,
 } from '@/data/api';
 import { freeCount, hhmm, timeLeft } from '@/lib/format';
 import { useOnline, useQuery } from '@/lib/useApi';
@@ -114,7 +115,7 @@ function DayPicker({ docId, day, today, open, onToggle, onPick }: {
 
 /** The patient of this moment. Before the visit and after "Erdhi" the second button opens the visit itself. */
 function CurrentVisit({ visit, now, onMark }: { visit: Appointment & { saving: boolean }; now: number; onMark: (mark: Mark) => void }) {
-  const { data } = useQuery(() => earlierVisits(visit), [visit.doctorId, visit.patientId, visit.start]);
+  const { data } = useQuery(() => listEarlierVisits(visit.id), [visit.id, visit.start]);
   const last = data?.[0];
   const time = `${hhmm(visit.start)} deri ${hhmm(endOf(visit))}`;
   const here = visit.status === 'arrived';

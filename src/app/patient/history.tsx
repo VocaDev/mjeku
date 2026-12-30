@@ -1,7 +1,7 @@
 // What is over: reservations and appointments, newest first. A medicine opens its page, to reserve it again.
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { cancelledText, isAhead } from '@/components/doctors/day';
+import { cancelledText, isAhead, visitorLine } from '@/components/doctors/day';
 import { openTicket } from '@/components/patient/focus';
 import { Offline, PageHeader } from '@/components/patient/parts';
 import { AppointmentStatusText, ReservationStatusText } from '@/components/status';
@@ -47,7 +47,7 @@ function History({ patientId }: { patientId: string }) {
             <Section title="Vizitat">
               <Group>
                 {visits.map((visit) => (
-                  <Row key={visit.id} title={`${dayLabel(visit.start)}, ${hhmm(visit.start)}`} meta={[visit.doctor.name, visit.status === 'cancelled' ? cancelledText(visit) : visit.doctor.clinic]}
+                  <Row key={visit.id} title={`${dayLabel(visit.start)}, ${hhmm(visit.start)}`} meta={[visitorLine(visit), visit.doctor.name, visit.status === 'cancelled' ? cancelledText(visit) : visit.doctor.clinic]}
                     status={<AppointmentStatusText status={visit.status} cancelledBy={visit.cancelledBy} />} />
                 ))}
               </Group>

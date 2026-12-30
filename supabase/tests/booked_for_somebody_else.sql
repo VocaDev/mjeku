@@ -141,6 +141,31 @@ begin
 end;
 $$;
 
+-- ---------- the reminder ----------
+
+reset role;
+update public.appointments set starts_at = now() + interval '20 hours', ends_at = now() + interval '20 hours 30 minutes'
+  where id = pg_temp.id_of('ana');
+update public.appointments set starts_at = now() + interval '21 hours', ends_at = now() + interval '21 hours 30 minutes'
+  where id = pg_temp.id_of('own');
+do $$
+declare
+  v_ana text;
+  v_own text;
+begin
+  perform app_private.send_reminders();
+  select body into v_ana from public.notifications where dedupe_key = 'appointment-reminder:' || pg_temp.id_of('ana');
+  select body into v_own from public.notifications where dedupe_key = 'appointment-reminder:' || pg_temp.id_of('own');
+  -- The parent is told whose visit it is; their own has no name.
+  if v_ana is null or v_ana not like 'Dr. Tjeter, për Ana P., %.' then raise exception 'reminder for the child: %', v_ana; end if;
+  if v_own is null or v_own like '%për %' then raise exception 'own reminder: %', v_own; end if;
+  if has_function_privilege('authenticated', 'app_private.send_reminders()', 'execute') then
+    raise exception 'anybody can send reminders';
+  end if;
+end;
+$$;
+set local role authenticated;
+
 -- ---------- the account is deleted ----------
 
 select pg_temp.act_as('3');

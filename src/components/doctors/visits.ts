@@ -1,6 +1,6 @@
 // What a doctor can do with a visit or an hour. Shared by the day and the visit screen.
 import { showToast } from '@/components/Toast';
-import { addTimeOff, listDoctorAppointments, removeTimeOff, setAppointmentStatus, type Appointment, type TimeOff } from '@/data/api';
+import { addTimeOff, removeTimeOff, setAppointmentStatus, type Appointment, type TimeOff } from '@/data/api';
 import { attempt } from '@/lib/errors';
 import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
@@ -79,18 +79,6 @@ export async function openTime(off: TimeOff) {
       if (!again.value.ok) return 'Një pacient sapo e caktoi këtë orë. Mbeti e hapur.';
     },
   });
-}
-
-/**
- * The finished visits of the same patient in the last year, newest first. The database does not tell a doctor who the
- * patient is yet (`patientId` is empty there), and a list by name could mix two people: then there is no history.
- */
-export async function earlierVisits(visit: Pick<Appointment, 'doctorId' | 'patientId' | 'start'>) {
-  if (!visit.patientId) return null;
-  const from = new Date(visit.start);
-  from.setFullYear(from.getFullYear() - 1);
-  const list = await listDoctorAppointments(visit.doctorId, from.getTime(), visit.start);
-  return list.filter((a) => a.patientId === visit.patientId && a.status === 'done').reverse();
 }
 
 export const visitCount = (n: number) => (n === 1 ? '1 vizitë' : `${n} vizita`);

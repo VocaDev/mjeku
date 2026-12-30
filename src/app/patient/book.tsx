@@ -1,13 +1,12 @@
-import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { openLogin } from '@/auth/gate';
-import { dayWord, downloadCalendar, timesLike, type MoveParams } from '@/components/doctors/booking';
+import { addToCalendar, dayWord, timesLike, type MoveParams } from '@/components/doctors/booking';
 import { longDate, whenPhrase, whenTitle } from '@/components/doctors/dates';
-import { endOf, isOpen, ownVisit, stillAt } from '@/components/doctors/day';
+import { endOf, isOpen, ownVisit, stillAt, visitorLine } from '@/components/doctors/day';
 import { Field } from '@/components/Field';
 import { LoginRequired } from '@/components/LoginRequired';
 import { SheetFrame } from '@/components/SheetFrame';
@@ -17,14 +16,14 @@ import {
 import {
   bookAppointment, getDoctor, listPatientAppointments, rescheduleAppointment, startOfDay, type Appointment, type Doctor, type User,
 } from '@/data/api';
-import { hhmm, shortName } from '@/lib/format';
+import { hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useMutation, useQuery } from '@/lib/useApi';
 import { space } from '@/theme';
 
-/** The reason is one short line in the database, and the name of another person goes in front of it. */
+/** The most the server takes, for either. */
 const REASON_LENGTH = 120;
-const NAME_LENGTH = 40;
+const NAME_LENGTH = 120;
 
 type Params = { doctorId: string; start: string; reason?: string; who?: string } & MoveParams;
 
@@ -67,8 +66,9 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
   const details = useQuery(() => (valid ? getDoctor(doctorId) : Promise.resolve(null)), [doctorId, valid]);
   // Only a warning: without this list the appointment can still be booked.
   const mine = useQuery(() => listPatientAppointments(user.id), [user.id]);
-  const write = useMutation((time: number, text: string) => move ? rescheduleAppointment(move, time) : bookAppointment({
-    doctorId, patientId: user.id, patientName: shortName(user.name), start: time, reason: text,
+  const write = useMutation((time: number) => move ? rescheduleAppointment(move, time) : bookAppointment({
+    doctorId, patientId: user.id, patientName: user.name, start: time, reason: reason.trim(),
+    ...(forOther ? { forName: name.trim().replace(/\s+/g, ' ') } : {}),
   }));
   /** What the patient's own list says about this hour, read again from the server. */
   const check = useMutation(async (time: number) => ownVisit(await listPatientAppointments(user.id), { doctorId, start: time, move }) ?? null);
@@ -110,13 +110,13 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
   const end = start + minutes * 60_000;
   const clash = mine.data?.find((a) => a.id !== move && isOpen(a) && a.start < end && endOf(a) > start);
   const taken = others?.taken === start;
-  const prefix = forOther ? `Për ${name.trim()}` : '';
+  const moved = mine.data?.find((a) => a.id === move);
+  const visitor = moved && visitorLine(moved);
 
   const submit = async () => {
     if (pending || taken) return;
     if (forOther && !name.trim()) return setNameMissing(true);
     setRefused(undefined);
-    const text = [prefix, reason.trim()].filter(Boolean).join(': ').slice(0, REASON_LENGTH);
     const done = (appointment: Appointment) => {
       haptic.success();
       setBooked(appointment);
@@ -128,7 +128,7 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
       setUnsure(!found.ok);
       return setRefused({ text: found.ok ? `Termini nuk u ${move ? 'zhvendos' : 'caktua'}. Provo përsëri.` : found.message });
     }
-    const result = await write.run(start, text);
+    const result = await write.run(start);
     if (result.ok && result.value.ok) return done(result.value.appointment);
     const lost = !result.ok && (result.code === 'network' || result.code === 'unknown');
     if (result.ok || lost) {
@@ -170,6 +170,7 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
         <Title>{whenTitle(start, today)}</Title>
         <Body>{longDate(start)}, {hhmm(start)} deri {hhmm(end)}</Body>
         {move && Number(from) > 0 ? <Meta>Zëvendëson terminin e tanishëm, {whenPhrase(Number(from), today)}.</Meta> : null}
+        {visitor ? <Meta>{visitor}</Meta> : null}
       </View>
       <DoctorLine doctor={doctor} />
 
@@ -192,7 +193,7 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
               error={nameMissing ? 'Shkruaj emrin, që mjeku të dijë kë pret.' : undefined} onChangeText={(text) => { setName(text); setNameMissing(false); }} />
           ) : null}
           <Field label="Arsyeja (nuk është e detyrueshme)" placeholder="P.sh. kontroll i tensionit" value={reason} editable={!pending}
-            maxLength={REASON_LENGTH - (forOther ? NAME_LENGTH + 6 : 0)} onChangeText={setReason} />
+            maxLength={REASON_LENGTH} onChangeText={setReason} />
         </>
       )}
 
@@ -220,18 +221,11 @@ function DoctorLine({ doctor }: { doctor: Doctor }) {
 
 function Booked({ appointment, doctor, moved }: { appointment: Appointment; doctor: Doctor; moved: boolean }) {
   const [failed, setFailed] = useState(false);
+  const visitor = visitorLine(appointment);
   const saveCalendar = async () => {
     setFailed(false);
-    const event = {
-      title: `Vizitë: ${doctor.name}`,
-      location: `${doctor.clinic}, ${doctor.address}`,
-      startDate: new Date(appointment.start),
-      endDate: new Date(endOf(appointment)),
-      notes: appointment.reason || undefined,
-    };
     try {
-      if (Platform.OS === 'web') downloadCalendar({ id: appointment.id, ...event });
-      else await createEventInCalendarAsync(event);
+      await addToCalendar(appointment, doctor);
     } catch {
       setFailed(true);
     }
@@ -241,6 +235,7 @@ function Booked({ appointment, doctor, moved }: { appointment: Appointment; doct
       <View accessibilityLiveRegion="polite">
         <Title>{moved ? 'Termini u zhvendos' : 'Termini u caktua'}</Title>
         <Body>{longDate(appointment.start)}, {hhmm(appointment.start)} deri {hhmm(endOf(appointment))}</Body>
+        {visitor ? <Body>{visitor}</Body> : null}
         {appointment.reason ? <Meta>{appointment.reason}</Meta> : null}
       </View>
       <DoctorLine doctor={doctor} />

@@ -23,7 +23,6 @@ Ekranet e katër roleve janë gati në dizajnin v4. Këtu janë vetëm gjërat q
 | Puna | Ku |
 | --- | --- |
 | Konfirmimi i email-it | “Kontrollo emailin” është gati dhe lidhja kthen te hyrja. Mbetet prova me email të vërtetë, pastaj aktivizimi i **Confirm email**. |
-| Termini për dikë tjetër dhe “Vizitat e mëparshme” | Serveri dhe demo janë gati (`forName`, `bookedBy`, `listEarlierVisits`). Mbeten ekranet, **të dyja bashkë**: te `src/app/patient/book.tsx` dërgo emrin si `forName`, jo para arsyes; te `src/components/doctors/visits.ts` merri vizitat nga `listEarlierVisits(visit.id)`. Vetëm njëra prej tyre do ta tregonte vizitën e fëmijës te historiku i prindit. Te `src/app/doctor/visit.tsx` shfaq `bookedBy`. |
 | SMTP | Vendos SMTP të posaçëm për email-et e llogarisë. |
 | Fshirja për dyqanet e aplikacioneve | Apple kërkon nisjen e fshirjes nga aplikacioni. Google Play kërkon edhe një mënyrë për ta kërkuar jashtë aplikacionit. Nga aplikacioni është gati (`delete-account.tsx`). Për Google mbetet adresa publike. [Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/) · [Google Play](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en-en) |
 | Privatësia, kushtet dhe mbajtja e të dhënave | `src/app/legal.tsx` ka tekst draft. Duhet kontrolli ligjor: ligji i Kosovës për të dhënat personale dhe ruajtja 2 vjet e licencave të pezulluara. Vendos proces për heqjen e licencave që mbeten në Storage. Historiku i stokut ruan emrin e farmacistit. |

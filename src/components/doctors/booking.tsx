@@ -1,13 +1,15 @@
 // What the patient's way to a doctor shares: the free times, the favourites and the calendar file.
+import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { useState } from 'react';
+import { Platform } from 'react-native';
 
 import { HeaderAction } from '@/components/ui';
-import { listFavorites, listFreeSlots, setFavorite, startOfDay, type Doctor } from '@/data/api';
+import { listFavorites, listFreeSlots, setFavorite, startOfDay, type Appointment, type Doctor } from '@/data/api';
 import { attempt } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 import { bookingDays, dayPhrase, weekdayName } from './dates';
-import { stillFree } from './day';
+import { endOf, stillFree } from './day';
 
 export { bookingDays, dayPhrase, longDate as bookingDate } from './dates';
 
@@ -62,8 +64,21 @@ export function FavoriteDoctor({ doctorId, name }: { doctorId: string; name: str
   );
 }
 
+/** Opens the phone's calendar with the appointment filled in. Throws when it cannot be opened. */
+export async function addToCalendar(appointment: Appointment, doctor: Doctor) {
+  const event = {
+    title: `Vizitë: ${doctor.name}${appointment.bookedBy ? `, për ${appointment.patientName}` : ''}`,
+    location: `${doctor.clinic}, ${doctor.address}`,
+    startDate: new Date(appointment.start),
+    endDate: new Date(endOf(appointment)),
+    notes: appointment.reason || undefined,
+  };
+  if (Platform.OS === 'web') downloadCalendar({ id: appointment.id, ...event });
+  else await createEventInCalendarAsync(event);
+}
+
 /** Web only: there is no calendar app to open, so the appointment is handed over as a calendar file. */
-export function downloadCalendar(event: { id: string; title: string; startDate: Date; endDate: Date; location: string; notes?: string }) {
+function downloadCalendar(event: { id: string; title: string; startDate: Date; endDate: Date; location: string; notes?: string }) {
   const timestamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
   const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n|\r/g, '\\n').replace(/[;,]/g, '\\$&');
   const lines = [

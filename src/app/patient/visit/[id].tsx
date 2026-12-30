@@ -1,12 +1,11 @@
 // One appointment of the patient: when, where, and what can still be changed.
-import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
-import { downloadCalendar } from '@/components/doctors/booking';
-import { cancelledText } from '@/components/doctors/day';
+import { addToCalendar } from '@/components/doctors/booking';
+import { cancelledText, visitorLine } from '@/components/doctors/day';
 import { LoginRequired } from '@/components/LoginRequired';
 import { Offline, PageHeader } from '@/components/patient/parts';
 import { AppointmentStatusText } from '@/components/status';
@@ -54,22 +53,16 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
   const { run, pending, failure } = useMutation(cancelAppointment);
   const [asking, setAsking] = useState(false);
   const [calendarFailed, setCalendarFailed] = useState(false);
-  const { id, start, minutes = 30, doctor, reason, status } = visit;
+  const { id, start, doctor, reason, status } = visit;
   const upcoming = status === 'booked' && start > now;
   const cancelled = status === 'cancelled';
+  const visitor = visitorLine(visit);
   const why = cancelled ? cancelledText(visit) : undefined;
 
   const calendar = async () => {
     setCalendarFailed(false);
-    const event = {
-      title: `Vizitë: ${doctor.name}`,
-      startDate: new Date(start),
-      endDate: new Date(start + minutes * 60_000),
-      location: `${doctor.clinic}, ${doctor.address}`,
-    };
     try {
-      if (Platform.OS === 'web') downloadCalendar({ id, ...event });
-      else await createEventInCalendarAsync(event);
+      await addToCalendar(visit, doctor);
     } catch {
       setCalendarFailed(true);
     }
@@ -81,6 +74,7 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
         <Title>{`${dayLabel(start)}, ${hhmm(start)}`}</Title>
         <AppointmentStatusText status={status} cancelledBy={visit.cancelledBy} />
         {why ? <Body>{why}</Body> : null}
+        {visitor ? <Body>{visitor}</Body> : null}
       </View>
       <Group>
         <Row leading={<Avatar name={doctor.name} />} title={doctor.name} meta={doctor.specialty} chevron

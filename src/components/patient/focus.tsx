@@ -1,6 +1,7 @@
 // "Tani" for a patient: the one thing to do now. The home shows it as its block, "Të miat" as its first band.
 import { router } from 'expo-router';
 
+import { visitorLine } from '@/components/doctors/day';
 import { distanceLabel, NowBlock, shortPharmacy, ticketState } from '@/components/ui';
 import { startOfDay, type AppointmentDetail, type PatientRequest, type ReservationDetail } from '@/data/api';
 import { hhmm, timeLeft } from '@/lib/format';
@@ -70,9 +71,10 @@ export function FocusBlock({ focus, coords, now }: { focus: Focus; coords: Coord
     );
   }
   const { start, doctor } = focus.visit;
+  const visitor = visitorLine(focus.visit);
   return (
-    <NowBlock title={start <= now ? 'Termini yt është tani' : `Termini në ${hhmm(start)}`}
-      lines={[`${doctor.name}, ${doctor.specialty.toLowerCase()}`, `${doctor.clinic}, ${distanceLabel(distanceKm(coords, doctor))}`]}
+    <NowBlock title={start <= now ? (visitor ? 'Termini është tani' : 'Termini yt është tani') : `Termini në ${hhmm(start)}`}
+      lines={[visitor, `${doctor.name}, ${doctor.specialty.toLowerCase()}`, `${doctor.clinic}, ${distanceLabel(distanceKm(coords, doctor))}`]}
       action={{ label: 'Rruga', icon: { ios: 'arrow.triangle.turn.up.right.diamond', md: 'directions' }, onPress: () => directions(doctor.clinic, doctor.address) }}
       secondary={{ label: 'Telefono', icon: { ios: 'phone', md: 'call' }, onPress: () => call(doctor.phone) }} />
   );

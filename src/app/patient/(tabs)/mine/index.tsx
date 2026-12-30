@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
-import { cancelledText, isAhead } from '@/components/doctors/day';
+import { cancelledText, isAhead, visitorLine } from '@/components/doctors/day';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { TopTitle } from '@/components/nav';
 import { findFocus, FocusBlock, openMedicinePage, openReservations, openTicket } from '@/components/patient/focus';
@@ -131,7 +131,7 @@ function Visits({ items }: { items: AppointmentDetail[] }) {
       <Group>
         {items.map(({ id, start, doctor, status, ...visit }) => (
           <Row key={id} quiet={status === 'cancelled'} title={`${dayLabel(start)}, ${hhmm(start)}`}
-            meta={[`${doctor.name}, ${doctor.specialty.toLowerCase()}`, status === 'cancelled' ? cancelledText(visit) : doctor.clinic]}
+            meta={[visitorLine(visit), `${doctor.name}, ${doctor.specialty.toLowerCase()}`, status === 'cancelled' ? cancelledText(visit) : doctor.clinic]}
             status={<AppointmentStatusText status={status} cancelledBy={visit.cancelledBy} />}
             chevron onPress={() => router.push({ pathname: '/patient/visit/[id]', params: { id } })} />
         ))}

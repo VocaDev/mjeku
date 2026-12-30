@@ -6,7 +6,7 @@ import { test } from 'node:test';
 const demo = await import('../src/data/demo.ts');
 const { DataError, rxStatus } = await import('../src/data/data-contract.ts');
 const { openStatus } = await import('../src/components/hours.ts');
-const { cancelledText, isAhead } = await import('../src/components/doctors/day.ts');
+const { cancelledText, isAhead, visitorLine } = await import('../src/components/doctors/day.ts');
 const { similarity, suggestNames } = await import('../src/data/suggest.ts');
 
 const MIN = 60_000;
@@ -170,6 +170,11 @@ test('a visit for somebody else has their name, and the histories of one account
   const ana = demo.bookAppointment({ ...account, forName: ' Ana Prova ', start: slots[1], reason: 'Kollë' }).appointment;
   assert.deepEqual([own.patientName, own.bookedBy, 'forName' in own], ['Prind P.', undefined, false]);
   assert.deepEqual([ana.patientName, ana.bookedBy, ana.reason, 'forName' in ana], ['Ana Prova', 'Prind P.', 'Kollë', false]);
+  assert.deepEqual([visitorLine(own), visitorLine(ana)], [undefined, 'Për Ana Prova']);
+  // Moving it keeps who comes and who booked.
+  const moved = demo.rescheduleAppointment(ana.id, slots.at(-1)).appointment;
+  assert.deepEqual([moved.patientName, moved.bookedBy, moved.reason], ['Ana Prova', 'Prind P.', 'Kollë']);
+  assert.ok(demo.getState().notifications.some((n) => n.recipientId === doctor.id && n.title === 'Termini u zhvendos' && n.body.startsWith('Ana P.: ')));
   assert.ok(demo.getState().notifications.some((n) => n.recipientId === doctor.id && n.title === 'Termin i ri' && n.body.startsWith('Ana P., ')));
   for (const forName of ['', '  ', 'a'.repeat(121)]) {
     assert.throws(() => demo.bookAppointment({ ...account, forName, start: slots[2], reason: '' }), /invalid name/);

@@ -58,6 +58,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 29. `20261231000300_cancelled_appointments.sql`
 30. `20261231000400_search_suggestions.sql` (aktivizon `pg_trgm`, që vjen me Supabase)
 31. `20261231000500_booked_for_somebody_else.sql`
+32. `20261231000600_reminder_for_somebody_else.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 

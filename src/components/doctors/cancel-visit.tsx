@@ -28,7 +28,7 @@ export function CancelVisit({ appointment, onCancelled }: { appointment: Appoint
     const result = await cancel.run(appointment.id, reason.trim());
     if (result.ok) {
       haptic.success();
-      showToast({ message: `Termini u anulua. ${appointment.patientName} u njoftua.` });
+      showToast({ message: `Termini u anulua. ${appointment.bookedBy ?? appointment.patientName} u njoftua.` });
       return onCancelled();
     }
     haptic.error();

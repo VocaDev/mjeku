@@ -27,6 +27,9 @@ export const stillAt = (mine: Pick<Appointment, 'id' | 'start' | 'status'>[], { 
  */
 export const isAhead = (a: Pick<Appointment, 'start' | 'status'>, now: number) =>
   a.status === 'cancelled' ? midnight(a.start) >= midnight(now) : a.status === 'booked' && a.start > now;
+/** "Për Ana Hoxha", on the patient's own screens, when somebody else comes to the doctor. */
+export const visitorLine = ({ patientName, bookedBy }: Pick<Appointment, 'patientName' | 'bookedBy'>) =>
+  bookedBy ? `Për ${patientName}` : undefined;
 /** Who cancelled the patient's appointment and why, in one line. */
 export const cancelledText = ({ cancelledBy, cancelReason }: Pick<Appointment, 'cancelledBy' | 'cancelReason'>) =>
   cancelledBy === 'patient' ? 'E anulove ti'

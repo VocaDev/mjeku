@@ -1,4 +1,4 @@
-// One visit: who, when, why, what can be done with it, and the earlier visits of the same patient.
+// One visit: who, when, why, what can be done with it, who booked it, and the earlier visits of the same person.
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -6,13 +6,13 @@ import { useUser } from '@/auth/AuthContext';
 import { CancelVisit } from '@/components/doctors/cancel-visit';
 import { addDays, dayMonth, longDate } from '@/components/doctors/dates';
 import { endOf } from '@/components/doctors/day';
-import { earlierVisits, markVisit, withPending, type Mark } from '@/components/doctors/visits';
+import { markVisit, withPending, type Mark } from '@/components/doctors/visits';
 import { AppointmentStatusText } from '@/components/status';
 import { usePendingKeys } from '@/components/Toast';
 import {
   Body, Button, ButtonPair, EmptyState, ErrorState, Group, LoadingRows, Meta, OfflineNote, Row, Screen, Section, Title,
 } from '@/components/ui';
-import { listDoctorAppointments, startOfDay, type Appointment } from '@/data/api';
+import { listDoctorAppointments, listEarlierVisits, startOfDay, type Appointment } from '@/data/api';
 import { hhmm } from '@/lib/format';
 import { useOnline, useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
@@ -64,6 +64,7 @@ function Visit({ visit, now, refresh }: { visit: Appointment & { saving: boolean
         <Title>{visit.patientName}</Title>
         <Body>{longDate(visit.start, now)}, {hhmm(visit.start)} deri {hhmm(endOf(visit))}</Body>
         <AppointmentStatusText status={visit.status} />
+        {visit.bookedBy ? <Meta>E caktoi {visit.bookedBy}</Meta> : null}
       </View>
       {canArrive ? (
         <ButtonPair>
@@ -86,8 +87,7 @@ function Visit({ visit, now, refresh }: { visit: Appointment & { saving: boolean
 }
 
 function Earlier({ visit, now }: { visit: Appointment; now: number }) {
-  const { data, error, retry } = useQuery(() => earlierVisits(visit), [visit.doctorId, visit.patientId, visit.start]);
-  if (data === null) return null;
+  const { data, error, retry } = useQuery(() => listEarlierVisits(visit.id), [visit.id, visit.start]);
   return (
     <Section title="Vizitat e mëparshme">
       {!data ? (
