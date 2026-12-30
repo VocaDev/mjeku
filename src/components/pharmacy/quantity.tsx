@@ -23,7 +23,7 @@ export function QuantityPad({ typed, start = 0, onChange, quick, disabled }: {
       {quick ? (
         <View style={styles.quick}>
           {QUICK.map((n) => (
-            <Button key={n} label={`+${n}`} accessibilityLabel={`Shto ${n} kuti`} variant="soft" size="small" disabled={disabled} style={styles.quickButton}
+            <Button key={n} label={`+${n}`} accessibilityLabel={`Rrite numrin me ${n}`} variant="soft" size="small" disabled={disabled} style={styles.quickButton}
               onPress={() => { if (value + n < 10 ** MAX_DIGITS) onChange(value + n); }} />
           ))}
         </View>

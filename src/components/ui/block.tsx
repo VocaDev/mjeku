@@ -108,7 +108,7 @@ export function TopBar({ title, onPress, expanded, accessibilityLabel, right }: 
   right?: ReactNode;
 }) {
   const st = useStyles();
-  const text = <Text style={st.barTitle} maxFontSizeMultiplier={1.3} numberOfLines={1}>{title}</Text>;
+  const text = <Text style={st.barTitle} maxFontSizeMultiplier={1.3} numberOfLines={2}>{title}</Text>;
   return (
     <View style={st.bar}>
       {onPress ? (
