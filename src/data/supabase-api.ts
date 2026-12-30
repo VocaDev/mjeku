@@ -421,8 +421,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
       const value = await rpc('list_free_slots', { p_doctor_id: doctorId, p_day_start: dayStart });
       return Array.isArray(value) ? value.filter((slot): slot is number => typeof slot === 'number') : [];
     },
-    bookAppointment({ doctorId, start, reason }) {
-      return writeResult<BookResult>('book_appointment', { p_doctor_id: doctorId, p_start: start, p_reason: reason },
+    bookAppointment({ doctorId, start, reason, forName }) {
+      return writeResult<BookResult>('book_appointment',
+        { p_doctor_id: doctorId, p_start: start, p_reason: reason, ...(forName === undefined ? {} : { p_for_name: forName }) },
         'appointment', ['slot-taken']);
     },
     rescheduleAppointment(id, start) {
@@ -454,6 +455,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
       return rows<Appointment>(
         await privateRead('list_doctor_appointments', { p_doctor_id: doctorId, p_from: from, p_to: to }),
       );
+    },
+    async listEarlierVisits(appointmentId) {
+      return rows<Appointment>(await privateRead('list_earlier_visits', { p_appointment_id: appointmentId }));
     },
     async listPatientAppointments() {
       return rows<AppointmentDetail>(await privateRead('list_patient_appointments')).map((row) =>

@@ -176,7 +176,10 @@ export type Appointment = {
   id: string;
   doctorId: string;
   patientId: string;
+  /** Who comes to the doctor. */
   patientName: string;
+  /** The name of the account, when the visit was booked for somebody else. */
+  bookedBy?: string;
   start: number;
   /** How long it lasts. Appointments from before doctors set their hours are 30. */
   minutes?: number;
@@ -347,6 +350,8 @@ export type BookInput = {
   doctorId: string;
   patientId: string;
   patientName: string;
+  /** Who comes, when it is not the patient of the account (a child, a parent). 1 to 120 characters. */
+  forName?: string;
   /** Start of the slot, in ms since 1970. */
   start: number;
   reason: string;
@@ -657,6 +662,11 @@ export interface DataSource {
   isOnWaitlist(doctorId: string, patientId: string): Promise<boolean>;
   countWaitlist(doctorId: string): Promise<number>;
   listDoctorAppointments(doctorId: string, from: number, to: number): Promise<Appointment[]>;
+  /**
+   * For the doctor of this visit: the finished visits of the same person at this doctor in the year before it, newest
+   * first. Somebody the account booked for is a different person from its owner.
+   */
+  listEarlierVisits(appointmentId: string): Promise<Appointment[]>;
   listPatientAppointments(patientId: string): Promise<AppointmentDetail[]>;
   signIn(credentials: Credentials): Promise<SignInResult>;
   register(input: RegisterInput): Promise<RegisterResult>;

@@ -160,6 +160,39 @@ test('a patient books at most ten times in an hour, also when they cancel, and h
   assert.throws(() => book('t-five', slots[6], now), limited);
 });
 
+test('a visit for somebody else has their name, and the histories of one account do not mix', () => {
+  const [doctor, other] = demo.getState().doctors.filter((d) => d.verification === 'verified');
+  const DAY = 24 * 60 * MIN;
+  const today = new Date().setHours(12, 0, 0, 0);
+  const slots = Array.from({ length: 14 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, new Date(today + (i + 1) * DAY).setHours(0, 0, 0, 0))).flat();
+  const account = { doctorId: doctor.id, patientId: 't-parent', patientName: 'Prind P.' };
+  const own = demo.bookAppointment({ ...account, start: slots[0], reason: '' }).appointment;
+  const ana = demo.bookAppointment({ ...account, forName: ' Ana Prova ', start: slots[1], reason: 'Kollë' }).appointment;
+  assert.deepEqual([own.patientName, own.bookedBy, 'forName' in own], ['Prind P.', undefined, false]);
+  assert.deepEqual([ana.patientName, ana.bookedBy, ana.reason, 'forName' in ana], ['Ana Prova', 'Prind P.', 'Kollë', false]);
+  assert.ok(demo.getState().notifications.some((n) => n.recipientId === doctor.id && n.title === 'Termin i ri' && n.body.startsWith('Ana P., ')));
+  for (const forName of ['', '  ', 'a'.repeat(121)]) {
+    assert.throws(() => demo.bookAppointment({ ...account, forName, start: slots[2], reason: '' }), /invalid name/);
+  }
+
+  const past = (id, days, more = {}) => demo.getState().appointments.push({
+    id, ...account, start: slots[0] - days * DAY, reason: '', status: 'done', ...more,
+  });
+  const forAna = { patientName: 'ANA  prova', bookedBy: 'Prind P.' };
+  past('h-own', 10);
+  past('h-ana-1', 40, forAna);
+  past('h-ana-2', 30, forAna);
+  past('h-ben', 20, { patientName: 'Ben Prova', bookedBy: 'Prind P.' });
+  past('h-old', 400, forAna);
+  past('h-missed', 50, { ...forAna, status: 'noshow' });
+  past('h-other-doctor', 31, { ...forAna, doctorId: other.id });
+  past('h-other-account', 32, { ...forAna, patientId: 't-somebody' });
+  const earlier = (visit, doctorId = doctor.id) => demo.earlierVisits(visit.id, doctorId).map((a) => a.id);
+  assert.deepEqual(earlier(ana), ['h-ana-2', 'h-ana-1']);
+  assert.deepEqual(earlier(own), ['h-own']);
+  assert.deepEqual([earlier(ana, other.id), demo.earlierVisits(ana.id), demo.earlierVisits('nothing', doctor.id)], [[], [], []]);
+});
+
 test('a request reaches only the pharmacies it was sent to', () => {
   const med = demo.getState().medicines.at(-1).id;
   const { id } = demo.broadcastRequest({ medId: med, patientId: 't-request', patientName: 'Provë Prova' });

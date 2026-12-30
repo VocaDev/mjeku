@@ -53,6 +53,7 @@ export const {
   isOnWaitlist,
   countWaitlist,
   listDoctorAppointments,
+  listEarlierVisits,
   listPatientAppointments,
   signIn,
   register,

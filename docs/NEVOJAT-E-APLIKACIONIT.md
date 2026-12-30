@@ -154,8 +154,8 @@ Merr: mjekun (nga sesioni) dhe `hours` në formën e mësipërme. Kthen: `{ ok: 
 Rregulla: vetëm mjeku i vet. E vlefshme: gjatësia është një nga 15/20/30/45/60, çdo ditë pune fillon para se të mbarojë, në hapa 5 minutash, dhe nxë të paktën një termin. **Terminet që janë caktuar tashmë nuk preken**, edhe nëse bien jashtë orarit të ri; `outsideHours` tregon sa terminet e ardhshme (`booked`/`arrived`) janë jashtë orarit, që mjeku t'i trajtojë vetë. Çdo termin ruan gjatësinë e vet kur caktohet, kështu që ndryshimi i gjatësisë nuk e prish të vjetrin. Një orë është e lirë vetëm nëse nuk përputhet me asnjë termin tjetër (jo vetëm fillim i njëjtë).
 
 **`bookAppointment(input)`** · MVP 7
-Merr: `doctorId`, `start`, `reason` (deri 120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
-Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut. Një pacient ka deri në 5 termine të ardhshme dhe cakton deri në 10 në orë, edhe nëse i anulon; pastaj `'limit-reached'`.
+Merr: `doctorId`, `start`, `reason` (deri 120 shenja) dhe, kur vjen dikush tjetër, `forName` (1–120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
+Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut. Një pacient ka deri në 5 termine të ardhshme dhe cakton deri në 10 në orë, edhe nëse i anulon; pastaj `'limit-reached'`. Me `forName`, `patientName` te termini është ai që vjen, dhe `bookedBy` është emri i llogarisë; pa të, `bookedBy` mungon. Emri bosh ose tepër i gjatë është gabim.
 
 **`rescheduleAppointment(id, start)`** · issue #26
 Merr: id dhe orën e re. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason }` me `'slot-taken'` ose `'not-allowed'`.
@@ -180,6 +180,10 @@ Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` →
 **`listDoctorAppointments(doctorId, from, to)`** · MVP 13
 Merr: mjekun (nga sesioni) dhe intervalin [`from`, `to`). Kthen: terminet, më të hershmit të parët, pa të anuluarat.
 Rregulla: mjeku sheh vetëm terminet e veta. Emri i pacientit dhe arsyeja shfaqen vetëm te mjeku i atij termini.
+
+**`listEarlierVisits(appointmentId)`** · MVP 13
+Merr: id e një termini. Kthen: vizitat `done` të të njëjtit person te i njëjti mjek, në vitin para atij termini, më të rejat të parat.
+Rregulla: vetëm mjeku i atij termini; të tjerët marrin listë bosh. ID-ja e llogarisë nuk i jepet mjekut. Një llogari mund të caktojë për disa persona, prandaj vizitat e saj dhe të secilit person nuk përzihen: personi tjetër gjendet me emër, pa dalluar shkronjat e mëdha. Emri i shkruar ndryshe tregon më pak, kurrë vizitat e dikujt tjetër.
 
 **`listPatientAppointments(patientId)`** · MVP 7, 8
 Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët. I anuluari ka `cancelledBy` (`patient`, `doctor`, `profile` kur mjeku u pezullua ose u largua; mungon kur nuk dihet) dhe, kur e anuloi mjeku, `cancelReason`. Te “Të miat” qëndron derisa të kalojë dita, pastaj te historiku.

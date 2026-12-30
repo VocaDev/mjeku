@@ -416,6 +416,11 @@ async function listDoctorAppointments(doctorId: string, from: number, to: number
     .sort((a, b) => a.start - b.start);
 }
 
+/** The finished visits of the same person at this doctor in the year before this visit, newest first. Only for that doctor. */
+async function listEarlierVisits(appointmentId: string): Promise<Appointment[]> {
+  return demo.earlierVisits(appointmentId, activeAccount?.role === 'doctor' ? activeAccount.linkedId : undefined);
+}
+
 /** A patient's appointments, earliest first, without the cancelled ones. */
 async function listPatientAppointments(patientId: string): Promise<AppointmentDetail[]> {
   const s = demo.getState();
@@ -746,6 +751,7 @@ export const demoApi = {
   isOnWaitlist,
   countWaitlist,
   listDoctorAppointments,
+  listEarlierVisits,
   listPatientAppointments,
   signIn,
   register,
