@@ -14,60 +14,89 @@ language sql immutable strict set search_path = '' as $$
     '(^| )([0-9_]+) ?(mcg|mg|ml|iu|ui|g|l|%|mc|m|i)(?= |$)', '\1\2~\3', 'g'))
 $$;
 
--- phrase: as typed. words: what has to be in the name, a substance or another name. doses: the numbers, with their unit
--- when it was typed. name: what the order of the results goes by, the words without the numbers.
-create function app_private.search_terms(p_query text, out phrase text, out words text[], out doses text[], out name text)
+-- The name and the strength of each medicine in that form, stored once: a search never works it out again.
+alter table public.medicines
+  add column dose_words text generated always as (app_private.dose_text(name || ' ' || strength)) stored;
+
+create function app_private.is_unit(p_word text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p_word in ('mcg', 'mg', 'g', 'ml', 'l', 'iu', 'ui', '%')
+$$;
+
+-- phrase: as typed. whole: the same in the form above. words: what has to be in the name, a substance, another name or
+-- the strength. doses: the numbers, with their unit when it was typed. name: what the order of the results goes by, the
+-- words without the numbers and the units. Everybody can search, also without an account: a repeated word counts once,
+-- and only the first 5 words and 5 numbers count, so that a long text costs no more than a short one.
+create function app_private.search_terms(p_query text,
+  out phrase text, out whole text, out words text[], out doses text[], out name text)
 language plpgsql immutable set search_path = '' as $$
 declare
   v_parts text[];
 begin
   phrase := coalesce(app_private.fold(app_private.clean(left(p_query, 160), 160, false)), '');
-  v_parts := string_to_array(app_private.dose_text(phrase), ' ');
-  words := array(select part from unnest(v_parts) with ordinality as p(part, n) where part <> '' and part !~ '^[0-9]' order by n);
-  doses := array(select part from unnest(v_parts) with ordinality as p(part, n) where part ~ '^[0-9]' order by n);
-  name := case when cardinality(doses) > 0 and cardinality(words) > 0 then array_to_string(words, ' ') else phrase end;
+  whole := app_private.dose_text(phrase);
+  v_parts := string_to_array(whole, ' ');
+  words := array(select part from unnest(v_parts) with ordinality as p(part, n)
+    where part <> '' and part !~ '^[0-9]' group by part order by min(n) limit 5);
+  doses := array(select part from unnest(v_parts) with ordinality as p(part, n)
+    where part ~ '^[0-9]' group by part order by min(n) limit 5);
+  name := case when cardinality(doses) > 0 then
+    array_to_string(array(select w.word from unnest(words) with ordinality as w(word, n)
+      where not app_private.is_unit(w.word) order by w.n), ' ') end;
+  if coalesce(name, '') = '' then name := phrase; end if;
 end;
 $$;
 
--- Used by the search and by the pharmacy's stock. A number is found from its start, so "10" already shows 100 mg while
--- somebody types; right_dose puts the real 10 first.
-create function app_private.matches(p_med public.medicines, p_phrase text, p_words text[], p_doses text[]) returns boolean
-language sql stable set search_path = '' as $$
-  select p_phrase <> '' and (
-    strpos(p_med.name_fold, p_phrase) > 0 or strpos(p_med.search_words, p_phrase) > 0
-    or (cardinality(p_words) > 0
-      and not exists (select 1 from unnest(p_words) as w(word)
-        where strpos(p_med.name_fold, w.word) = 0 and strpos(p_med.search_words, w.word) = 0)
-      and not exists (select 1 from unnest(p_doses) as d(dose)
-        where strpos(' ' || app_private.dose_text(p_med.name || ' ' || p_med.strength), ' ' || d.dose) = 0)))
+-- What patients and pharmacies find, with what the two orders need. A number is found from its start, so "10" already
+-- shows 100 mg while somebody types; exact puts the real 10 first. A strength alone finds nothing: at least one word
+-- that is not a unit has to be in the name, a substance or another name. The whole name and strength always find their
+-- medicine.
+create function app_private.find_medicines(p_query text)
+returns table (id uuid, whole boolean, place smallint, same_name boolean, exact boolean)
+language plpgsql stable set search_path = '' as $$
+declare
+  v record;
+  v_words text[];
+  v_named text[];
+  v_doses text[];
+  v_exact text[];
+begin
+  select * into v from app_private.search_terms(p_query);
+  if v.phrase = '' then return; end if;
+  -- "_" and "%" are ordinary signs here.
+  v_words := array(select '%' || regexp_replace(w.word, '([%_])', '\\\1', 'g') || '%' from unnest(v.words) as w(word));
+  v_named := array(select '%' || regexp_replace(w.word, '([%_])', '\\\1', 'g') || '%' from unnest(v.words) as w(word)
+    where not app_private.is_unit(w.word));
+  v_doses := array(select '% ' || regexp_replace(d.dose, '([%_])', '\\\1', 'g') || '%' from unnest(v.doses) as d(dose));
+  v_exact := array(select '% ' || regexp_replace(replace(d.dose, '~', ' '), '([%_])', '\\\1', 'g') || ' %' from unnest(v.doses) as d(dose));
+  return query
+    select m.id, m.dose_words = v.whole,
+      (case
+        when starts_with(m.name_fold, v.name) then 0
+        when strpos(m.search_words, E'\n' || v.name) > 0 then 1
+        when strpos(m.name_fold, v.name) > 0 then 2
+        else 3
+      end)::smallint,
+      m.name_fold = v.name,
+      ' ' || replace(m.dose_words, '~', ' ') || ' ' like all (v_exact)
+    from public.medicines as m
+    where strpos(m.name_fold, v.phrase) > 0 or strpos(m.search_words, v.phrase) > 0 or m.dose_words = v.whole
+      or (m.name_fold || m.search_words like any (v_named)
+        and m.name_fold || m.search_words || E'\n' || m.dose_words like all (v_words)
+        and ' ' || m.dose_words like all (v_doses));
+end;
 $$;
 
-create function app_private.right_dose(p_med public.medicines, p_doses text[]) returns boolean
-language sql stable set search_path = '' as $$
-  select not exists (select 1 from unnest(p_doses) as d(dose)
-    where strpos(' ' || replace(app_private.dose_text(p_med.name || ' ' || p_med.strength), '~', ' ') || ' ',
-      ' ' || replace(d.dose, '~', ' ') || ' ') = 0)
-$$;
-
--- As in 20261225000100_catalogue.sql, with the words above. The strength that was typed comes before the others.
+-- As in 20261225000100_catalogue.sql, with the words above. The whole name and strength come first, then the strength
+-- that was typed before the others.
 create or replace function public.search_medicines(p_query text) returns jsonb
 language sql stable security definer set search_path = '' as $$
-  with wanted as (
-    select * from app_private.search_terms(p_query)
-  ), best as (
-    select m as med,
-      case
-        when starts_with(m.name_fold, w.name) then 0
-        when strpos(m.search_words, E'\n' || w.name) > 0 then 1
-        when strpos(m.name_fold, w.name) > 0 then 2
-        else 3
-      end as place,
-      app_private.right_dose(m, w.doses) as exact,
+  with best as (
+    select m as med, f.whole, f.place, f.exact,
       exists (select 1 from public.pharmacy_stock as s where s.medicine_id = m.id and s.qty > 0) as stocked,
       m.name_fold, m.catalogue_order, m.id
-    from public.medicines as m cross join wanted as w
-    where app_private.matches(m, w.phrase, w.words, w.doses)
-    order by place, exact desc, stocked desc, name_fold, catalogue_order
+    from app_private.find_medicines(p_query) as f join public.medicines as m on m.id = f.id
+    order by whole desc, place, exact desc, stocked desc, name_fold, catalogue_order
     limit 50
   )
   select coalesce(jsonb_agg(app_private.medicine_json(b.med) ||
@@ -76,7 +105,7 @@ language sql stable security definer set search_path = '' as $$
       join public.pharmacies as p on p.id = s.pharmacy_id
       where s.medicine_id = b.id and p.verification = 'verified' and p.retired_at is null
         and app_private.free_units(p.id, b.id, s.qty) > 0
-    )) order by b.place, b.exact desc, b.stocked desc, b.name_fold, b.catalogue_order), '[]'::jsonb)
+    )) order by b.whole desc, b.place, b.exact desc, b.stocked desc, b.name_fold, b.catalogue_order), '[]'::jsonb)
   from best as b
 $$;
 
@@ -84,23 +113,20 @@ $$;
 create or replace function public.get_stock(p_pharmacy_id uuid, p_query text default '') returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  v_terms record;
   v_ids uuid[];
 begin
   if not coalesce(app_private.owns_pharmacy(p_pharmacy_id), false) then return '[]'::jsonb; end if;
 
-  select * into v_terms from app_private.search_terms(p_query);
-  if v_terms.phrase = '' then
+  if (select t.phrase from app_private.search_terms(p_query) as t) = '' then
     select array_agg(l.medicine_id order by m.catalogue_order) into v_ids
       from app_private.stock_list(p_pharmacy_id) as l join public.medicines as m on m.id = l.medicine_id;
   else
     select array_agg(f.id order by f.pos) into v_ids from (
-      select m.id, row_number() over (order by m.name_fold = v_terms.name desc, l.medicine_id is not null desc,
-        starts_with(m.name_fold, v_terms.name) desc,
-        app_private.right_dose(m, v_terms.doses) desc, m.catalogue_order) as pos
-      from public.medicines as m
+      select m.id, row_number() over (order by w.whole desc, w.same_name desc, l.medicine_id is not null desc,
+        w.place = 0 desc, w.exact desc, m.catalogue_order) as pos
+      from app_private.find_medicines(p_query) as w
+      join public.medicines as m on m.id = w.id
       left join app_private.stock_list(p_pharmacy_id) as l on l.medicine_id = m.id
-      where app_private.matches(m, v_terms.phrase, v_terms.words, v_terms.doses)
       order by pos limit 50
     ) as f;
   end if;
@@ -122,6 +148,5 @@ end;
 $$;
 
 drop function app_private.matches(public.medicines, text);
-revoke all on function app_private.dose_text(text), app_private.search_terms(text),
-  app_private.matches(public.medicines, text, text[], text[]), app_private.right_dose(public.medicines, text[])
+revoke all on function app_private.dose_text(text), app_private.is_unit(text), app_private.search_terms(text), app_private.find_medicines(text)
   from public, anon, authenticated;

@@ -35,6 +35,7 @@ ndryshohet funksioni `legal_status` te importuesi dhe gjenerohet katalogu përs�
 1. Ekzekuto migrimin `supabase/migrations/20261225000100_catalogue.sql` (pas migrimeve të mëparshme).
 2. Ekzekuto `supabase/catalogue/medicines.sql`. Rezultati tregon sa barna u shtuan, u përditësuan dhe mbetën njësoj.
    Nëse redaktori SQL e refuzon si shumë të madh, përdor `psql` me lidhjen e projektit: `psql "<lidhja>" -f supabase/catalogue/medicines.sql`.
+   Pastaj `supabase/catalogue/check_search.sql` kontrollon që secili bar gjendet me emrin dhe fortësinë e vet. Nuk ndryshon asgjë.
 
 Mund të ekzekutohet disa herë: barnat ekzistuese e ruajnë `id`-në dhe asgjë nuk fshihet, prandaj stoku,
 rezervimet dhe barnat e ruajtura mbeten. Barnat që i ka shtuar admini me dorë nuk ndryshohen; vetëm u plotësohet

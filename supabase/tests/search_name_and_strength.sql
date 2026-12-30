@@ -36,6 +36,10 @@ begin
     ['zqdoza 100µg', '100 mcg'], ['zqdoza 100 m', '100 mcg'], ['zqastma 100', '100 mcg'],
     ['zqdoza 2.5', '2,5 mg'], ['zqdoza 2,5mg', '2,5 mg'], ['250mg/5ml zqdoza', '250 mg/5 ml'],
     ['zqsubstance 50 mg', '50 mg'], ['doza zq 500mcg', '500 µg'],
+    -- The whole strength, as on the pack, also with the words around the numbers.
+    ['Zqdoza 250 mg/5 ml', '250 mg/5 ml'], ['zqdoza ml', '250 mg/5 ml'],
+    -- A word or a number that is repeated counts once, and only the first five count.
+    ['zqdoza zqdoza 100 100 100', '100 mcg'], ['zqdoza 100 1 10 100m 100mc 999', '100 mcg'],
     -- The number as typed comes before the ones that only start with it.
     ['zqsubstance 5', '5 mg | 50 mg'],
     -- Another strength, another unit, or only a number is not the medicine.
@@ -48,16 +52,23 @@ begin
       raise exception '"%" found "%" in the stock and not "%"', v_case[1], pg_temp.in_stock_search(v_case[1]), v_case[2];
     end if;
   end loop;
-  if public.search_medicines('/')::text like '%Zqdoza%' or public.search_medicines('100 mcg')::text like '%Zqdoza%' then
-    raise exception 'a sign or a number alone finds medicines';
+  if public.search_medicines('/')::text like '%Zqdoza%' or public.search_medicines('100 mcg')::text like '%Zqdoza%'
+    or public.search_medicines('ml')::text like '%Zqdoza%' or public.search_medicines('%_')::text like '%Zqdoza%' then
+    raise exception 'a sign, a unit or a number alone finds medicines';
   end if;
 end;
 $$;
 
 reset role;
 do $$
+declare
+  v record;
 begin
-  if has_function_privilege('authenticated', 'app_private.search_terms(text)', 'execute') then
+  -- A guest's long text costs no more than a short one.
+  select * into v from app_private.search_terms('a b c d e f g h' || repeat(' 1', 20) || ' 2 3 4 5 6 7 8');
+  if cardinality(v.words) <> 5 or cardinality(v.doses) <> 5 then raise exception 'too many words or numbers count: %', v; end if;
+  if has_function_privilege('authenticated', 'app_private.search_terms(text)', 'execute')
+    or has_function_privilege('anon', 'app_private.find_medicines(text)', 'execute') then
     raise exception 'an API role can call the helpers of the search';
   end if;
 end;

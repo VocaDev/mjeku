@@ -8,7 +8,7 @@ import {
   Screen, SearchField,
 } from '@/components/ui';
 import { listMedicines } from '@/data/api';
-import { matchesTerms, searchTerms } from '@/data/medicine-search';
+import { isWhole, matchesTerms, searchTerms } from '@/data/medicine-search';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
 
@@ -25,7 +25,7 @@ export default function Catalogue() {
   const terms = searchTerms(query);
   const found = (data ?? [])
     .filter((m) => !terms.phrase || matchesTerms(m, terms))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort((a, b) => Number(isWhole(b, terms)) - Number(isWhole(a, terms)) || a.name.localeCompare(b.name));
   const list = found.slice(0, SHOWN);
 
   return (

@@ -19,20 +19,28 @@ export const doseText = (text: string) => fold(text)
 export type SearchTerms = {
   /** As typed. */
   phrase: string;
-  /** What has to be in the name, a substance or another name. */
+  /** The same as `doseText` writes it. */
+  whole: string;
+  /** What has to be in the name, a substance, another name or the strength. */
   words: string[];
   /** The numbers, with their unit when it was typed. */
   doses: string[];
-  /** What the order of the results goes by: the words without the numbers. */
+  /** What the order of the results goes by: the words without the numbers and the units. */
   name: string;
 };
 
+const UNITS = ['mcg', 'mg', 'g', 'ml', 'l', 'iu', 'ui', '%'];
+/** A repeated word counts once, and only the first 5 words and 5 numbers count, as in the database. */
+const MOST = 5;
+
 export function searchTerms(query: string): SearchTerms {
-  const phrase = fold(query.trim());
-  const parts = doseText(phrase).split(' ').filter(Boolean);
-  const words = parts.filter((part) => !/^[0-9]/.test(part));
-  const doses = parts.filter((part) => /^[0-9]/.test(part));
-  return { phrase, words, doses, name: doses.length && words.length ? words.join(' ') : phrase };
+  const phrase = fold(query.slice(0, 160).trim());
+  const whole = doseText(phrase);
+  const parts = [...new Set(whole.split(' ').filter(Boolean))];
+  const words = parts.filter((part) => !/^[0-9]/.test(part)).slice(0, MOST);
+  const doses = parts.filter((part) => /^[0-9]/.test(part)).slice(0, MOST);
+  const name = doses.length ? words.filter((word) => !UNITS.includes(word)).join(' ') : '';
+  return { phrase, whole, words, doses, name: name || phrase };
 }
 
 type Prepared = { name: string; others: string[]; dose: string };
@@ -48,12 +56,20 @@ export function wordsOf(m: Searchable): Prepared {
   return found;
 }
 
-/** A number is found from its start, so "10" already shows 100 mg while somebody types; `rightDose` puts the real 10 first. */
-export function matchesTerms(m: Searchable, { phrase, words, doses }: SearchTerms): boolean {
+/** The whole name and strength, as on the pack: always this medicine, and first in every list. */
+export const isWhole = (m: Searchable, { whole }: SearchTerms) => !!whole && wordsOf(m).dose === ` ${whole} `;
+
+/**
+ * A number is found from its start, so "10" already shows 100 mg while somebody types; `rightDose` puts the real 10 first.
+ * A strength alone finds nothing: at least one word that is not a unit has to be in the name, a substance or another name.
+ */
+export function matchesTerms(m: Searchable, terms: SearchTerms): boolean {
+  const { phrase, words, doses } = terms;
   if (!phrase) return false;
   const { name, others, dose } = wordsOf(m);
-  const has = (word: string) => name.includes(word) || others.some((other) => other.includes(word));
-  return has(phrase) || (words.length > 0 && words.every(has) && doses.every((number) => dose.includes(` ${number}`)));
+  const named = (word: string) => name.includes(word) || others.some((other) => other.includes(word));
+  return named(phrase) || isWhole(m, terms) ||
+    (words.some((word) => !UNITS.includes(word) && named(word)) && words.every((word) => named(word) || dose.includes(word)) && doses.every((number) => dose.includes(` ${number}`)));
 }
 
 const apart = (text: string) => text.replaceAll('~', ' ');

@@ -20,7 +20,7 @@ import type {
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { CATALOGUE } from './catalogue';
 import { MEDICINE_INFO } from './medicine-info';
-import { matchesTerms, rightDose, searchTerms, wordsOf } from './medicine-search';
+import { isWhole, matchesTerms, rightDose, searchTerms, wordsOf } from './medicine-search';
 import { createPersonalLists } from './personal-lists';
 import { cleanPhoto, MAX_PHOTO_BYTES } from './photo-file';
 
@@ -266,7 +266,7 @@ export function searchMedicines(s: State, query: string, limit = Infinity): Medi
   for (const medicine of s.medicines) {
     if (!matchesTerms(medicine, terms)) continue;
     const { name, others } = wordsOf(medicine);
-    const place = name.startsWith(terms.name) ? 0
+    const place = isWhole(medicine, terms) ? -1 : name.startsWith(terms.name) ? 0
       : others.some((other) => other.startsWith(terms.name)) ? 1
         : name.includes(terms.name) ? 2 : 3;
     const stocked = Object.values(s.stock).some((shelf) => (shelf[medicine.id] ?? 0) > 0);
@@ -288,8 +288,9 @@ export function inStockList(s: State, pharmacyId: string, medId: string) {
 
 /** The stock search, in the database's order: the exact name, the pharmacy's own medicines, then names that start so. */
 export function searchStock(s: State, pharmacyId: string, query: string): Medicine[] {
-  const q = searchTerms(query).name;
-  const place = (m: Medicine) =>
+  const terms = searchTerms(query);
+  const q = terms.name;
+  const place = (m: Medicine) => isWhole(m, terms) ? -1 :
     (fold(m.name) === q ? 0 : 4) + (inStockList(s, pharmacyId, m.id) ? 0 : 2) + (fold(m.name).startsWith(q) ? 0 : 1);
   return searchMedicines(s, query).sort((a, b) => place(a) - place(b));
 }
