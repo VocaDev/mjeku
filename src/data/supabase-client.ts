@@ -71,6 +71,10 @@ export interface SupabaseClientLike {
         options: { contentType: string; upsert: false },
       ): Promise<Response<{ path: string } | null>>;
       createSignedUrl(path: string, expiresInSeconds: number): Promise<Response<{ signedUrl: string } | null>>;
+      createSignedUrls(paths: string[], expiresInSeconds: number): Promise<
+        Response<{ path: string | null; signedUrl: string | null }[] | null>>;
+      list(folder: string): Promise<Response<{ name: string }[] | null>>;
+      remove(paths: string[]): Promise<Response<unknown>>;
     };
   };
 }

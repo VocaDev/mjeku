@@ -125,7 +125,14 @@ export type Doctor = {
   verification: VerificationStatus;
   license?: License;
   workingHours: WorkingHours;
+  /** Only while the profile is approved, and always with the doctor's consent. Without it: the initials. */
+  photo?: DoctorPhoto;
+  /** When the doctor agreed that patients see the photo. Only the doctor gets it. */
+  photoConsentAt?: number;
 };
+
+/** `id` stays the same while the photo does; the link in `url` is short-lived. */
+export type DoctorPhoto = { id: string; url: string };
 
 /**
  * Medicine reservation, as agreed in docs/PROPOZIMI-001.md (section 3):
@@ -501,6 +508,9 @@ export type LicenseUpload = {
   uri?: string;
 };
 export type UploadLicenseResult = ActionResult | 'invalid-file';
+/** A small square picture from `smallPhoto`. `uri` is where it is on this device: the preview, and the demo's photo. */
+export type PhotoUpload = { data: ArrayBuffer; uri: string };
+export type SetPhotoResult = ActionResult | 'invalid-file' | 'needs-consent';
 export type ResubmitLicenseResult = UploadLicenseResult | 'invalid-number';
 export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'code-blocked' | 'not-signed-in' | 'not-allowed' | 'network' | 'unknown' | 'confirm-email' | 'pharmacy-closed';
 
@@ -656,6 +666,13 @@ export interface DataSource {
   rescheduleAppointment(id: string, start: number): Promise<RescheduleResult>;
   getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
   setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;
+  /**
+   * The signed-in, approved doctor's own photo, new or in place of the old one. Without `consent` nothing is sent.
+   * Location and other file data are taken out first (`cleanPhoto`).
+   */
+  setDoctorPhoto(photo: PhotoUpload, consent: boolean): Promise<SetPhotoResult>;
+  /** Takes the photo and the consent back. The doctor for their own, the admin for an unsuitable one. */
+  removeDoctorPhoto(doctorId: string): Promise<ActionResult>;
   cancelAppointment(id: string): Promise<ActionResult>;
   cancelAppointmentByDoctor(id: string, reason: string): Promise<ActionResult>;
   /** booked → arrived or noshow, arrived → done, and noshow → arrived on the day of the visit. */

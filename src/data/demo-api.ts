@@ -429,7 +429,8 @@ async function listPatientAppointments(patientId: string): Promise<AppointmentDe
     .sort((a, b) => a.start - b.start)
     .flatMap((a) => {
       const doctor = demo.byId(s.doctors, a.doctorId);
-      return doctor ? [{ ...a, doctor }] : [];
+      // An earlier visit still names a suspended doctor, but without the photo.
+      return doctor ? [{ ...a, doctor: doctor.verification === 'verified' ? doctor : { ...doctor, photo: undefined } }] : [];
     });
 }
 
@@ -814,6 +815,8 @@ export const demoApi = {
   },
   async updatePassword(password) { return demo.updatePassword(activeAccount, password); },
   async uploadLicense(file) { return demo.uploadLicense(activeAccount, file); },
+  async setDoctorPhoto(photo, consent) { return demo.setDoctorPhoto(activeAccount, photo, consent); },
+  async removeDoctorPhoto(doctorId) { return demo.removeDoctorPhoto(activeAccount, doctorId); },
   async resubmitLicense(number, file) { return demo.resubmitLicense(activeAccount, number, file); },
   async setProfileLocation(kind, id, lat, lng) { return demo.setProfileLocation(kind, id, lat, lng); },
   async restoreSession() { return null; },

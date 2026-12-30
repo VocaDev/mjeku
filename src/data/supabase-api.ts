@@ -12,6 +12,7 @@ import type {
 } from './data-contract';
 import { clearLiveCoords, forgetCoords, rememberCoords, type Coords } from './geo';
 import { createPersonalLists } from './personal-lists';
+import { cleanPhoto, MAX_PHOTO_BYTES } from './photo-file';
 import type { SupabaseClientLike, SupabaseErrorLike, SupabaseSessionLike } from './supabase-client';
 import { createSupabaseObservers } from './supabase-observers';
 
@@ -128,6 +129,8 @@ const ZERO_ADMIN: AdminSummary = {
 const ACTIONS = ['ok', 'not-allowed'] as const;
 const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
 const RESUBMISSIONS = ['ok', 'not-allowed', 'invalid-number'] as const;
+/** How long a link to a photo works. Short, because it also outlives a suspension or a removal by that much. */
+const PHOTO_LINK_SECONDS = 1200;
 const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license'] as const;
 const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
 
@@ -220,6 +223,45 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     }
     if (data?.path !== path) throw new DataError('unknown');
     return path;
+  }
+
+  /** Links to photos, kept while they still have half their time: the same photo is then not loaded again and again. */
+  const photoLinks = new Map<string, { url: string; until: number }>();
+
+  /** The server gives the path of the photo; a person needs a link. Without one the initials stay, nothing fails. */
+  async function withPhotos<T extends { photo?: unknown }>(doctors: T[]): Promise<T[]> {
+    const paths = [...new Set(doctors.map((d) => d.photo).filter((p): p is string => typeof p === 'string'))];
+    const missing = paths.filter((path) => (photoLinks.get(path)?.until ?? 0) <= Date.now());
+    if (missing.length) {
+      try {
+        const { data } = await call(() => getClient().storage.from('doctor-photos').createSignedUrls(missing, PHOTO_LINK_SECONDS));
+        for (const { path, signedUrl } of data ?? []) {
+          if (path && signedUrl) photoLinks.set(path, { url: signedUrl, until: Date.now() + PHOTO_LINK_SECONDS * 500 });
+        }
+      } catch {
+        // The list of doctors matters more than their photos.
+      }
+    }
+    return doctors.map((doctor) => {
+      const path = typeof doctor.photo === 'string' ? doctor.photo : '';
+      const link = photoLinks.get(path);
+      return { ...doctor, photo: link && link.until > Date.now() ? { id: path, url: link.url } : undefined };
+    });
+  }
+
+  /**
+   * Deletes the doctor's files, also ones an earlier try left behind. By now the server shows none of them to anybody
+   * else, so a failure here is not the person's problem: the next change of the photo tries again.
+   */
+  async function deletePhotoFiles(doctorId: string, except?: string): Promise<void> {
+    try {
+      const bucket = getClient().storage.from('doctor-photos');
+      const { data } = await call(() => bucket.list(doctorId));
+      const paths = (data ?? []).map((file) => `${doctorId}/${file.name}`).filter((path) => path !== except);
+      if (paths.length) await call(() => bucket.remove(paths));
+    } catch {
+      // See above.
+    }
   }
 
   function action(name: string, params?: Params): Promise<ActionResult> {
@@ -433,10 +475,12 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
       return action('update_pharmacy_contact', { p_pharmacy_id: pharmacyId, p_phone: phone, p_hours: hours });
     },
 
-    async listDoctors() { return rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords); },
+    async listDoctors() {
+      return withPhotos(rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords));
+    },
     async getDoctor(id) {
       const doctor = optionalRow<Doctor>(await scopedRead('get_doctor', { p_id: id, ...location }));
-      return doctor ? withCoords(doctor) : null;
+      return doctor ? (await withPhotos([withCoords(doctor)]))[0] : null;
     },
     async listFreeSlots(doctorId, dayStart) {
       const value = await rpc('list_free_slots', { p_doctor_id: doctorId, p_day_start: dayStart });
@@ -481,9 +525,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
       return rows<Appointment>(await privateRead('list_earlier_visits', { p_appointment_id: appointmentId }));
     },
     async listPatientAppointments() {
-      return rows<AppointmentDetail>(await privateRead('list_patient_appointments')).map((row) =>
-        ({ ...row, doctor: withCoords(requiredRow<Doctor>(row.doctor)) }),
-      );
+      const visits = rows<AppointmentDetail>(await privateRead('list_patient_appointments'));
+      const doctors = await withPhotos(visits.map((row) => withCoords(requiredRow<Doctor>(row.doctor))));
+      return visits.map((row, i) => ({ ...row, doctor: doctors[i] }));
     },
     addTimeOff(doctorId, start, end, note) {
       return writeResult<AddTimeOffResult>('add_time_off',
@@ -615,7 +659,14 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     async getDemoAccount() { return { name: '', email: '', password: '' }; },
     async deleteAccount() {
       return observers.duringAuth(async () => {
-        if (!await session()) return 'not-allowed';
+        const active = await session();
+        if (!active) return 'not-allowed';
+        // The photo's file can only be deleted while the doctor still has an account.
+        const user = await readProfile(active);
+        if (user?.role === 'doctor' && user.linkedId) {
+          await action('remove_doctor_photo', { p_doctor_id: user.linkedId });
+          await deletePhotoFiles(user.linkedId);
+        }
         const outcome = await action('delete_my_account');
         if (outcome === 'ok') await signOutLocally();
         return outcome;
@@ -639,6 +690,26 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
       if (!validLicenseFile(file)) return 'invalid-file';
       const path = await storeLicense(file);
       return path ? action('set_license_file', { p_path: path }) : 'not-allowed';
+    },
+    async setDoctorPhoto({ data }, consent) {
+      if (!consent) return 'needs-consent';
+      const file = cleanPhoto(data);
+      if (!file || file.data.byteLength > MAX_PHOTO_BYTES) return 'invalid-file';
+      // The server notes the consent and says where the file goes. It takes the file nowhere else.
+      const path = await write('agree_to_doctor_photo');
+      if (typeof path !== 'string') return 'not-allowed';
+      const { error } = await call(() => getClient().storage.from('doctor-photos').upload(
+        path, file.data, { contentType: file.mimeType, upsert: false },
+      ));
+      if (error) throw failure(error);
+      const outcome = await action('set_doctor_photo');
+      if (outcome === 'ok') await deletePhotoFiles(path.split('/')[0], path);
+      return outcome;
+    },
+    async removeDoctorPhoto(doctorId) {
+      const outcome = await action('remove_doctor_photo', { p_doctor_id: doctorId });
+      if (outcome === 'ok') await deletePhotoFiles(doctorId);
+      return outcome;
     },
     async resubmitLicense(number, file) {
       // Checked before the upload: a file that is already in Storage can't be taken back from here.

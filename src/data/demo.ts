@@ -15,13 +15,14 @@ import type {
   MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult, License,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
   StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
-  LicenseFile, ProfileInput, ProfileProblem, ResubmitLicenseResult,
+  LicenseFile, PhotoUpload, ProfileInput, ProfileProblem, ResubmitLicenseResult, SetPhotoResult,
 } from './data-contract';
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { CATALOGUE } from './catalogue';
 import { MEDICINE_INFO } from './medicine-info';
 import { matchesTerms, rightDose, searchTerms, wordsOf } from './medicine-search';
 import { createPersonalLists } from './personal-lists';
+import { cleanPhoto, MAX_PHOTO_BYTES } from './photo-file';
 
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
 export const ADMIN_RECIPIENT = 'u-admin';
@@ -1454,6 +1455,35 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
   return 'ok';
 }
 
+/** The same rules as on the server: consent first, only an approved doctor, only a clean and small picture. */
+export function setDoctorPhoto(
+  account: Account | undefined, photo: PhotoUpload, consent: boolean, now = Date.now(),
+): SetPhotoResult {
+  if (!consent) return 'needs-consent';
+  const file = cleanPhoto(photo.data);
+  if (!file || file.data.byteLength > MAX_PHOTO_BYTES) return 'invalid-file';
+  const id = account?.role === 'doctor' ? account.linkedId : undefined;
+  if (!id || byId(state.doctors, id)?.verification !== 'verified') return 'not-allowed';
+  changePhoto(id, { photo: { id: uid('photo'), url: photo.uri }, photoConsentAt: now });
+  return 'ok';
+}
+
+function changePhoto(id: string, patch: Pick<Doctor, 'photo' | 'photoConsentAt'>) {
+  setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, ...patch } : d) }));
+}
+
+export function removeDoctorPhoto(account: Account | undefined, id: string): ActionResult {
+  const doctor = byId(state.doctors, id);
+  const admin = account?.role === 'admin';
+  if (!doctor || !(admin ? doctor.photo : account?.role === 'doctor' && account.linkedId === id)) return 'not-allowed';
+  changePhoto(id, { photo: undefined, photoConsentAt: undefined });
+  if (admin) {
+    notify(id, 'verification', 'Fotografia u hoq',
+      'Administratori e hoqi fotografinë tënde. Mund të vendosësh një tjetër te Profili.', '/doctor/profile');
+  }
+  return 'ok';
+}
+
 /** Why each profile was refused the last time it was sent again. Only the admin sees it, while the licence waits. */
 const refusals = new Map<string, { reason: string; at: number }>();
 export const refusedBefore = (profile: Pharmacy | Doctor) =>
@@ -1543,7 +1573,8 @@ export function deleteAccount(account?: Account): ActionResult {
   setState((s) => ({
     ...s,
     pharmacies: s.pharmacies.map((p) => p.id === linkedId ? { ...p, verification: 'rejected', onDuty: false, license: undefined } : p),
-    doctors: s.doctors.map((d) => d.id === linkedId ? { ...d, verification: 'rejected', license: undefined } : d),
+    doctors: s.doctors.map((d) => d.id === linkedId
+      ? { ...d, verification: 'rejected', license: undefined, photo: undefined, photoConsentAt: undefined } : d),
     reservations: s.reservations.map((r) => {
       const own = r.patientId === id;
       const cancel = (own || r.pharmacyId === linkedId) && isOpenReservation(r);

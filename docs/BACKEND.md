@@ -65,6 +65,7 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 36. `20261231000900_lock_says_so_at_once.sql`
 37. `20261231001000_search_name_and_strength.sql`
 38. `20261231001100_booked_notice_says_for_whom.sql`
+39. `20261231001200_doctor_photo.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 
@@ -137,10 +138,10 @@ select tablename from pg_publication_tables
 where pubname = 'supabase_realtime' and schemaname = 'public';
 
 select id, public, file_size_limit, allowed_mime_types
-from storage.buckets where id = 'licenses';
+from storage.buckets where id in ('licenses', 'doctor-photos');
 ```
 
-Dy punët e para të cron-it dhe `mjeku-close-requests` duhet të jenë aktive çdo minutë, `mjeku-announce-openings` çdo 5 minuta, `mjeku-clean-pickup-attempts` çdo orë, `mjeku-forget-suspensions` çdo natë, dhe ekzekutimet të dalin `succeeded`. Në Realtime kërko `reservations`, `medicine_requests`, `request_targets`, `notifications`, `appointments`. Cilësimi `INSERT/UPDATE` vlen për tërë publikimin `supabase_realtime`. Bucket-i `licenses` duhet të jetë privat, deri në 5 MiB për skedar, me JPEG, PNG dhe PDF. Provo leximin si pronar, admin dhe një përdorues tjetër.
+Dy punët e para të cron-it dhe `mjeku-close-requests` duhet të jenë aktive çdo minutë, `mjeku-announce-openings` çdo 5 minuta, `mjeku-clean-pickup-attempts` çdo orë, `mjeku-forget-suspensions` çdo natë, dhe ekzekutimet të dalin `succeeded`. Në Realtime kërko `reservations`, `medicine_requests`, `request_targets`, `notifications`, `appointments`. Cilësimi `INSERT/UPDATE` vlen për tërë publikimin `supabase_realtime`. Bucket-i `licenses` duhet të jetë privat, deri në 5 MiB për skedar, me JPEG, PNG dhe PDF. Edhe `doctor-photos` duhet të jetë **privat**, deri në 512 KiB, me JPEG dhe PNG: po të bëhet publik, fotografia e mjekut të pezulluar mbetet e hapur. Provo leximin si pronar, admin dhe një përdorues tjetër.
 
 `set_profile_location` kërkon admin të kyçur me sesion, prandaj s’mund ta thërrasësh drejtpërdrejt nga SQL Editor dhe ende s’ka ekran që e thërret. Si operator në SQL Editor, zgjidh tabelën e duhur dhe zëvendëso koordinatat e verifikuara dhe UUID-në e profilit të ofruesit. Gjatësia gjeografike vjen e para te `st_makepoint`.
 
@@ -167,6 +168,7 @@ Pa koordinata të konfirmuara, ofruesi s’ka shënjues në hartë. Ana e ofrues
 - Vendos kopje rezervë për databazën dhe skedarët e Storage. Provo rikthimin. Përdor plan me pagesë për prodhim, sepse projektet falas mund të pezullohen.
 - Dorëzimi kërkon kodin në server. Ekranet e dërgojnë kodin 4-shifror ose QR-në; provoje me dy telefona para përdoruesve realë.
 - Rezervimet `pending` mbyllen si `unanswered` pas 60 minutash, me të njëjtin cron. Çdo pacient mund të krijojë deri në 10 rezervime të reja, 10 kërkesa të reja dhe 10 termine të reja në orë.
+- **Fotografia e mjekut** (`20261231001200_doctor_photo.sql`) hyn te `doctor-photos/<id e mjekut>/`, vetëm pas pëlqimit, koha e të cilit ruhet te `app_private.doctor_photos`. Kur hiqet, askush tjetër nuk e hap më skedarin, dhe aplikacioni e fshin menjëherë. Nëse fshirja dështon (p.sh. humb lidhja), skedari mbetet i padukshëm derisa mjeku ta ndryshojë fotografinë. Skedarët e mbetur gjenden kështu dhe hiqen nga Storage: `select o.name from storage.objects as o where o.bucket_id = 'doctor-photos' and not exists (select 1 from app_private.doctor_photos as p where o.name in (p.path, p.upload_path));`
 - Ofruesi i refuzuar e ridërgon licencën me `resubmitLicense`, nga profili i vet (`VerificationBanner.tsx`). Skedari i mëparshëm mbetet në Storage, dhe rruga e tij ruhet te `audit_logs` (`resubmit-license`, `oldFile`). Emri dhe adresa e profilit nuk ndryshohen kështu. Pas fshirjes së llogarisë, dokumentet e licencës mbeten në Storage dhe duhen hequr manualisht. Historiku i stokut lejon vetëm shtime dhe e ruan emrin e farmacistit edhe pas fshirjes së llogarisë.
 
 ## 11. Push në telefon
