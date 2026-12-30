@@ -37,8 +37,8 @@ export type State = {
   reservations: Reservation[];
   requests: DemoRequest[];
   appointments: Appointment[];
-  /** Patients waiting for a slot of a doctor who has none. */
-  waitlist: { doctorId: string; patientId: string; createdAt: number }[];
+  /** Patients waiting for a slot of a doctor who has none. `notifiedAt`: when they last heard about a free one. */
+  waitlist: { doctorId: string; patientId: string; createdAt: number; notifiedAt?: number }[];
   /** Every stock change, newest first. */
   stockHistory: StockMovement[];
   /** Every notification, newest first. */
@@ -792,6 +792,8 @@ export function cancelAppointmentByDoctor(id: string, reason: string, now = Date
 // ---------- waiting list ----------
 
 const WAITLIST_MS = 30 * 24 * HOUR;
+/** The least time between "Ka orë të lira" and the last notice for the same doctor. */
+const OPENINGS_EVERY_MS = 6 * HOUR;
 
 export function waiting(doctorId: string, now = Date.now()) {
   return state.waitlist.filter((w) => w.doctorId === doctorId && w.createdAt > now - WAITLIST_MS);
@@ -799,13 +801,22 @@ export function waiting(doctorId: string, now = Date.now()) {
 
 export function joinWaitlist(doctorId: string, patientId: string, now = Date.now()): boolean {
   if (byId(state.doctors, doctorId)?.verification !== 'verified') return false;
+  const notifiedAt = state.waitlist.find((w) => w.doctorId === doctorId && w.patientId === patientId)?.notifiedAt;
   leaveWaitlist(doctorId, patientId);
-  setState((s) => ({ ...s, waitlist: [...s.waitlist, { doctorId, patientId, createdAt: now }] }));
+  setState((s) => ({ ...s, waitlist: [...s.waitlist, { doctorId, patientId, createdAt: now, notifiedAt }] }));
   return true;
 }
 
 export function leaveWaitlist(doctorId: string, patientId: string) {
   setState((s) => ({ ...s, waitlist: s.waitlist.filter((w) => w.doctorId !== doctorId || w.patientId !== patientId) }));
+}
+
+/** These patients know that the doctor has a free hour. */
+function markNotified(doctorId: string, patientIds: string[], now: number) {
+  setState((s) => ({
+    ...s,
+    waitlist: s.waitlist.map((w) => (w.doctorId === doctorId && patientIds.includes(w.patientId) ? { ...w, notifiedAt: now } : w)),
+  }));
 }
 
 /**
@@ -827,7 +838,10 @@ function updateWaitlist(before: Appointment[], announce: boolean) {
     const slot = freeSlots(state, was.doctorId, startOfDay(was.start))
       .find((t) => t < end && was.start < t + (doctor?.workingHours.slotMinutes ?? 30) * MIN);
     if (!doctor || doctor.verification !== 'verified' || slot === undefined) continue;
-    for (const { patientId } of waiting(doctor.id)) {
+    // Whoever gave the slot up is not told, but counts as told.
+    const patients = waiting(doctor.id).map((w) => w.patientId);
+    markNotified(doctor.id, patients, Date.now());
+    for (const patientId of patients) {
       if (patientId === was.patientId) continue;
       notify(patientId, 'appointment', 'U lirua një orë',
         `${doctor.name}, ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctor.id}`);
@@ -835,23 +849,31 @@ function updateWaitlist(before: Appointment[], announce: boolean) {
   }
 }
 
-/** The first free hour in the 7 days the app shows. */
+/** The first free hour in the 7 days the app shows, without the hours the doctor cancelled. */
 function firstOpenSlot(doctorId: string, now = Date.now()): number | undefined {
+  const step = (byId(state.doctors, doctorId)?.workingHours.slotMinutes ?? 30) * MIN;
+  const away = state.appointments.filter((a) => a.doctorId === doctorId && a.cancelledBy === 'doctor');
   const day = new Date(startOfDay(now));
   for (let i = 0; i < 7; i++) {
-    const [slot] = freeSlots(state, doctorId, day.getTime());
+    const slot = freeSlots(state, doctorId, day.getTime())
+      .find((t) => !away.some((a) => a.start < t + step && t < a.start + (a.minutes ?? 30) * MIN));
     if (slot !== undefined) return slot;
     day.setDate(day.getDate() + 1);
   }
   return undefined;
 }
 
-/** The doctor had no free hour and now has one. The database does this with a job that runs every 5 minutes, in the daytime. */
+/**
+ * The doctor had no free hour and now has one. The database does this with a job that runs every 5 minutes, in the daytime,
+ * and tells later whoever heard something in the last 6 hours. The demo has no job, so here they are left out.
+ */
 function announceOpenings(doctorId: string, now = Date.now()) {
   const doctor = byId(state.doctors, doctorId);
   const slot = firstOpenSlot(doctorId, now);
   if (doctor?.verification !== 'verified' || slot === undefined) return;
-  for (const { patientId } of waiting(doctorId, now)) {
+  const patients = waiting(doctorId, now).filter((w) => now - (w.notifiedAt ?? -Infinity) >= OPENINGS_EVERY_MS).map((w) => w.patientId);
+  markNotified(doctorId, patients, now);
+  for (const patientId of patients) {
     notify(patientId, 'appointment', 'Ka orë të lira',
       `${doctor.name}, ora e parë: ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctorId}`);
   }

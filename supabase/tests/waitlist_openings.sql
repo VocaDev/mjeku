@@ -1,4 +1,4 @@
--- The waiting list hears when the doctor opens hours, once each time. Everything is rolled back.
+-- The waiting list hears when the doctor opens hours, once each time and at most every 6 hours. Everything is rolled back.
 begin;
 
 insert into auth.users (id, email, raw_user_meta_data) values
@@ -59,13 +59,18 @@ begin
   perform app_private.announce_openings(pg_temp.at(490));
   if pg_temp.told(2) <> 1 then raise exception 'told while the doctor is away'; end if;
   if public.remove_time_off(v_off) <> 'ok' then raise exception 'fixture: time off'; end if;
+  -- Not within 6 hours of the last notice, but put off and not lost.
   perform app_private.announce_openings(pg_temp.at(495));
-  if pg_temp.told(2) <> 2 then raise exception 'a removed closed period was not told'; end if;
+  perform app_private.announce_openings(pg_temp.at(839));
+  if pg_temp.told(2) <> 1 then raise exception 'told twice within 6 hours'; end if;
+  perform app_private.announce_openings(pg_temp.at(840));
+  perform app_private.announce_openings(pg_temp.at(845));
+  if pg_temp.told(2) <> 2 then raise exception 'a removed closed period was told % times', pg_temp.told(2) - 1; end if;
 
   -- The day that comes within 7 days: closed until then, seen on the first day it is in sight.
   if (public.add_time_off(pg_temp.doc(), app_private.ms(now() - interval '1 day'), app_private.ms(pg_temp.at(7 * 1440)), null)->>'ok') <> 'true'
     then raise exception 'fixture: time off'; end if;
-  perform app_private.announce_openings(pg_temp.at(500));
+  perform app_private.announce_openings(pg_temp.at(850));
   if pg_temp.told(2) <> 2 then raise exception 'told about a day the app does not show'; end if;
   perform app_private.announce_openings(pg_temp.at(1440 + 500));
   if pg_temp.told(2) <> 3 then raise exception 'the new day was not told'; end if;
@@ -90,6 +95,28 @@ begin
   perform app_private.announce_openings(date_trunc('day', now()) + interval '11 hours');
   if (select count(*) from public.notifications where title = 'U lirua një orë' and recipient_id = '74000000-0000-4000-8000-000000000002') <> 1
     or pg_temp.told(2) <> 3 then raise exception 'a released hour was not told once'; end if;
+
+  -- Whoever gives the hour up while on the list is not told about it, neither by the trigger nor by the job.
+  if public.join_waitlist(pg_temp.doc()) <> 'ok' then raise exception 'fixture: not on the list'; end if;
+  update public.waitlist set full_at = now() - interval '1 day' where doctor_id = pg_temp.doc();
+  if public.cancel_appointment(v_ids[3]) <> 'ok' then raise exception 'fixture: cancel'; end if;
+  perform app_private.announce_openings(date_trunc('day', now()) + interval '11 hours');
+  perform app_private.announce_openings(date_trunc('day', now()) + interval '35 hours');
+  if exists (select 1 from public.notifications where recipient_id = '74000000-0000-4000-8000-000000000003'
+    and title in ('U lirua një orë', 'Ka orë të lira')) then raise exception 'told about the hour they gave up'; end if;
+  if (select count(*) from public.notifications where title = 'U lirua një orë' and recipient_id = '74000000-0000-4000-8000-000000000002') <> 2
+    then raise exception 'the others were not told about the second released hour'; end if;
+  -- The same for a visit that is moved to another hour.
+  update public.waitlist set notified_at = null where doctor_id = pg_temp.doc();
+  if (public.reschedule_appointment(v_ids[4], app_private.ms((select starts_at from public.appointments where id = v_ids[2])))->>'ok') <> 'true'
+    then raise exception 'fixture: reschedule'; end if;
+  perform app_private.announce_openings(date_trunc('day', now()) + interval '35 hours');
+  if pg_temp.told(3) <> 0 then raise exception 'told about the hour they moved from'; end if;
+  -- When the doctor is full again and opens hours later, this patient is told like everybody.
+  update public.waitlist set full_at = now() + interval '1 minute' where patient_id = '74000000-0000-4000-8000-000000000003';
+  perform app_private.announce_openings(date_trunc('day', now()) + interval '35 hours');
+  if pg_temp.told(3) <> 1 then raise exception 'the patient who gave an hour up is never told again'; end if;
+  delete from public.waitlist where patient_id = '74000000-0000-4000-8000-000000000003';
 
   -- An old entry, and a suspended doctor.
   update public.waitlist set notified_at = null, created_at = now() - interval '31 days' where doctor_id = pg_temp.doc();

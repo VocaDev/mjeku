@@ -296,8 +296,8 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `rescheduleAppointment` | mjeku | "Termini u zhvendos", me orën e vjetër dhe të re |
 | `cancelAppointment` | mjeku | "Termini u anulua" |
 | `cancelAppointmentByDoctor` | pacienti | "Mjeku e anuloi terminin", me orën dhe arsyen; hap mjekun për të zgjedhur orë tjetër |
-| lirohet një orë | të gjithë në listën e pritjes së mjekut | "U lirua një orë", me ditën dhe orën |
-| mjeku hap orë pasi s'kishte asnjë | të gjithë në listën e pritjes së mjekut | "Ka orë të lira", me orën e parë |
+| lirohet një orë | të gjithë në listën e pritjes së mjekut, përveç atij që e liroi | "U lirua një orë", me ditën dhe orën |
+| mjeku hap orë pasi s'kishte asnjë | të gjithë në listën e pritjes së mjekut | "Ka orë të lira", me orën e parë; së paku 6 orë pas njoftimit të fundit për atë mjek |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 | `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
