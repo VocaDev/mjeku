@@ -41,10 +41,11 @@ set local role authenticated;
 -- ---------- the answer ----------
 
 select pg_temp.act_as('02');
-insert into ids select 'req' || n, (public.broadcast_request(pg_temp.id_of('med' || n))->>'id')::uuid from generate_series(1, 6) as n;
+insert into ids select 'req' || n, (public.broadcast_request(pg_temp.id_of('med' || n))->>'id')::uuid from generate_series(1, 5) as n;
 select pg_temp.act_as('03');
 insert into ids values ('other5', (public.broadcast_request(pg_temp.id_of('med5'))->>'id')::uuid);
 insert into ids values ('other2', (public.broadcast_request(pg_temp.id_of('med2'))->>'id')::uuid);
+insert into ids values ('req6', (public.broadcast_request(pg_temp.id_of('med6'))->>'id')::uuid);
 
 -- Said by mistake: the box is gone again, the history has both changes, and it works a second time.
 select pg_temp.act_as('11');
@@ -111,7 +112,7 @@ $$;
 
 -- Reserved by somebody who had not asked: that waits for the pharmacy, and is refused and told why when the box goes.
 select pg_temp.answer('req6', 'has');
-select pg_temp.act_as('03');
+select pg_temp.act_as('02');
 insert into ids values ('waits', (public.reserve(pg_temp.id_of('med6'), pg_temp.id_of('ph'), 'self')->>'id')::uuid);
 do $$
 begin
@@ -127,7 +128,7 @@ begin
   if pg_temp.stock('med6') is distinct from '0' then raise exception 'the box of the answer is still in stock'; end if;
 end;
 $$;
-select pg_temp.act_as('03');
+select pg_temp.act_as('02');
 do $$
 declare
   v_r jsonb := public.get_reservation(pg_temp.id_of('waits'));
@@ -135,7 +136,7 @@ begin
   if v_r->>'status' is distinct from 'rejected' or v_r->>'closedAt' is null then
     raise exception 'the reservation still waits for a box that is gone: %', v_r;
   end if;
-  if (select count(*) from jsonb_array_elements(public.list_notifications('75000000-0000-4000-8000-000000000003')) as n
+  if (select count(*) from jsonb_array_elements(public.list_notifications('75000000-0000-4000-8000-000000000002')) as n
       where n->>'title' = 'Rezervimi u refuzua'
         and n->>'body' = 'Barnatorja Ndrysho nuk e ka më Bar ndrysho med6 1 mg. Provo një barnatore tjetër.') <> 1 then
     raise exception 'the patient was not told once why';
