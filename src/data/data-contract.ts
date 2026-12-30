@@ -516,14 +516,14 @@ export type DataErrorCode = 'limit-reached' | 'too-many-attempts' | 'code-blocke
 
 export const MIN_PASSWORD_LENGTH = 6;
 
-/** A phone number as typed, or empty (no number): digits with spaces, +, ( ) / . -, at least six digits after the zeros in front, not all the same, 40 long. */
+/** A phone number as typed, or empty (no number): digits with spaces, +, ( ) / . -, at least six digits after the zeros in front, not one digit repeated, 40 long. */
 export function validPhone(phone: string): boolean {
   const text = phone.trim();
   // Groups of digits, some in brackets, with a few signs between them: "044 123 456", "(028) 000-101", "+383 (0)44/123-456".
   const groups = /^\+?(?:\(\d+\)|\d)(?:[ /.-]{0,3}(?:\(\d+\)|\d))*$/;
   const digits = text.replace(/\D/g, '');
   const own = digits.replace(/^0+/, '');
-  return !text || (text.length <= 40 && own.length >= 6 && digits.length <= 15 && new Set(own).size > 1 && groups.test(text));
+  return !text || (text.length <= 40 && own.length >= 6 && digits.length <= 15 && new Set(digits).size > 1 && groups.test(text));
 }
 
 /**

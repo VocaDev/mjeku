@@ -61,7 +61,7 @@ test('the time moves by half an hour and goes round midnight', () => {
 });
 
 test('a phone number is groups of digits, not only signs', () => {
-  for (const ok of ['', '028 000 101', '+383 44 000 000', '044/000-000', '(028) 000 101', '+383 (0)44 000 000', '044 - 000 000', ' 044000000 ']) {
+  for (const ok of ['', '028 000 101', '+383 44 000 000', '044/000-000', '(028) 000 101', '+383 (0)44 000 000', '044 - 000 000', ' 044000000 ', '044 444 444', '+383 44 444 444']) {
     assert.equal(validPhone(ok), true, ok);
   }
   for (const bad of ['12345', 'telefon', '044 abc 000', '((((((123456', '123456((((', '(044 000 000', '044) 000 000', '044----000000',
