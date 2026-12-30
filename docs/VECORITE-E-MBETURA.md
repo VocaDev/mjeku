@@ -26,3 +26,12 @@ Ekranet e katër roleve janë gati në dizajnin v4. Këtu janë vetëm gjërat q
 | SMTP | Vendos SMTP të posaçëm për email-et e llogarisë. |
 | Fshirja për dyqanet e aplikacioneve | Apple kërkon nisjen e fshirjes nga aplikacioni. Google Play kërkon edhe një mënyrë për ta kërkuar jashtë aplikacionit. Nga aplikacioni është gati (`delete-account.tsx`). Për Google mbetet adresa publike. [Apple](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion/) · [Google Play](https://support.google.com/googleplay/android-developer/answer/13327111?hl=en-en) |
 | Privatësia, kushtet dhe mbajtja e të dhënave | `src/app/legal.tsx` ka tekst draft. Duhet kontrolli ligjor: ligji i Kosovës për të dhënat personale dhe ruajtja 2 vjet e licencave të pezulluara. Vendos proces për heqjen e licencave që mbeten në Storage. Historiku i stokut ruan emrin e farmacistit. |
+
+## D. Para përdoruesve të vërtetë
+
+| Puna | Pse |
+| --- | --- |
+| Faktori i dytë për adminin | Admini sheh licencat dhe miraton profile. Vetëm fjalëkalimi s’mjafton. |
+| Raportet e gabimeve | Një gabim në telefonin e dikujt sot nuk e merr vesh askush. |
+| Rikthimi nga kopja rezervë, i provuar | Kopja vlen vetëm nëse rikthimi është provuar një herë, me databazën dhe skedarët. |
+| Kufi për thirrjet e mysafirëve | Kërkimi dhe listat hapen pa llogari. Duhet kufi për numrin e thirrjeve, para API-së. |
