@@ -9,7 +9,7 @@ import { LicenseButtons } from '@/auth/LicenseButtons';
 import type { PickedLicense } from '@/auth/license';
 import { Field } from '@/components/Field';
 import { Body, Button, Meta, Notice, StatusText } from '@/components/ui';
-import { ADMIN_EMAIL } from '@/config/contact';
+import { ADMIN_EMAIL, DEMO_CONTACT } from '@/config/contact';
 import { getLicenseFile, resubmitLicense, uploadLicense, validLicenseNumber, type License, type VerificationStatus } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { useMutation, useQuery } from '@/lib/useApi';
@@ -103,10 +103,18 @@ function SendLicense({ again, refused, refresh }: { again: boolean; refused?: Li
   );
 }
 
-/** Writes to the administrator. `required`: there is no other way on, so a contact that is not set yet is said, not hidden. */
+/** Writes to the administrator. `required`: there is no other way on, so without a contact it says what happens next. */
 function AdminContact({ who, required }: { who: 'pharmacy' | 'doctor'; required: boolean }) {
   const [failed, setFailed] = useState(false);
-  if (!ADMIN_EMAIL) return required ? <Meta>Kontakti i administratorit nuk është caktuar ende.</Meta> : null;
+  if (!ADMIN_EMAIL) {
+    if (!required) return null;
+    return (
+      <Meta>
+        {DEMO_CONTACT ? `Administratori: ${DEMO_CONTACT} (kontakt i sajuar, vetëm për demo).`
+          : 'Kur administratori ta kthejë profilin, të vjen një njoftim këtu.'}
+      </Meta>
+    );
+  }
   const subject = encodeURIComponent(who === 'pharmacy' ? 'Mjeku: profili i barnatores' : 'Mjeku: profili i mjekut');
   return (
     <>
