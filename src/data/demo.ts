@@ -488,8 +488,9 @@ export function handOver(id: string, now: number, code: string): HandOverResult 
       if (wrong === 4) {
         notify(r.patientId, 'reservation', 'Kodi u bllokua',
           'Dikush provoi kodin tënd 5 herë gabim. Mund ta anulosh rezervimin dhe ta bësh përsëri.', `/patient/reservation/${id}`);
+        return 'code-blocked';
       }
-      return 'not-allowed';
+      return codesBlocked(r.pharmacyId, now) ? 'too-many-attempts' : 'not-allowed';
     }
   }
   if ((r.expiresAt ?? 0) <= now || (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1) return 'not-allowed';
@@ -1244,8 +1245,10 @@ export function findReservationByCode(pharmacyId: string, code: string): Reserva
   const found = state.reservations.find((r) =>
     r.pharmacyId === pharmacyId && r.code === trimmed && r.status === 'confirmed' && (r.expiresAt ?? 0) > cutoff,
   );
-  if (!found) wrongCodes.push({ pharmacyId, at: cutoff });
-  return found;
+  if (found) return found;
+  wrongCodes.push({ pharmacyId, at: cutoff });
+  // The wrong code that closes the lock already says so.
+  if (codesBlocked(pharmacyId, cutoff)) throw new DataError('too-many-attempts');
 }
 
 /**

@@ -72,7 +72,7 @@ Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). B�
 **`handOverReservation(id, code)`** · MVP 11
 Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja, ose `code` nga `parsePickupQr`. Kthen: `'ok'`, `'not-allowed'`, `'too-many-attempts'` ose `'code-blocked'`.
 Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Kodi kërkohet gjithmonë, edhe në demo:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Ekrani i dorëzimit e kërkon kodin nga farmacisti kur nuk ka ardhur nga fusha "Dorëzo me kod".
-**Kufijtë e provave (#21):** pas 10 kodeve të gabuara në 15 minuta, barnatorja merr `'too-many-attempts'` për 15 minuta, edhe te `findReservationByCode`. Pas 5 kodeve të gabuara për të njëjtin rezervim, ai kthen `'code-blocked'` dhe pacienti njoftohet një herë. Numërohen vetëm kodet me 4 shifra që nuk përputhen. QR-ja nuk bllokohet.
+**Kufijtë e provave (#21):** pas 10 kodeve të gabuara në 15 minuta, barnatorja merr `'too-many-attempts'` për 15 minuta, edhe te `findReservationByCode`. Pas 5 kodeve të gabuara për të njëjtin rezervim, ai kthen `'code-blocked'` dhe pacienti njoftohet një herë. Numërohen vetëm kodet me 4 shifra që nuk përputhen. Kodi i pestë dhe i dhjetë i gabuar e thonë vetë që u bllokua. QR-ja nuk bllokohet.
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.

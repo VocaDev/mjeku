@@ -85,13 +85,14 @@ begin
     raise exception 'handover with the right code failed';
   end if;
 
-  -- Per reservation: five wrong codes, then even the right one is refused.
-  for i in 1..5 loop
+  -- Per reservation: the fifth wrong code says that it is locked, then even the right one is refused.
+  for i in 1..4 loop
     if public.hand_over_reservation(v_guessed, '900' || i) is distinct from 'not-allowed' then
       raise exception 'wrong code % was not refused', i;
     end if;
   end loop;
-  if public.hand_over_reservation(v_guessed, '9006') is distinct from 'code-blocked'
+  if public.hand_over_reservation(v_guessed, '9005') is distinct from 'code-blocked'
+    or public.hand_over_reservation(v_guessed, '9006') is distinct from 'code-blocked'
     or public.hand_over_reservation(v_guessed, '2222') is distinct from 'code-blocked' then
     raise exception 'a guessed reservation still accepts a typed code';
   end if;
@@ -118,19 +119,21 @@ declare
   v_ph constant uuid := current_setting('t.ph_a')::uuid;
 begin
   -- Malformed input and correct lookups are not guesses. Lookups and handovers share the pharmacy limit: 5 + 5 = 10.
+  -- The tenth already says so.
   if public.find_reservation_by_code(v_ph, 'abcd') is not null or public.find_reservation_by_code(v_ph, null) is not null
     or public.find_reservation_by_code(v_ph, '3333')->>'id' is distinct from current_setting('t.later') then
     raise exception 'lookup rules changed';
   end if;
-  for i in 1..5 loop
+  for i in 1..4 loop
     if public.find_reservation_by_code(v_ph, '910' || i) is not null then
       raise exception 'wrong lookup % was blocked too early or found something', i;
     end if;
   end loop;
-  if public.find_reservation_by_code(v_ph, '9106')->>'reason' is distinct from 'too-many-attempts'
+  if public.find_reservation_by_code(v_ph, '9105')->>'reason' is distinct from 'too-many-attempts'
+    or public.find_reservation_by_code(v_ph, '9106')->>'reason' is distinct from 'too-many-attempts'
     or public.find_reservation_by_code(v_ph, '3333') is distinct from '{"reason":"too-many-attempts"}'::jsonb
     or public.hand_over_reservation(current_setting('t.later')::uuid, '3333') is distinct from 'too-many-attempts' then
-    raise exception 'the pharmacy limit did not stop the eleventh code';
+    raise exception 'the pharmacy limit did not say so with the tenth code and stop the next';
   end if;
 
   -- The QR keeps working through both blocks, with the right token only.

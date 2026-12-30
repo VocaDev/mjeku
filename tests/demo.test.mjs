@@ -72,16 +72,22 @@ test('refusing or cancelling too late records what happened', () => {
   assert.equal(statusOf(inTime.id), 'cancelled');
 });
 
-test('a wrong code is counted, and five of them block the typed code but not the QR', () => {
+test('a wrong code is counted, and the fifth says that the typed code is locked, but not the QR', () => {
   demo.setStock(first.id, 'm7', 5);
   const { id } = ask('t-code', 'm7');
   assert.equal(demo.confirmReservation(id), 'ok');
   const { code, pickupToken } = demo.getState().reservations.find((r) => r.id === id);
   const wrong = code === '1000' ? '1001' : '1000';
-  for (let i = 0; i < 5; i++) assert.equal(demo.handOver(id, Date.now(), wrong), 'not-allowed');
+  for (let i = 0; i < 4; i++) assert.equal(demo.handOver(id, Date.now(), wrong), 'not-allowed');
+  assert.equal(demo.handOver(id, Date.now(), wrong), 'code-blocked');
   assert.equal(demo.handOver(id, Date.now(), code), 'code-blocked');
   assert.equal(demo.handOver(id, Date.now(), pickupToken), 'ok');
   assert.equal(statusOf(id), 'picked');
+
+  // The pharmacy's own limit is ten, whatever they were typed for: the tenth says so.
+  const locked = (error) => error.code === 'too-many-attempts';
+  for (let i = 0; i < 4; i++) assert.equal(demo.findReservationByCode(first.id, '0000'), undefined);
+  for (let i = 0; i < 2; i++) assert.throws(() => demo.findReservationByCode(first.id, '0000'), locked);
 });
 
 test('the names suggested on the home screen find a medicine without its id', () => {
