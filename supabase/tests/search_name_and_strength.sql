@@ -1,0 +1,66 @@
+-- A name and a strength in any order, for patients and for the pharmacy's stock. Everything is rolled back.
+begin;
+
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('79000000-0000-4000-8000-000000000001', 'kd-pharmacy@example.invalid',
+    '{"account_type":"pharmacy","responsible":"Farmacist","pharmacyName":"Barnatorja Doza","address":"Rruga 1","phone":"1","licenseNumber":"KD-1","licenseFile":"a.pdf"}');
+update public.pharmacies set verification = 'verified', location_confirmed = true
+  where owner_id = '79000000-0000-4000-8000-000000000001';
+insert into public.medicines (name, strength, form, rx, substances, aliases) values
+  ('Zqdoza', '50 mg', 'tableta', false, array['zqsubstancë'], '{}'),
+  ('Zqdoza', '5 mg', 'tableta', false, array['zqsubstancë'], '{}'),
+  ('Zqdoza', '2,5 mg', 'tableta', false, '{}', '{}'),
+  ('Zqdoza', '100 mcg', 'inhalator', false, '{}', array['zqastma']),
+  ('Zqdoza', '250 mg/5 ml', 'shurup', false, '{}', '{}'),
+  ('Zq-Doza Plus', '500 µg', 'tableta', false, '{}', '{}');
+
+create function pg_temp.found(p_query text) returns text language sql volatile as $$
+  select coalesce(string_agg(m.value->>'strength', ' | ' order by m.pos), '')
+  from jsonb_array_elements(public.search_medicines(p_query)) with ordinality as m(value, pos)
+$$;
+create function pg_temp.in_stock_search(p_query text) returns text language sql volatile as $$
+  select coalesce(string_agg(l.value->'medicine'->>'strength', ' | ' order by l.pos), '')
+  from jsonb_array_elements(public.get_stock((select id from public.pharmacies
+    where owner_id = '79000000-0000-4000-8000-000000000001'), p_query)) with ordinality as l(value, pos)
+$$;
+grant execute on function pg_temp.found(text), pg_temp.in_stock_search(text) to authenticated;
+
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"79000000-0000-4000-8000-000000000001","role":"authenticated"}';
+do $$
+declare
+  v_case text[];
+begin
+  foreach v_case slice 1 in array array[
+    ['zqdoza 100', '100 mcg'], ['100 zqdoza', '100 mcg'], ['Zqdoza 100mcg', '100 mcg'], ['100 MCG  zqdoza', '100 mcg'],
+    ['zqdoza 100µg', '100 mcg'], ['zqdoza 100 m', '100 mcg'], ['zqastma 100', '100 mcg'],
+    ['zqdoza 2.5', '2,5 mg'], ['zqdoza 2,5mg', '2,5 mg'], ['250mg/5ml zqdoza', '250 mg/5 ml'],
+    ['zqsubstance 50 mg', '50 mg'], ['doza zq 500mcg', '500 µg'],
+    -- The number as typed comes before the ones that only start with it.
+    ['zqsubstance 5', '5 mg | 50 mg'],
+    -- Another strength, another unit, or only a number is not the medicine.
+    ['zqdoza 200', ''], ['zqdoza 100 mg', ''], ['zqdoza 1 mcg', ''], ['zqdoza 5 g', '']]
+  loop
+    if pg_temp.found(v_case[1]) is distinct from v_case[2] then
+      raise exception '"%" found "%" and not "%"', v_case[1], pg_temp.found(v_case[1]), v_case[2];
+    end if;
+    if pg_temp.in_stock_search(v_case[1]) is distinct from v_case[2] then
+      raise exception '"%" found "%" in the stock and not "%"', v_case[1], pg_temp.in_stock_search(v_case[1]), v_case[2];
+    end if;
+  end loop;
+  if public.search_medicines('/')::text like '%Zqdoza%' or public.search_medicines('100 mcg')::text like '%Zqdoza%' then
+    raise exception 'a sign or a number alone finds medicines';
+  end if;
+end;
+$$;
+
+reset role;
+do $$
+begin
+  if has_function_privilege('authenticated', 'app_private.search_terms(text)', 'execute') then
+    raise exception 'an API role can call the helpers of the search';
+  end if;
+end;
+$$;
+
+rollback;

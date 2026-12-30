@@ -8,14 +8,9 @@ import {
   Screen, SearchField,
 } from '@/components/ui';
 import { listMedicines } from '@/data/api';
+import { matchesTerms, searchTerms } from '@/data/medicine-search';
 import { useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-
-const fold = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
 
 const addMedicine = () => router.push('/admin/medicine');
 
@@ -27,9 +22,9 @@ export default function Catalogue() {
   const { data, error, refresh } = useQuery(() => listMedicines(), []);
   const { refreshing, onRefresh } = useRefresh(refresh);
 
-  const q = fold(query.trim());
+  const terms = searchTerms(query);
   const found = (data ?? [])
-    .filter((m) => !q || [m.name, ...m.aliases].some((n) => fold(n).includes(q)))
+    .filter((m) => !terms.phrase || matchesTerms(m, terms))
     .sort((a, b) => a.name.localeCompare(b.name));
   const list = found.slice(0, SHOWN);
 
@@ -44,7 +39,7 @@ export default function Catalogue() {
         <>
           {error ? <OfflineNote onRetry={onRefresh} /> : null}
           {!list.length ? (
-            q ? (
+            terms.phrase ? (
               <EmptyState title={`Nuk e gjetëm "${query.trim()}"`} text="Provo emrin tregtar ose një emër tjetër."
                 actionLabel="Shto këtë bar" onAction={addMedicine} />
             ) : (
@@ -52,7 +47,7 @@ export default function Catalogue() {
             )
           ) : (
             <>
-              <Meta>{q ? (found.length === 1 ? '1 bar' : `${found.length} barna`) : `${data.length === 1 ? '1 bar' : `${data.length} barna`} në katalog`}</Meta>
+              <Meta>{terms.phrase ? (found.length === 1 ? '1 bar' : `${found.length} barna`) : `${data.length === 1 ? '1 bar' : `${data.length} barna`} në katalog`}</Meta>
               <Group>
                 {list.map((m) => (
                   <Row

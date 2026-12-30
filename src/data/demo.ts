@@ -20,6 +20,7 @@ import type {
 import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
 import { CATALOGUE } from './catalogue';
 import { MEDICINE_INFO } from './medicine-info';
+import { matchesTerms, rightDose, searchTerms, wordsOf } from './medicine-search';
 import { createPersonalLists } from './personal-lists';
 
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
@@ -254,37 +255,23 @@ function codesBlocked(pharmacyId: string, now: number): boolean {
 
 // ---------- queries (pure) ----------
 
-const searchWords = new WeakMap<Medicine, { name: string; words: string[] }>();
-
-/** The medicine's words without capitals and accents, worked out once. */
-function wordsOf(m: Medicine) {
-  let found = searchWords.get(m);
-  if (!found) {
-    found = { name: fold(m.name), words: [...(m.substances ?? []), ...m.aliases].map(fold) };
-    searchWords.set(m, found);
-  }
-  return found;
-}
-
 /**
  * The same order as `search_medicines` in the database: names that start with the words, then substances or other
- * names that do, then the rest. Within each, medicines a pharmacy has come first.
+ * names that do, then the rest. Within each, the strength that was typed, then medicines a pharmacy has come first.
  */
 export function searchMedicines(s: State, query: string, limit = Infinity): Medicine[] {
-  const q = fold(query.trim());
-  if (!q) return [];
-  const found: { medicine: Medicine; place: number; stocked: boolean; name: string }[] = [];
+  const terms = searchTerms(query);
+  const found: { medicine: Medicine; place: number; exact: boolean; stocked: boolean; name: string }[] = [];
   for (const medicine of s.medicines) {
-    const { name, words } = wordsOf(medicine);
-    const place = name.startsWith(q) ? 0
-      : words.some((word) => word.startsWith(q)) ? 1
-        : name.includes(q) ? 2
-          : words.some((word) => word.includes(q)) ? 3 : -1;
-    if (place < 0) continue;
+    if (!matchesTerms(medicine, terms)) continue;
+    const { name, others } = wordsOf(medicine);
+    const place = name.startsWith(terms.name) ? 0
+      : others.some((other) => other.startsWith(terms.name)) ? 1
+        : name.includes(terms.name) ? 2 : 3;
     const stocked = Object.values(s.stock).some((shelf) => (shelf[medicine.id] ?? 0) > 0);
-    found.push({ medicine, place, stocked, name });
+    found.push({ medicine, place, exact: rightDose(medicine, terms), stocked, name });
   }
-  found.sort((a, b) => a.place - b.place || Number(b.stocked) - Number(a.stocked) || a.name.localeCompare(b.name));
+  found.sort((a, b) => a.place - b.place || Number(b.exact) - Number(a.exact) || Number(b.stocked) - Number(a.stocked) || a.name.localeCompare(b.name));
   return found.slice(0, limit).map((hit) => hit.medicine);
 }
 
@@ -300,7 +287,7 @@ export function inStockList(s: State, pharmacyId: string, medId: string) {
 
 /** The stock search, in the database's order: the exact name, the pharmacy's own medicines, then names that start so. */
 export function searchStock(s: State, pharmacyId: string, query: string): Medicine[] {
-  const q = fold(query.trim());
+  const q = searchTerms(query).name;
   const place = (m: Medicine) =>
     (fold(m.name) === q ? 0 : 4) + (inStockList(s, pharmacyId, m.id) ? 0 : 2) + (fold(m.name).startsWith(q) ? 0 : 1);
   return searchMedicines(s, query).sort((a, b) => place(a) - place(b));
@@ -728,7 +715,8 @@ export function bookAppointment(input: {
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
   const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
   notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(appointment.patientName)}, ${when}.`, '/doctor/week');
-  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${when}.`, '/patient/mine');
+  const visitorNote = visitor ? `për ${shortName(visitor)}, ` : '';
+  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${visitorNote}${when}.`, '/patient/mine');
   return { ok: true, appointment };
 }
 

@@ -63,6 +63,8 @@ Zgjidh njërën nga dy mënyrat për një projekt të ri:
 34. `20261231000700_one_way_to_resubmit.sql`
 35. `20261231000800_no_takes_back_its_own_box.sql`
 36. `20261231000900_lock_says_so_at_once.sql`
+37. `20261231001000_search_name_and_strength.sql`
+38. `20261231001100_booked_notice_says_for_whom.sql`
 
 Mbaje radhën: migrimet `20261223…` dhe `20261225…` hyjnë para atyre `20261226…`. Nëse këto të fundit aplikohen të parat, `supabase db push` i refuzon të tjerat pa `--include-all`.
 

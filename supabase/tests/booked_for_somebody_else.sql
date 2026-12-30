@@ -73,6 +73,14 @@ begin
   insert into ids values ('own', (v_own->>'id')::uuid), ('ana', (v_ana->>'id')::uuid),
     ('new', (public.book_appointment(pg_temp.id_of('doc'), pg_temp.slot('s3'), '', 'Dikush i Ri')->'appointment'->>'id')::uuid);
 
+  -- The notice says for whom, only when it is somebody else.
+  if (select count(*) from jsonb_array_elements(public.list_notifications('78000000-0000-4000-8000-000000000003')) as n
+      where n->>'title' = 'Termini u caktua' and n->>'body' like 'Dr. Tjeter, për Ana P., %.') <> 1
+    or (select count(*) from jsonb_array_elements(public.list_notifications('78000000-0000-4000-8000-000000000003')) as n
+      where n->>'title' = 'Termini u caktua' and n->>'body' not like '%për %') <> 1 then
+    raise exception 'the notice of a booking does not say for whom';
+  end if;
+
   -- A name that is empty or too long books nothing.
   foreach v_name in array array['', '   ', repeat('a', 121)] loop
     begin

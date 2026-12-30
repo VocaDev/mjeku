@@ -13,6 +13,7 @@ import {
   SearchField, Section, StatusText, SwitchRow, Title, ValueRow,
 } from '@/components/ui';
 import { getPharmacy, listPharmacyAvailability, setFavorite, type Medicine } from '@/data/api';
+import { matchesTerms, searchTerms } from '@/data/medicine-search';
 import { useFavoritePharmacies } from '@/lib/favorites';
 import { haptic } from '@/lib/haptics';
 import { distanceKm } from '@/lib/location';
@@ -26,10 +27,6 @@ import { space } from '@/theme';
 /** A pharmacy can have hundreds. More than this is found by name. */
 const SHOWN = 12;
 const SHOWN_IN_SEARCH = 40;
-
-const fold = (text: string) => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-const matches = (medicine: Medicine, words: string) =>
-  [`${medicine.name} ${medicine.strength}`, ...medicine.aliases, ...(medicine.substances ?? [])].some((text) => fold(text).includes(words));
 
 export default function PharmacyScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -95,9 +92,9 @@ function Medicines({ pharmacyId, lines, open }: {
 }) {
   const openAccountScreen = useAccountScreen();
   const [query, setQuery] = useState('');
-  const words = fold(useDeferredValue(query).trim());
-  const found = words ? lines.filter(({ medicine }) => matches(medicine, words)) : lines;
-  const shown = found.slice(0, words ? SHOWN_IN_SEARCH : SHOWN);
+  const terms = searchTerms(useDeferredValue(query));
+  const found = terms.phrase ? lines.filter(({ medicine }) => matchesTerms(medicine, terms)) : lines;
+  const shown = found.slice(0, terms.phrase ? SHOWN_IN_SEARCH : SHOWN);
   return (
     <>
       {lines.length > SHOWN ? (

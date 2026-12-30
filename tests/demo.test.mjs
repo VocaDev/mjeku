@@ -96,6 +96,26 @@ test('the names suggested on the home screen find a medicine without its id', ()
   }
 });
 
+test('a name and a strength find the medicine in any order, with or without a space', () => {
+  const names = (query) => demo.searchMedicines(demo.getState(), query).map((m) => `${m.name} ${m.strength}`);
+  for (const typed of ['aspirin 100', 'Aspirin 100mg', '100 mg aspirin', '100mg  ASPIRIN', 'aspirin 100 m', 'acetilsalicilik 100']) {
+    assert.ok(names(typed).includes('Aspirin 100 mg'), typed);
+  }
+  assert.equal(names('aspirin 100')[0], 'Aspirin 100 mg');
+  for (const typed of ['ventolin 100', '100 mcg ventolin', 'ventolin 100µg', 'astma 100']) assert.ok(names(typed).includes('Ventolin 100 mcg'), typed);
+  // Another strength, another unit or only a sign is not the medicine.
+  for (const typed of ['aspirin 200', 'aspirin 100 ml', 'aspirin 1 g', 'ventolin 100 mg', '/', '%%']) {
+    assert.deepEqual(names(typed).filter((name) => /^(Aspirin|Ventolin) 100/.test(name)), [], typed);
+  }
+
+  const add = (strength) => demo.addMedicine({ name: 'Provë-doza', strength, form: 'tableta', rx: false, aliases: [] });
+  ['50 mg', '2,5 mg', '5 mg', '250 mg/5 ml'].forEach(add);
+  assert.equal(names('prove-doza 5')[0], 'Provë-doza 5 mg');
+  assert.deepEqual(names('2.5 doza'), ['Provë-doza 2,5 mg']);
+  assert.deepEqual(names('prove 250mg/5ml'), ['Provë-doza 250 mg/5 ml']);
+  assert.equal(demo.searchStock(demo.getState(), first.id, '5mg prove')[0].strength, '5 mg');
+});
+
 test('a word with a typo suggests the names it looks like, and each of them finds something', () => {
   const { medicines } = demo.getState();
   for (const [typed, name] of [['paracetmol', 'Paracetamol'], ['parecetamol', 'Paracetamol'], ['ibuprofn', 'Ibuprofen'], ['asprin', 'Aspirin'], ['PARACETMOL 500 mg', 'Paracetamol']]) {
@@ -108,6 +128,18 @@ test('a word with a typo suggests the names it looks like, and each of them find
   // The numbers PostgreSQL gives for the same words.
   assert.equal(similarity('word', 'two words').toFixed(6), '0.363636');
   assert.equal(similarity('abc', 'xyz'), 0);
+});
+
+test('the notice of a booked visit says for whom, when it is not for the patient of the account', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const tomorrow = new Date().setHours(48, 0, 0, 0);
+  const slots = Array.from({ length: 5 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, tomorrow + i * 24 * 60 * MIN)).flat();
+  const told = (start, forName) => {
+    assert.ok(demo.bookAppointment({ doctorId: doctor.id, patientId: 't-for', patientName: 'Provë Prova', start, reason: '', forName }).ok);
+    return demo.getState().notifications.find((n) => n.recipientId === 't-for').body;
+  };
+  assert.ok(told(slots.at(-1), 'Ana Prova').startsWith(`${doctor.name}, për Ana P., `));
+  assert.doesNotMatch(told(slots.at(-2)), /për /);
 });
 
 test('a cancelled appointment says who cancelled it, and stays ahead until its day is over', () => {

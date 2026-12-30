@@ -29,7 +29,7 @@ Merr: id e barit. Kthen: barin ose `null`.
 
 **`searchMedicines(query)`** · MVP 2
 Merr: tekstin e kërkimit. Kthen: barnat që përputhen, secili me `pharmacyCount` (sa barnatore e kanë të lirë).
-Rregulla: kërkon te emri tregtar, emri gjenerik dhe fjalët e njohura ("temperaturë"), pa dallim shkronjash e theksesh (`ë` = `e`); kërkim bosh kthen listë bosh.
+Rregulla: kërkon te emri tregtar, emri gjenerik dhe fjalët e njohura ("temperaturë"), pa dallim shkronjash e theksesh (`ë` = `e`); kërkim bosh kthen listë bosh. Emri dhe fortësia gjejnë barin në çfarëdo renditjeje, me ose pa hapësirë para njësisë: "aspirin 100", "100mg aspirin". Fortësia e saktë del para të tjerave. E njëjta vlen për kërkimin te stoku.
 
 **`suggestMedicines(query)`**
 Merr: tekstin e një kërkimi që s'gjeti asgjë. Kthen: deri në 3 emra ose substanca që i ngjajnë, më i afërti i pari ("Mos deshe Paracetamol?"). Bosh kur s'ka asgjë të afërt ose teksti ka më pak se 4 shkronja.
