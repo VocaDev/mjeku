@@ -199,6 +199,43 @@ test('a licence sent again is uploaded first, and a bad one is not uploaded', as
   assert.deepEqual(signedOut.uploads, []);
 });
 
+test('what was missed while Realtime or the app was away is read again', async () => {
+  const joins = [];
+  const channel = { on: () => channel, subscribe: (status) => { joins.push(status); return channel; } };
+  const client = {
+    rpc: async () => ok(null),
+    auth: { getSession: async () => ({ data: { session: null }, error: null }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+    channel: () => channel,
+    removeChannel: async () => {},
+  };
+  const api = createSupabaseApi(() => client);
+  let reloads = 0;
+  const stop = api.onDataChange(() => reloads++);
+  const after = async (act) => {
+    act();
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return reloads;
+  };
+  // The screens have just read everything, so the first join asks for nothing.
+  assert.equal(await after(() => joins[0]('SUBSCRIBED')), 0);
+  assert.equal(await after(() => joins[0]('CHANNEL_ERROR')), 0);
+  assert.equal(await after(() => joins[0]('SUBSCRIBED')), 1);
+  assert.equal(await after(online.resumed), 2);
+  // Both at once are one reload.
+  assert.equal(await after(() => { online.resumed(); joins[0]('SUBSCRIBED'); }), 3);
+  // Offline there is nothing to read from; the reload comes with the connection.
+  online.setOnline(false);
+  assert.equal(await after(online.resumed), 3);
+  online.setOnline(true);
+  stop();
+  assert.equal(await after(() => { online.resumed(); joins[0]('SUBSCRIBED'); }), 3);
+
+  // A first join that failed: the screens may have missed something before the second one.
+  const again = api.onDataChange(() => reloads++);
+  assert.equal(await after(() => { joins[1]('TIMED_OUT'); joins[1]('SUBSCRIBED'); }), 4);
+  again();
+});
+
 test('the reset link is a one-time code, and a link that carries a session is refused', async () => {
   const exchanged = [];
   const session = { user: { id: 'u1' } };

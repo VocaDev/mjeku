@@ -7,7 +7,7 @@ import 'expo-sqlite/localStorage/install';
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
-import { checkConnection, setProbe, trackedFetch } from '../lib/online';
+import { checkConnection, resumed, setProbe, trackedFetch } from '../lib/online';
 import { DataError } from './data-contract';
 
 export interface SupabaseErrorLike {
@@ -39,7 +39,8 @@ export interface SupabaseChannelLike {
     filter: { event: '*'; schema: string; table: string },
     callback: () => void,
   ): SupabaseChannelLike;
-  subscribe(): SupabaseChannelLike;
+  /** `status` is `SUBSCRIBED` after every join, also the one after a break. */
+  subscribe(callback?: (status: string) => void): SupabaseChannelLike;
 }
 
 export interface SupabaseClientLike {
@@ -126,17 +127,17 @@ export function getSupabaseClient(): SupabaseClientLike {
     }
   });
 
-  // A browser refreshes the token by itself. A phone app has to say when it is in front.
-  if (Platform.OS !== 'web') {
-    AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        void supabase.auth.startAutoRefresh();
-        void checkConnection();
-      } else {
-        void supabase.auth.stopAutoRefresh();
-      }
-    });
-  }
+  let away = false;
+  AppState.addEventListener('change', (state) => {
+    // A browser refreshes the token by itself. A phone app has to say when it is in front.
+    if (Platform.OS !== 'web') void (state === 'active' ? supabase.auth.startAutoRefresh() : supabase.auth.stopAutoRefresh());
+    if (state === 'background') away = true;
+    if (state !== 'active') return;
+    // A permission question or the control centre only makes an iPhone app inactive: nothing was missed then.
+    if (away) resumed();
+    else void checkConnection();
+    away = false;
+  });
 
   client = supabase;
   return client;

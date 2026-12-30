@@ -13,6 +13,7 @@ let probe: (() => Promise<unknown>) | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 const changeListeners = new Set<Listener>();
 const reconnectListeners = new Set<Listener>();
+const resumeListeners = new Set<Listener>();
 
 export const isOnline = () => online;
 
@@ -28,6 +29,9 @@ export const onOnlineChange = (listener: Listener) => listen(changeListeners, li
 
 /** Calls `listener` when the connection comes back. */
 export const onReconnect = (listener: Listener) => listen(reconnectListeners, listener);
+
+/** Calls `listener` when the app comes back to the front with a connection. Without one, `onReconnect` follows. */
+export const onResume = (listener: Listener) => listen(resumeListeners, listener);
 
 function schedule(wait: number) {
   clearTimeout(timer);
@@ -59,6 +63,12 @@ export async function checkConnection(wait = FIRST_WAIT_MS) {
   } catch {
     if (!online) schedule(Math.min(wait * 2, LONGEST_WAIT_MS));
   }
+}
+
+/** The app is in front again after a while in the background, where nothing reached it. */
+export function resumed() {
+  if (online) for (const listener of [...resumeListeners]) listener();
+  else void checkConnection();
 }
 
 /** `fetch` that also records whether the server answered. A cancelled request says nothing about the network. */
