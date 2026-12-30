@@ -65,7 +65,8 @@ test('a phone number is groups of digits, not only signs', () => {
     assert.equal(validPhone(ok), true, ok);
   }
   for (const bad of ['12345', 'telefon', '044 abc 000', '((((((123456', '123456((((', '(044 000 000', '044) 000 000', '044----000000',
-    '+-044000000', '1234567890123456', '1'.repeat(40) + 'x']) {
+    '+-044000000', '1234567890123456', '1'.repeat(40) + 'x', '000000',
+    '000 000 000', '+000 000 000', '111111', '00000012']) {
     assert.equal(validPhone(bad), false, bad);
   }
 });
