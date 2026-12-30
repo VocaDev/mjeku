@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import { useUser } from '@/auth/AuthContext';
 import { addDays, dayMonth, longDate } from '@/components/doctors/dates';
 import { closedIn, dayCells, endOf, isClosedAllDay, isOpen, mergeSlots, shiftOf, stillFree, visitNow, type Gap } from '@/components/doctors/day';
-import { closeTime, markVisit, openTime, visitCount, withPending, type Mark } from '@/components/doctors/visits';
+import { closeTime, justChanged, markVisit, openTime, visitCount, withPending, type Mark } from '@/components/doctors/visits';
 import { NotificationsButton } from '@/components/NotificationsButton';
 import { AppointmentStatusText } from '@/components/status';
 import { usePendingKeys } from '@/components/Toast';
@@ -179,7 +179,7 @@ function Day({ data, visits, current, now, isToday, onMark }: {
         <Row key={entry.off.id} align="top" quiet leading={<RowTime quiet>{hhmm(entry.off.from)}</RowTime>} title="E mbyllur"
           meta={[`deri ${hhmm(entry.off.to)}`, entry.off.note]}
           action={entry.off.longer ? undefined : (
-            <Button label="Hape" variant="soft" tone="neutral" size="small" accessibilityLabel={`Hape kohën nga ${hhmm(entry.off.from)}`}
+            <HourButton label="Hape" tone="neutral" start={entry.off.from} end={entry.off.to} accessibilityLabel={`Hape kohën nga ${hhmm(entry.off.from)}`}
               onPress={() => void openTime(entry.off)} />
           )} />
       ))}
@@ -280,16 +280,24 @@ function VisitRow({ visit, now, onMark }: { visit: Visit; now: number; onMark: (
   );
 }
 
+/** "Blloko" or "Hape": the one stands where the other was, so it lets a second tap pass. */
+function HourButton({ start, end, onPress, ...button }: {
+  label: string; tone: 'blue' | 'neutral'; start: number; end: number; accessibilityLabel: string; onPress: () => void;
+}) {
+  const [shown] = useState(() => Date.now());
+  return <Button {...button} variant="soft" size="small" onPress={() => { if (!justChanged(start, end, shown)) onPress(); }} />;
+}
+
 /** A free stretch. A long one folds out, to block only one of its hours. */
 function FreeRows({ doctorId, gap, minutes }: { doctorId: string; gap: Gap; minutes: number }) {
   const [open, setOpen] = useState(false);
   const many = gap.slots.length > 1;
   const row = (start: number, end: number, whole: boolean) => (
     <Row key={start + (whole ? '-all' : '')} align="top" quiet leading={<RowTime quiet>{hhmm(start)}</RowTime>} title="E lirë"
-      meta={whole ? `deri ${hhmm(end)}, ${gap.slots.length} termine` : `${minutes} min`}
+      meta={whole ? `deri\u00a0${hhmm(end)}, ${gap.slots.length}\u00a0termine` : `${minutes} min`}
       expanded={whole ? open : undefined} onPress={whole ? () => setOpen(!open) : undefined}
       action={whole && open ? undefined : (
-        <Button label="Blloko" variant="soft" tone="blue" size="small" accessibilityLabel={`Blloko ${hhmm(start)} deri ${hhmm(end)}`}
+        <HourButton label="Blloko" tone="blue" start={start} end={end} accessibilityLabel={`Blloko ${hhmm(start)} deri ${hhmm(end)}`}
           onPress={() => void closeTime(doctorId, start, end)} />
       )} />
   );

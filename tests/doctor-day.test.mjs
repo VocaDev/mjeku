@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { addDays, dateRange, dayMonth, dayPhrase, longDate, whenTitle } from '../src/components/doctors/dates.ts';
-import { closedIn, closedRows, dayCells, fitsHours, mergeSlots, ownVisit, visitNow } from '../src/components/doctors/day.ts';
+import { closedIn, closedRows, dayCells, fitsHours, isSettling, mergeSlots, ownVisit, visitNow } from '../src/components/doctors/day.ts';
 
 const at = (d, h = 0, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const HOURS = { slotMinutes: 30, days: [null, ...Array.from({ length: 5 }, () => ({ from: 540, to: 960 })), null] };
@@ -65,4 +65,14 @@ test('a daily break is one row, two breaks far apart are two', () => {
   assert.deepEqual(rows[0].hours, { from: 720, to: 750 });
   assert.equal(rows[1].hours, null);
   assert.equal(rows[1].last, at(32));
+});
+
+test('"Hape" lets the second tap on "Blloko" pass, and other hours answer at once', () => {
+  const change = { start: 100, end: 200, at: 5000 };
+  const row = { start: 100, end: 200, shown: 5040 };
+  assert.equal(isSettling(change, row, 5600), true, 'two taps 600 ms apart');
+  assert.equal(isSettling(change, row, 6100), false, 'a second later it is meant');
+  assert.equal(isSettling(change, { ...row, start: 200, end: 300 }, 5600), false, 'the hour after it');
+  assert.equal(isSettling(change, { ...row, shown: 4000 }, 4900), false, 'it was there before');
+  assert.equal(isSettling(undefined, row, 5600), false);
 });

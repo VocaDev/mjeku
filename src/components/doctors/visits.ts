@@ -1,4 +1,5 @@
 // What a doctor can do with a visit or an hour. Shared by the day and the visit screen.
+import { isSettling, type HourChange } from '@/components/doctors/day';
 import { showToast } from '@/components/Toast';
 import { addTimeOff, removeTimeOff, setAppointmentStatus, type Appointment, type TimeOff } from '@/data/api';
 import { attempt } from '@/lib/errors';
@@ -43,8 +44,13 @@ export function markVisit(visit: Appointment, mark: Mark, refresh: () => Promise
 
 const said = (start: number, end: number) => `${hhmm(start)} deri ${hhmm(end)}`;
 
+let changed: HourChange | undefined;
+/** Whether the button of this stretch, on the screen since `shown`, only just took the place of its opposite. */
+export const justChanged = (start: number, end: number, shown: number) => isSettling(changed, { start, end, shown }, Date.now());
+
 /** Closes a free stretch at once, so nobody books it meanwhile. "Zhbëj" opens it again. */
 export async function closeTime(doctorId: string, start: number, end: number) {
+  changed = { start, end, at: Date.now() };
   haptic.tick();
   const result = await attempt(() => addTimeOff(doctorId, start, end));
   if (!result.ok || !result.value.ok) {
@@ -64,6 +70,7 @@ export async function closeTime(doctorId: string, start: number, end: number) {
 
 /** Opens a closed stretch again. "Zhbëj" closes it as it was. */
 export async function openTime(off: TimeOff) {
+  changed = { start: off.start, end: off.end, at: Date.now() };
   haptic.tick();
   const result = await attempt(() => removeTimeOff(off.id));
   if (!result.ok) {

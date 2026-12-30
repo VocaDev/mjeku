@@ -72,6 +72,18 @@ export function shiftOf(hours: WorkingHours | null | undefined, day: number) {
   return shift ? { start: atMinute(day, shift.from), end: atMinute(day, shift.to) } : null;
 }
 
+/** The stretch the doctor has just closed or opened, and when they pressed. */
+export type HourChange = { start: number; end: number; at: number };
+/** Longer than two taps that belong together, also slow ones. */
+const SETTLE_MS = 1000;
+
+/**
+ * "Hape" comes to where "Blloko" was, and the other way round. For a second after it is `shown`, it does not answer: the
+ * second of two taps must not undo the first. Only for the hour just changed, so other hours are closed as fast as one taps.
+ */
+export const isSettling = (change: HourChange | undefined, row: { start: number; end: number; shown: number }, now: number) =>
+  !!change && change.start < row.end && row.start < change.end && row.shown >= change.at && now - row.shown < SETTLE_MS;
+
 /** The parts of the closed periods that fall in this day's working hours. */
 export function closedIn(off: TimeOff[], hours: WorkingHours | null | undefined, day: number) {
   const shift = shiftOf(hours, day);
