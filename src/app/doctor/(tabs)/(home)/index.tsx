@@ -71,7 +71,7 @@ export default function DoctorDay() {
       )}
       block={current ? <CurrentVisit key={current.id} visit={current} now={now} onMark={(status) => mark(current, status)} /> : null}>
       {data && (loaded.error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}
-      <VerificationBanner status={data?.doctor?.verification} note={data?.doctor?.license?.note} who="doctor" />
+      <VerificationBanner status={data?.doctor?.verification} license={data?.doctor?.license} refresh={loaded.refresh} who="doctor" />
       {!data ? (
         loaded.error ? <ErrorState title="Dita nuk u ngarkua" text={loaded.failure?.message} onRetry={() => void loaded.retry()} /> : <LoadingRows count={5} />
       ) : (

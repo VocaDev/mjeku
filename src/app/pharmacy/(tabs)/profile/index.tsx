@@ -49,7 +49,7 @@ export default function PharmacyProfile() {
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
       <TopTitle title="Profili" />
-      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
+      <VerificationBanner status={ph?.verification} license={ph?.license} refresh={refresh} who="pharmacy" />
       {ph && (error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}
       {ph ? <PharmacyDetails pharmacy={ph} refresh={refresh} /> : ph === null
         ? <EmptyState title="Barnatorja nuk u gjet" text="Rifreskoje, ose shkruaji adminit." actionLabel="Rifresko" onAction={onRefresh} />

@@ -34,6 +34,7 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 31. `20261231000400_search_suggestions.sql` (aktivizon `pg_trgm`, që vjen me Supabase)
 32. `20261231000500_booked_for_somebody_else.sql`
 33. `20261231000600_reminder_for_somebody_else.sql`
+34. `20261231000700_one_way_to_resubmit.sql`
 
 Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.

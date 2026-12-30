@@ -130,25 +130,34 @@ $$;
 select pg_temp.act_as('12');
 do $$
 begin
-  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-pare.pdf') is distinct from 'not-allowed' then
+  -- One single way: the file alone is only for a licence that still waits.
+  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-dyte.pdf') is distinct from 'not-allowed' then
+    raise exception 'a refused licence went back without its number';
+  end if;
+  if public.resubmit_license('ND-3', '75000000-0000-4000-8000-000000000012/e-pare.pdf') is distinct from 'not-allowed' then
     raise exception 'the refused file was accepted again';
   end if;
-  if public.set_license_file('75000000-0000-4000-8000-000000000012/mungon.pdf') is distinct from 'not-allowed' then
+  if public.resubmit_license('ND-3', '75000000-0000-4000-8000-000000000012/mungon.pdf') is distinct from 'not-allowed' then
     raise exception 'a file that was never uploaded was accepted';
   end if;
-  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-dyte.pdf') is distinct from 'ok' then
+  if public.resubmit_license('ND-3', '75000000-0000-4000-8000-000000000012/e-dyte.pdf') is distinct from 'ok' then
     raise exception 'a refused doctor could not send a new licence';
+  end if;
+  -- While it waits the file can still be changed, as after registration.
+  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-dyte.pdf') is distinct from 'ok' then
+    raise exception 'a waiting licence could not get its file';
   end if;
 end;
 $$;
 
--- The admin has it in the queue again, with the new file and without the old decision, and hears why it was refused.
+-- The admin has it in the queue again, with the new file and without the old decision, with the new number, and sees why it was refused.
 select pg_temp.act_as('01');
 do $$
 declare
   v_item jsonb := public.get_verification('doctor', pg_temp.id_of('doc'));
 begin
-  if v_item->>'status' is distinct from 'pending' or v_item ? 'decidedAt' or v_item ? 'note'
+  if v_item->>'status' is distinct from 'pending' or v_item->>'licenseNumber' is distinct from 'ND-3'
+    or v_item->'refusedBefore'->>'reason' is distinct from 'Dokumenti nuk lexohet' or v_item ? 'decidedAt' or v_item ? 'note'
     or v_item->>'licenseFile' is distinct from '75000000-0000-4000-8000-000000000012/e-dyte.pdf' then
     raise exception 'the new licence is not waiting for the admin: %', v_item;
   end if;
@@ -159,7 +168,7 @@ reset role;
 do $$
 begin
   if not exists (select 1 from public.notifications where recipient_id = '75000000-0000-4000-8000-000000000001'
-      and body = 'Dr. Ndrysho dërgoi licencë të re. U refuzua më parë: Dokumenti nuk lexohet') then
+      and body = 'Dr. Ndrysho e dërgoi përsëri licencën dhe pret verifikim.') then
     raise exception 'the admin was not told about the new licence';
   end if;
 end;
@@ -181,8 +190,13 @@ $$;
 select pg_temp.act_as('12');
 do $$
 begin
-  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-pare.pdf') is distinct from 'not-allowed' then
+  if public.set_license_file('75000000-0000-4000-8000-000000000012/e-pare.pdf') is distinct from 'not-allowed'
+    or public.resubmit_license('ND-3', '75000000-0000-4000-8000-000000000012/e-pare.pdf') is distinct from 'not-allowed' then
     raise exception 'a suspended doctor went back to the queue alone';
+  end if;
+  if has_function_privilege('anon', 'public.set_license_file(text)', 'execute')
+    or has_function_privilege('anon', 'public.resubmit_license(text, text)', 'execute') then
+    raise exception 'a guest can send a licence';
   end if;
 end;
 $$;

@@ -56,7 +56,7 @@ export default function PharmacyToday() {
         )} />
       )}
       block={first ? <TaskBlock key={first.key} task={first} now={now} replaced={!!opening && first.key !== opening} /> : null}>
-      <VerificationBanner status={ph?.verification} note={ph?.license?.note} who="pharmacy" />
+      <VerificationBanner status={ph?.verification} license={ph?.license} refresh={pharmacy.refresh} who="pharmacy" />
       {stale && loaded ? <OfflineNote onRetry={onRefresh} /> : null}
       {!loaded ? (failed ? <ErrorState onRetry={onRefresh} busy={refreshing} /> : <LoadingRows leading="thumb" />) : (
         <>

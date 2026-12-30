@@ -1439,18 +1439,12 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
   if (!account || !id || (account.role !== 'pharmacy' && account.role !== 'doctor')) return 'not-allowed';
   const field = account.role === 'doctor' ? 'doctors' : 'pharmacies';
   const provider = byId<Pharmacy | Doctor>(state[field], id);
-  // After a refusal another file puts the profile back in the admin's queue. A suspended one stays as it is.
-  const again = provider?.verification === 'rejected';
-  if (!provider?.license || (provider.verification !== 'pending' && !again)) return 'not-allowed';
-  const { decidedAt: _, note, ...license } = { ...provider.license, fileName: file.name.trim() };
-  if (again) license.submittedAt = Date.now();
+  // Only while it waits: after a refusal it is `resubmitLicense`, and a suspended one stays as it is.
+  if (!provider?.license || provider.verification !== 'pending') return 'not-allowed';
   licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
-  const patch = { license, verification: 'pending' as const };
-  if (account.role === 'doctor') setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, ...patch } : d) }));
-  else changePharmacy(id, patch);
-  if (again) {
-    notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${provider.name} dërgoi licencë të re.${note ? ` U refuzua më parë: ${note}` : ''}`, '/admin/verify');
-  }
+  const license = { ...provider.license, fileName: file.name.trim() };
+  if (account.role === 'doctor') setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, license } : d) }));
+  else changePharmacy(id, { license });
   return 'ok';
 }
 

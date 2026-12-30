@@ -292,26 +292,6 @@ test('every approved sample profile can be suspended and restored by the admin',
   }
 });
 
-test('after a refusal a new licence goes back to the admin, after a suspension it does not', () => {
-  const { account, pharmacy } = demo.addPharmacyAccount({
-    email: 'refuzim@example.invalid', password: 'prove-prove', ownerName: 'Provë', name: 'Barnatorja Refuzim', address: 'Rruga 1', phone: '1',
-    license: { number: 'PR-REF', fileName: 'a.pdf', responsible: 'Provë' },
-  });
-  const profile = () => demo.getState().pharmacies.find((p) => p.id === pharmacy.id);
-  const file = { name: 'e-re.pdf', mimeType: 'application/pdf', data: new TextEncoder().encode('%PDF-1.4 provë').buffer };
-  assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'rejected', 'Dokumenti nuk lexohet'), true);
-  assert.equal(demo.uploadLicense(account, file), 'ok');
-  assert.equal(profile().verification, 'pending');
-  assert.equal(profile().license.fileName, 'e-re.pdf');
-  assert.deepEqual([profile().license.note, profile().license.decidedAt], [undefined, undefined]);
-  assert.match(demo.getState().notifications[0].body, /licencë të re.*Dokumenti nuk lexohet/);
-  assert.equal(demo.decideVerification('pharmacy', pharmacy.id, 'verified'), true);
-  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
-  assert.equal(demo.suspendProvider('pharmacy', pharmacy.id, 'Provë'), true);
-  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
-  assert.equal(profile().verification, 'suspended');
-});
-
 test('a suspended licence is shown to the admin when somebody signs up with it again', () => {
   const signUp = (name, number) => demo.addPharmacyAccount({
     email: `${name}@example.invalid`, password: 'prove-prove', ownerName: 'Provë', name, address: 'Rruga 1', phone: '1',
@@ -425,6 +405,8 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
   assert.equal(demo.resubmitLicense(account, '9'.repeat(101), file), 'invalid-number');
   assert.equal(demo.resubmitLicense(account, 'RD-2', { ...file, mimeType: 'text/plain' }), 'invalid-file');
   assert.equal(demo.resubmitLicense(undefined, 'RD-2', file), 'not-allowed');
+  // One single way: the file alone is only for a licence that still waits.
+  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
   assert.deepEqual([now().verification, now().license.number, told()], ['rejected', 'RD-1', 0]);
 
   assert.equal(demo.resubmitLicense(account, ' RD-2 ', file), 'ok');
@@ -440,6 +422,7 @@ test('a refused licence is corrected and sent again, a suspended one is not', ()
   assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
   demo.suspendProvider('pharmacy', pharmacy.id, 'Provë');
   assert.equal(demo.resubmitLicense(account, 'RD-2', file), 'not-allowed');
+  assert.equal(demo.uploadLicense(account, file), 'not-allowed');
   assert.equal(now().verification, 'suspended');
 });
 

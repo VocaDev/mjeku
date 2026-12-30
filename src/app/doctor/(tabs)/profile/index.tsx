@@ -20,7 +20,7 @@ export default function DoctorProfile() {
       ) : doctor ? (
         <>
           {error ? <OfflineNote onRetry={() => void refresh()} /> : null}
-          <VerificationBanner status={doctor.verification} note={doctor.license?.note} who="doctor" />
+          <VerificationBanner status={doctor.verification} license={doctor.license} refresh={refresh} who="doctor" />
           <Section title="Praktika">
             <Group>
               <ValueRow label="Specializimi" value={doctor.specialty} />

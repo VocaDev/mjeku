@@ -31,7 +31,7 @@ const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 
 const showCoords = (lat?: number, lng?: number) =>
   lat === undefined || lng === undefined ? '' : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
 
-/** "27.12.2026": a suspension can be from another year. */
+/** "27.12.2026": a suspension or a refusal can be from another year. */
 const fullDate = (time: number) => {
   const date = new Date(time);
   return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
@@ -151,6 +151,9 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
 
       {item.suspendedBefore ? (
         <Notice tone="warn" text={`Licenca me këtë numër u pezullua më ${fullDate(item.suspendedBefore.at)}${item.suspendedBefore.name ? ` te profili “${item.suspendedBefore.name}”` : ''}. Arsyeja: ${item.suspendedBefore.reason}`} />
+      ) : null}
+      {item.refusedBefore ? (
+        <Notice tone="warn" text={`U refuzua më ${fullDate(item.refusedBefore.at)} dhe u dërgua përsëri. Arsyeja: ${item.refusedBefore.reason}`} />
       ) : null}
 
       <Group>

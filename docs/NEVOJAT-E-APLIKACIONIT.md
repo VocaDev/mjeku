@@ -442,7 +442,7 @@ Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën n
 
 **`resubmitLicense(number, file)`**
 Merr: numrin e licencës (1 deri 100 shenja) dhe skedarin, si te `uploadLicense`. Kthen: `'ok'`, `'invalid-number'`, `'invalid-file'` ose `'not-allowed'`.
-Rregulla: vetëm barnatorja ose mjeku i kyçur, dhe vetëm kur profili është `rejected`. Numri dhe skedari ndryshojnë bashkë, profili kthehet në `pending` dhe hyn në fund të radhës. Admini njoftohet. I pezulluari nuk e përdor dot. `'not-allowed'` vjen edhe kur licenca është dërguar tashmë (p.sh. prekja e dytë, ose përgjigjja e parë humbi): ngarkoje profilin përsëri para se të tregosh gabim.
+Rregulla: vetëm barnatorja ose mjeku i kyçur, dhe vetëm kur profili është `rejected`. Numri dhe skedari ndryshojnë bashkë, profili kthehet në `pending` dhe hyn në fund të radhës. Admini njoftohet. I pezulluari nuk e përdor dot. Skedari që u refuzua nuk pranohet përsëri. `'not-allowed'` vjen edhe kur licenca është dërguar tashmë (p.sh. prekja e dytë, ose përgjigjja e parë humbi): ngarkoje profilin përsëri para se të tregosh gabim.
 
 **`setProfileLocation(kind, id, lat, lng)`**
 Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.
