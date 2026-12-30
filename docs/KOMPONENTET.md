@@ -183,6 +183,7 @@ Ka edhe një `SwitchRow` të vjetër te `@/components/SwitchRow`. Përdor këtë
 - 13 vizatimet: `tablete`, `kapsule`, `shurup`, `injeksion`, `stilolaps`, `inhalator`, `sprej`, `krem`, `supozitor`, `qeske`, `pika-sy`, `flaster`, `panjohur`. Formë e re në katalog: shto një rresht te `NAMES` në `src/components/ui/forms.ts`.
 - Pikat për veshë e për hundë, shamponi, garza dhe format e tjera pa vizatim të vetin marrin kutinë. Mos u jep shishen me lugë: ajo thotë "pihet".
 - Te barnatorja, `PharmacyMedicine` (`@/components/PharmacyActions`, me `medicine`) i shkruan bashkë vizatimin, emrin dhe formën.
+- `Avatar`: `name`, `photo` (`doctor.photo`), `size` (40, 52, 72 ose 96) dhe `described`. Tregon shkronjat e para kur s'ka fotografi, derisa ngarkohet dhe kur nuk hapet. Në rresht lexuesi i ekranit e kapërcen, sepse emri është pranë; `described` e lexon «Fotografia e Dr. Arta Krasniqi», për fotografinë që qëndron vetëm.
 - `MedicinePack` (`@/components/MedicinePack`) tregon foton kur ka `imageUrl`, përndryshe vizatimin. Për krye të faqes së barit.
 
 ## Fjalët e gatshme

@@ -213,7 +213,7 @@ function BookForm({ user, doctorId, start: startParam, reason: typedReason, who,
 function DoctorLine({ doctor }: { doctor: Doctor }) {
   return (
     <Group>
-      <Row leading={<Avatar name={doctor.name} />} title={doctor.name}
+      <Row leading={<Avatar name={doctor.name} photo={doctor.photo} />} title={doctor.name}
         meta={[`${doctor.clinic}, ${doctor.address}`, doctor.price > 0 && `Vizita ${doctor.price}\u00a0€, paguhet në ordinancë`]} />
     </Group>
   );

@@ -15,6 +15,12 @@ export const dayLabel = (t: number) => {
 };
 
 /** "Sot" / "Nesër" / "E hënë" */
+/** "27.12.2026", for what can be from another year. */
+export const fullDate = (time: number) => {
+  const date = new Date(time);
+  return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
+};
+
 export const relativeDay = (dayStart: number, today: number) => {
   const diff = Math.round((dayStart - today) / 86_400_000);
   if (diff === 0) return 'Sot';

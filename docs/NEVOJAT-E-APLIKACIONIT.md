@@ -139,7 +139,7 @@ Merr: asgjë. Kthen: mjekët me specializim, klinikë, adresë, çmim, vlerësim
 Rregulla: vetëm mjekët e verifikuar nga admini (MVP 14); një mjek `pending` ose `rejected` nuk shfaqet.
 
 **`getDoctor(id)`** · MVP 6
-Merr: id. Kthen: mjekun ose `null`.
+Merr: id. Kthen: mjekun ose `null`. Mjeku ka edhe `photo` = `{ id, url }` kur ka vendosur fotografi (edhe te `listDoctors` dhe `listPatientAppointments`), dhe vetëm për vete `photoConsentAt`. `url` është lidhje e përkohshme, `id` mbetet e njëjta sa kohë fotografia nuk ndryshon. Pa `photo` shfaqen shkronjat e para të emrit.
 
 **`listFreeSlots(doctorId, dayStart)`** · MVP 7, 13
 Merr: mjekun dhe fillimin e ditës (mesnata vendore). Kthen: fillimet e orëve të lira.
@@ -307,6 +307,7 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
 | `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
 | `restoreProvider` | pronari i profilit | "Profili u rikthye" |
+| `removeDoctorPhoto` nga admini | mjeku | "Fotografia u hoq" |
 
 ## Vendndodhja
 
@@ -443,6 +444,14 @@ Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën n
 **`resubmitLicense(number, file)`**
 Merr: numrin e licencës (1 deri 100 shenja) dhe skedarin, si te `uploadLicense`. Kthen: `'ok'`, `'invalid-number'`, `'invalid-file'` ose `'not-allowed'`.
 Rregulla: vetëm barnatorja ose mjeku i kyçur, dhe vetëm kur profili është `rejected`. Numri dhe skedari ndryshojnë bashkë, profili kthehet në `pending` dhe hyn në fund të radhës. Admini njoftohet. I pezulluari nuk e përdor dot. Skedari që u refuzua nuk pranohet përsëri. `'not-allowed'` vjen edhe kur licenca është dërguar tashmë (p.sh. prekja e dytë, ose përgjigjja e parë humbi): ngarkoje profilin përsëri para se të tregosh gabim.
+
+**`setDoctorPhoto(photo, consent)`**
+Merr: fotografinë e vogël katrore (`data`, `uri`; e përgatit `pickPhoto`) dhe pëlqimin. Kthen: `'ok'`, `'needs-consent'`, `'invalid-file'` ose `'not-allowed'`.
+Rregulla: vetëm mjeku i miratuar, vetëm për vete. **Pa pëlqim nuk dërgohet asgjë**: serveri e shënon kohën e pëlqimit dhe vetëm atëherë jep vendin ku mund të ngarkohet skedari. JPEG ose PNG, deri në 512 KiB. Para dërgimit, `cleanPhoto` heq vendndodhjen (EXIF) dhe çdo gjë tjetër përveç vetë figurës. E reja zë vendin e së vjetrës, dhe skedari i vjetër fshihet. E shohin pacientët dhe mysafirët, vetëm derisa profili është `verified`.
+
+**`removeDoctorPhoto(doctorId)`**
+Merr: mjekun. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: mjeku e heq të vetën, edhe i pezulluar; admini heq një të papërshtatshme dhe mjeku njoftohet. Bashkë me fotografinë hiqet pëlqimi. Të njëjtën gjë bën `deleteAccount`.
 
 **`setProfileLocation(kind, id, lat, lng)`**
 Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.

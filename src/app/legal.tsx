@@ -8,7 +8,7 @@ const PARTS: { title: string; sections: [heading: string, toWrite: string][] }[]
   {
     title: 'Privatësia',
     sections: [
-      ['Cilat të dhëna ruhen', 'lista e të dhënave për pacientin, barnatoren dhe mjekun, përfshirë vendndodhjen dhe skedarin e licencës.'],
+      ['Cilat të dhëna ruhen', 'lista e të dhënave për pacientin, barnatoren dhe mjekun, përfshirë vendndodhjen, skedarin e licencës dhe fotografinë e mjekut, me pëlqimin e tij.'],
       ['Pse ruhen', 'qëllimi dhe baza ligjore për secilën.'],
       ['Kush i sheh', 'çfarë sheh barnatorja, mjeku dhe administratori, dhe cilat shërbime të jashtme përdoren.'],
       ['Sa gjatë ruhen', 'afatet, dhe çfarë mbetet pas fshirjes së llogarisë.'],

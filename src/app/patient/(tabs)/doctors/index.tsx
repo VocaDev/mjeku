@@ -104,7 +104,7 @@ function DoctorRow({ doctor, slots, km, today }: { doctor: DoctorListing; slots:
   const open = () => router.push({ pathname: '/patient/doctor/[id]', params: { id: doctor.id } });
   const price = priceLabel(doctor);
   return (
-    <Row leading={<Avatar name={doctor.name} />} title={doctor.name} chevron onPress={open}
+    <Row leading={<Avatar name={doctor.name} photo={doctor.photo} />} title={doctor.name} chevron onPress={open}
       meta={[doctor.specialty, [distanceLabel(km), price && inSentence(price)].filter(Boolean).join(', ')]}
       onLongPress={Platform.OS === 'web' ? undefined : () => showActions(doctor.name, [
         { label: 'Telefono', onPress: () => call(doctor.phone) },

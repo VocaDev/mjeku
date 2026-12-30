@@ -6,7 +6,7 @@ import { TopTitle } from '@/components/nav';
 import { PhoneNotifications } from '@/components/NotificationSettings';
 import { flushToasts } from '@/components/Toast';
 import { Avatar, Footnote, Group, Notice, Row, Screen, Section } from '@/components/ui';
-import { DATA_SOURCE, ROLE_LABEL } from '@/data/api';
+import { DATA_SOURCE, ROLE_LABEL, type DoctorPhoto } from '@/data/api';
 
 /** What arrives on the phone of each staff role. The patient has this inside their own section, the pharmacy its own screen. */
 const STAFF_NOTIFICATIONS = {
@@ -15,7 +15,12 @@ const STAFF_NOTIFICATIONS = {
   admin: 'Kërkesat për verifikim',
 };
 
-export function ProfileScreen({ children }: { children?: ReactNode }) {
+export function ProfileScreen({ children, photo, rows }: {
+  children?: ReactNode;
+  photo?: DoctorPhoto;
+  /** More about the person, right under "Emri dhe telefoni". */
+  rows?: ReactNode;
+}) {
   const user = useUser();
   const { signOut } = useAuth();
   const signingOut = useRef(false);
@@ -47,13 +52,14 @@ export function ProfileScreen({ children }: { children?: ReactNode }) {
       <TopTitle title="Profili" />
       <Group>
         <Row
-          leading={<Avatar name={user.name} />}
+          leading={<Avatar name={user.name} photo={photo} />}
           title={user.name}
           meta={[user.email, user.phone, staff ? ROLE_LABEL[user.role] : null]}
         />
         {user.role !== 'pharmacy' ? (
           <Row title="Emri dhe telefoni" chevron onPress={() => router.push('/edit-profile')} />
         ) : null}
+        {rows}
       </Group>
 
       {children}

@@ -89,7 +89,7 @@ function DoctorScreen({ id, day: dayParam, reason, who, move, from }: Params) {
       ) : moving && own.data === undefined && !own.error ? <LoadingRows leading="avatar" /> : (
         <>
           <View style={styles.head}>
-            <Avatar name={doctor.name} size={72} />
+            <Avatar name={doctor.name} photo={doctor.photo} size={72} described />
             <View style={styles.words}>
               <Title style={type.blockTitle}>{doctor.name}</Title>
               <Meta>{doctor.specialty}</Meta>

@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
+
 import { useUser } from '@/auth/AuthContext';
 import { ProfileScreen } from '@/components/ProfileScreen';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { EmptyState, ErrorState, Group, LoadingRows, OfflineNote, Section, ValueRow } from '@/components/ui';
+import { EmptyState, ErrorState, Group, LoadingRows, OfflineNote, Row, Section, ValueRow } from '@/components/ui';
 import { getDoctor, getWorkingHours } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 
@@ -13,7 +15,10 @@ export default function DoctorProfile() {
   const days = hours?.days.filter(Boolean).length;
 
   return (
-    <ProfileScreen>
+    <ProfileScreen photo={doctor?.photo} rows={doctor ? (
+      <Row title="Fotografia" chevron onPress={() => router.push('/doctor/photo')}
+        meta={!doctor.photo ? 'Nuk ke vendosur' : doctor.verification === 'verified' ? 'E shohin pacientët' : 'Nuk shfaqet për momentin'} />
+    ) : null}>
       {!data ? (
         error ? <ErrorState text="Të dhënat e praktikës nuk u ngarkuan." onRetry={() => void refresh()} />
           : <LoadingRows count={3} />

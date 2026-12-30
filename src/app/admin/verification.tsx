@@ -11,15 +11,15 @@ import { Field } from '@/components/Field';
 import { HeaderBack } from '@/components/nav';
 import { showToast, usePendingKeys } from '@/components/Toast';
 import {
-  Body, Button, EmptyState, ErrorState, Footnote, Group, LoadingRows, Meta, Notice, OfflineNote,
+  Avatar, Body, Button, EmptyState, ErrorState, Footnote, Group, LoadingRows, Meta, Notice, OfflineNote,
   Row, Screen, Section, StatusText, SwitchRow, Title, ValueRow,
 } from '@/components/ui';
 import {
-  approveVerification, getLicenseFile, getVerification, rejectVerification, restoreProvider, setProfileLocation, suspendProvider,
+  approveVerification, getDoctor, getLicenseFile, getVerification, rejectVerification, removeDoctorPhoto, restoreProvider, setProfileLocation, suspendProvider,
   type VerificationItem, type VerificationKind,
 } from '@/data/api';
 import { checkCoords, parsePair } from '@/lib/coords';
-import { dayLabel, hhmm } from '@/lib/format';
+import { dayLabel, fullDate, hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
 
@@ -30,12 +30,6 @@ const isKind = (k: unknown): k is VerificationKind => k === 'pharmacy' || k === 
 
 const showCoords = (lat?: number, lng?: number) =>
   lat === undefined || lng === undefined ? '' : `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-
-/** "27.12.2026": a suspension or a refusal can be from another year. */
-const fullDate = (time: number) => {
-  const date = new Date(time);
-  return `${date.getDate()}.${date.getMonth() + 1}.${date.getFullYear()}`;
-};
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/admin/verify'));
 
@@ -166,6 +160,8 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
         <LicenseViewer file={license.data} error={license.error} refresh={license.refresh} fileName={item.licenseFile} />
       </Section>
 
+      {isPharmacy ? null : <DoctorPhoto id={item.id} name={item.name} />}
+
       {saving ? (
         <Notice tone="info" text="Vendimi po ruhet. Mund ta zhbësh nga njoftimi poshtë." />
       ) : pending ? (
@@ -237,6 +233,40 @@ function Request({ item, stale, refresh }: { item: VerificationItem; stale: bool
         </>
       )}
     </Screen>
+  );
+}
+
+/** The photo patients see, if the doctor has one. The admin takes away one that doesn't belong there. */
+function DoctorPhoto({ id, name }: { id: string; name: string }) {
+  const { data: doctor } = useQuery(() => getDoctor(id), [id]);
+  const key = `photo:${id}`;
+  if (usePendingKeys().has(key) || !doctor?.photo) return null;
+
+  const remove = () => {
+    haptic.warning();
+    const failed = `Fotografia e ${name} nuk u hoq. Hape profilin dhe provo përsëri.`;
+    showToast({
+      message: 'Fotografia u hoq',
+      pendingKeys: [key],
+      commit: async () => {
+        try {
+          if ((await removeDoctorPhoto(id)) !== 'ok') return failed;
+        } catch {
+          return failed;
+        }
+      },
+    });
+  };
+
+  return (
+    <Section title="Fotografia">
+      <Group>
+        <Row leading={<Avatar name={name} photo={doctor.photo} size={72} described />}
+          title={doctor.verification === 'verified' ? 'E shohin pacientët' : 'Nuk shfaqet për momentin'}
+          action={<Button label="Hiqe" accessibilityLabel={`Hiqe fotografinë e ${name}`} variant="text" size="small" onPress={remove} />} />
+      </Group>
+      <Footnote>Hiqe vetëm nëse nuk është fotografi e mjekut ose nuk është e përshtatshme. Mjeku njoftohet.</Footnote>
+    </Section>
   );
 }
 

@@ -77,7 +77,7 @@ function Visit({ visit }: { visit: AppointmentDetail }) {
         {visitor ? <Body>{visitor}</Body> : null}
       </View>
       <Group>
-        <Row leading={<Avatar name={doctor.name} />} title={doctor.name} meta={doctor.specialty} chevron
+        <Row leading={<Avatar name={doctor.name} photo={doctor.photo} />} title={doctor.name} meta={doctor.specialty} chevron
           onPress={() => router.push({ pathname: '/patient/doctor/[id]', params: { id: doctor.id } })} />
         <ValueRow label="Vendi" value={`${doctor.clinic}, ${doctor.address}`} />
         <ValueRow label="Largësia" value={distanceLabel(distanceKm(coords, doctor))} />

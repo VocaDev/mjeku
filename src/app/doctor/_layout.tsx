@@ -12,7 +12,7 @@ import { touch } from '@/theme';
 const WEB_FONTS = Platform.OS === 'web' ? { [medium.name]: medium.font } : {};
 
 /** Screens without the tab bar under them. */
-const OVER_TABS = ['/doctor/notifications', '/doctor/time-off', '/doctor/visit'];
+const OVER_TABS = ['/doctor/notifications', '/doctor/photo', '/doctor/time-off', '/doctor/visit'];
 
 export default function DoctorLayout() {
   const options = useStackOptions(false, '/doctor');
@@ -30,6 +30,7 @@ export default function DoctorLayout() {
       <Stack screenOptions={{ ...options, animation: reduced ? 'none' : 'default' }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="notifications" options={{ title: 'Njoftimet' }} />
+        <Stack.Screen name="photo" options={{ title: 'Fotografia', ...headerBack('/doctor/profile') }} />
         <Stack.Screen name="time-off" options={{ title: 'Mbyll kohën', ...headerBack('/doctor/hours') }} />
         <Stack.Screen name="visit" options={{ title: 'Vizita' }} />
       </Stack>
