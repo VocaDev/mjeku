@@ -158,14 +158,22 @@ function usePharmacyState() {
   const why = (failure: Failure, gone: string): Refused => (failure.code === 'not-allowed' ? { message: gone, gone: true } : { message: failure.message });
 
   function answer(request: PharmacyRequest, reply: 'has' | 'no') {
-    const write = async () => {
-      const result = await attempt(() => answerRequest(request.id, phId, reply));
-      return result.ok ? undefined : why(result, 'Kjo pyetje është mbyllur ndërkohë.');
-    };
     const key = requestKey(request.id);
     const name = medicineTitle(request.medicine);
+    // "E kemi" put a box in stock that somebody else may have reserved. Without it their reservation is refused too.
+    const waiting = reply === 'no' && request.myAnswer === 'has'
+      ? (reservations.data ?? []).filter((r) => r.medId === request.medicine.id && r.status === 'pending') : [];
+    const names = (list: ReservationDetail[]) => list.map((r) => shortName(r.patientName)).join(', ');
+    const write = async () => {
+      const result = await attempt(() => answerRequest(request.id, phId, reply));
+      if (!result.ok) return why(result, 'Kjo pyetje është mbyllur ndërkohë.');
+      if (!waiting.length) return;
+      const latest = await attempt(() => listPharmacyReservations(phId));
+      const refused = latest.ok ? waiting.filter(({ id }) => latest.value.some((r) => r.id === id && r.status === 'rejected')) : [];
+      if (refused.length) showToast({ message: `${names(refused)} u njoftua që nuk e keni ${name}. Rezervimi u refuzua.`, duration: 8000 });
+    };
     if (reply === 'has') void now(key, name, `${shortName(request.patientName)} u njoftua që e keni ${name}`, write, requests.refresh);
-    else later(key, name, `Nuk e kemi ${name}`, write, requests.refresh);
+    else later(key, name, `Nuk e kemi ${name}${waiting.length ? `. Mund të refuzohet edhe rezervimi që pret: ${names(waiting)}` : ''}`, write, requests.refresh);
   }
 
   function confirm(r: ReservationDetail) {

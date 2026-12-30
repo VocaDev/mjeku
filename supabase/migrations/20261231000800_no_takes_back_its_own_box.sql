@@ -1,6 +1,7 @@
 -- "Nuk e kemi" takes back a box only when this same request had been answered "E kemi", and only while the pharmacy has
--- not told anybody else that it has the medicine: otherwise a no to one patient took the box promised to another. Only
--- those two conditions are new, the rest is from 20261231000200_corrected_answer_and_licence.sql.
+-- not told anybody else that it has the medicine: otherwise a no to one patient took the box promised to another. When
+-- the box does go, whoever has reserved it meanwhile and waits is refused and told why: nobody can confirm it any more.
+-- Only that is new, the rest is from 20261231000200_corrected_answer_and_licence.sql.
 create or replace function public.answer_request(p_request_id uuid, p_pharmacy_id uuid, p_answer public.request_answer)
 returns text language plpgsql security definer set search_path = '' as $$
 declare
@@ -10,6 +11,7 @@ declare
   v_qty integer;
   v_now timestamptz;
   v_body text;
+  v_waiting public.reservations;
 begin
   if v_actor.role <> 'pharmacy' or p_answer is null or not app_private.lock_owned_pharmacy(p_pharmacy_id, true)
     then return 'not-allowed'; end if;
@@ -46,6 +48,19 @@ begin
   ) then
     perform app_private.record_stock(p_pharmacy_id, v_r.medicine_id, 1, 0, 'request',
       v_actor.id, 'Përgjigje "Nuk e kemi" te një kërkesë', v_now);
+    -- The stock row is locked, so no reservation comes or changes meanwhile. An older one is closed by the cron job.
+    for v_waiting in
+      update public.reservations as r set status = 'rejected', closed_at = v_now
+        where r.pharmacy_id = p_pharmacy_id and r.medicine_id = v_r.medicine_id and r.status = 'pending'
+          and r.created_at > v_now - interval '60 minutes'
+        returning r.*
+    loop
+      perform app_private.notify(v_waiting.patient_id, 'reservation', 'Rezervimi u refuzua',
+        p.name || ' nuk e ka më ' || m.name || case when m.strength = '' then '' else ' ' || m.strength end
+        || '. Provo një barnatore tjetër.', '/patient/reservation/' || v_waiting.id)
+        from public.pharmacies as p cross join public.medicines as m
+        where p.id = p_pharmacy_id and m.id = v_r.medicine_id;
+    end loop;
   end if;
 
   if p_answer = 'has' then

@@ -600,7 +600,8 @@ const boxesFromAnswer = new Set<string>();
 /**
  * A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve, and "no"
  * takes that box out again when this request had heard "has". It stays when it is held for somebody or promised to
- * another open request, or when the count was changed by hand since.
+ * another open request, or when the count was changed by hand since. When it goes, whoever reserved it meanwhile and
+ * waits is refused and told why.
  */
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
@@ -621,6 +622,7 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
   const promised = state.requests.some((r) => r.id !== requestId && r.medId === open.medId && r.status === 'open' &&
     !isOldRequest(r, Date.now()) && r.answers[pharmacyId] === 'has');
   if (answer === 'has' && !state.stock[pharmacyId]?.[open.medId]) boxesFromAnswer.add(box);
+  let gone = false;
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
@@ -628,6 +630,7 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
     const puts = answer === 'has' && qty === 0;
     const takes = answer === 'no' && req.answers[pharmacyId] === 'has' && !promised && qty === 1 && boxesFromAnswer.has(box) && !heldCount(s, pharmacyId, req.medId);
     const after = puts ? 1 : takes ? 0 : qty;
+    gone = takes;
     const stockNext = after === qty ? s.stock : { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: after } };
     return withMovement(
       {
@@ -648,6 +651,13 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
       },
     );
   });
+  const waiting = gone ? state.reservations.filter((r) => r.pharmacyId === pharmacyId && r.medId === open.medId &&
+    r.status === 'pending' && !isUnanswered(r, Date.now())) : [];
+  for (const r of waiting) {
+    patchReservation(r.id, ['pending'], { status: 'rejected', closedAt: Date.now() });
+    notify(r.patientId, 'reservation', 'Rezervimi u refuzua', `${pharmacyName(r)} nuk e ka më ${medName(r)}. Provo një barnatore tjetër.`,
+      `/patient/reservation/${r.id}`);
+  }
   return true;
 }
 

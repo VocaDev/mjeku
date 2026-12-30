@@ -238,9 +238,9 @@ test('"E kemi" confirms the reservation at once and closes the request', () => {
 
 test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
   const stock = (med) => demo.getState().stock[first.id]?.[med] ?? 0;
-  const meds = [1, 2, 3, 4, 5].map((n) => demo.addMedicine({ name: `Provë ${n}`, strength: '1 mg', form: 'tableta', rx: false, aliases: [] }).medicine.id);
+  const meds = [1, 2, 3, 4, 5, 6].map((n) => demo.addMedicine({ name: `Provë ${n}`, strength: '1 mg', form: 'tableta', rx: false, aliases: [] }).medicine.id);
   const seen = (med) => demo.pharmaciesWith(demo.getState(), med).filter((x) => x.pharmacy.id === first.id).length;
-  const [plain, held, counted, same, shared] = meds.map((med, i) => {
+  const [plain, held, counted, same, shared, wanted] = meds.map((med, i) => {
     const { id } = demo.broadcastRequest({ medId: med, patientId: `t-ek${i}`, patientName: 'Provë Prova' });
     assert.equal(stock(med), 0);
     return { med, id, say: (answer) => assert.equal(demo.answerRequest(id, first.id, answer), true) };
@@ -276,6 +276,16 @@ test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
   assert.equal(stock(shared.med), 1);
   sayOther('no');
   assert.equal(stock(shared.med), 0);
+
+  // Reserved by somebody who had not asked: that waits for the pharmacy, and is refused and told why when the box goes.
+  wanted.say('has');
+  const waits = ask('t-ek-waits', wanted.med);
+  assert.equal(waits.status, 'pending');
+  wanted.say('no');
+  assert.deepEqual([stock(wanted.med), statusOf(waits.id)], [0, 'rejected']);
+  const [told, ...more] = demo.getState().notifications.filter((n) => n.recipientId === 't-ek-waits');
+  assert.match(told.body, /nuk e ka më Provë 6 1 mg/);
+  assert.equal(more.length, 0);
 
   // Counted by hand since, also when the count is the same: newer than the answer.
   counted.say('has');
