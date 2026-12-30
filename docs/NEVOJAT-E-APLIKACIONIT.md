@@ -97,7 +97,7 @@ Rregulla: një pacient ka vetëm një kërkesë të hapur për të njëjtin bar;
 
 **`answerRequest(requestId, pharmacyId, answer)`** · MVP 4, 10
 Merr: kërkesën, barnatoren (nga sesioni), `'has'` ose `'no'`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). Në demo, "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë; Hata vendos nëse e duam këtë edhe në backend. Kur të gjitha barnatoret e verifikuara që e morën kërkesën thonë "Nuk e kemi", pacienti merr një herë njoftimin "Asnjëra s'e ka"; kërkesa mbetet e hapur.
+Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë. "Nuk e kemi" e heq atë copë vetëm kur e njëjta kërkesë kishte marrë "E kemi", copa nuk po mbahet për askënd, stoku nuk është ndryshuar me dorë dhe barnatorja nuk i ka thënë "E kemi" një kërkese tjetër të hapur për të njëjtin bar. Kur të gjitha barnatoret e verifikuara që e morën kërkesën thonë "Nuk e kemi", pacienti merr një herë njoftimin "Asnjëra s'e ka"; kërkesa mbetet e hapur.
 
 **`closeRequest(requestId)`** · MVP 4
 Merr: kërkesën. Kthen: `'ok'` ose `'not-allowed'`.

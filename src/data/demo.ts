@@ -599,7 +599,8 @@ const boxesFromAnswer = new Set<string>();
 
 /**
  * A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve, and "no"
- * takes that box out again. It stays when it is held for somebody, or when the count was changed by hand since.
+ * takes that box out again when this request had heard "has". It stays when it is held for somebody or promised to
+ * another open request, or when the count was changed by hand since.
  */
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
@@ -617,13 +618,15 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
     notify(open.patientId, 'request', 'E kemi!', `${ph?.name ?? 'Një barnatore'} e ka ${med ? med.name : 'barin'}. Rezervoje para se të mbarojë.`, '/patient/mine');
   }
   const box = pharmacyId + ':' + open.medId;
+  const promised = state.requests.some((r) => r.id !== requestId && r.medId === open.medId && r.status === 'open' &&
+    !isOldRequest(r, Date.now()) && r.answers[pharmacyId] === 'has');
   if (answer === 'has' && !state.stock[pharmacyId]?.[open.medId]) boxesFromAnswer.add(box);
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
     const qty = s.stock[pharmacyId]?.[req.medId] ?? 0;
     const puts = answer === 'has' && qty === 0;
-    const takes = answer === 'no' && qty === 1 && boxesFromAnswer.has(box) && !heldCount(s, pharmacyId, req.medId);
+    const takes = answer === 'no' && req.answers[pharmacyId] === 'has' && !promised && qty === 1 && boxesFromAnswer.has(box) && !heldCount(s, pharmacyId, req.medId);
     const after = puts ? 1 : takes ? 0 : qty;
     const stockNext = after === qty ? s.stock : { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: after } };
     return withMovement(

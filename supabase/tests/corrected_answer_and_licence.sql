@@ -18,7 +18,7 @@ update public.pharmacies set verification = 'verified', location_confirmed = tru
 create temp table ids (key text primary key, id uuid) on commit drop;
 insert into ids select 'ph', id from public.pharmacies where owner_id = '75000000-0000-4000-8000-000000000011';
 insert into ids select 'doc', id from public.doctors where owner_id = '75000000-0000-4000-8000-000000000012';
-insert into ids select 'med' || n, gen_random_uuid() from generate_series(1, 4) as n;
+insert into ids select 'med' || n, gen_random_uuid() from generate_series(1, 5) as n;
 insert into public.medicines (id, name, strength, form, rx)
   select id, 'Bar ndrysho ' || key, '1 mg', 'tableta', false from ids where key like 'med%';
 grant select, insert on ids to authenticated;
@@ -41,8 +41,9 @@ set local role authenticated;
 -- ---------- the answer ----------
 
 select pg_temp.act_as('02');
-insert into ids select 'req' || n, (public.broadcast_request(pg_temp.id_of('med' || n))->>'id')::uuid from generate_series(1, 4) as n;
+insert into ids select 'req' || n, (public.broadcast_request(pg_temp.id_of('med' || n))->>'id')::uuid from generate_series(1, 5) as n;
 select pg_temp.act_as('03');
+insert into ids values ('other5', (public.broadcast_request(pg_temp.id_of('med5'))->>'id')::uuid);
 insert into ids values ('other2', (public.broadcast_request(pg_temp.id_of('med2'))->>'id')::uuid);
 
 -- Said by mistake: the box is gone again, the history has both changes, and it works a second time.
@@ -85,10 +86,26 @@ begin
   if public.get_reservation(pg_temp.id_of('held'))->>'status' is distinct from 'confirmed' then
     raise exception 'the reservation after E kemi was not confirmed';
   end if;
-  if pg_temp.answer('other2', 'no') is distinct from 'ok' then raise exception 'the second answer failed'; end if;
+  if pg_temp.answer('other2', 'has') is distinct from 'ok' or pg_temp.answer('other2', 'no') is distinct from 'ok' then
+    raise exception 'the second answer failed';
+  end if;
   if pg_temp.stock('med2') is distinct from '1' then
     raise exception 'Nuk e kemi took a box that is held for a patient';
   end if;
+end;
+$$;
+
+-- Promised to one patient: a no to another leaves it, whether or not they had been told yes. The last no takes it back.
+do $$
+begin
+  perform pg_temp.answer('req5', 'has');
+  perform pg_temp.answer('other5', 'no');
+  if pg_temp.stock('med5') is distinct from '1' then raise exception 'a no took the box promised to another patient'; end if;
+  perform pg_temp.answer('other5', 'has');
+  perform pg_temp.answer('req5', 'no');
+  if pg_temp.stock('med5') is distinct from '1' then raise exception 'a corrected answer took the box promised to another patient'; end if;
+  perform pg_temp.answer('other5', 'no');
+  if pg_temp.stock('med5') is distinct from '0' then raise exception 'the last Nuk e kemi left the box'; end if;
 end;
 $$;
 

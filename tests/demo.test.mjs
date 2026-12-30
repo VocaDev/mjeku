@@ -238,9 +238,9 @@ test('"E kemi" confirms the reservation at once and closes the request', () => {
 
 test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
   const stock = (med) => demo.getState().stock[first.id]?.[med] ?? 0;
-  const meds = [1, 2, 3, 4].map((n) => demo.addMedicine({ name: `Provë ${n}`, strength: '1 mg', form: 'tableta', rx: false, aliases: [] }).medicine.id);
+  const meds = [1, 2, 3, 4, 5].map((n) => demo.addMedicine({ name: `Provë ${n}`, strength: '1 mg', form: 'tableta', rx: false, aliases: [] }).medicine.id);
   const seen = (med) => demo.pharmaciesWith(demo.getState(), med).filter((x) => x.pharmacy.id === first.id).length;
-  const [plain, held, counted, same] = meds.map((med, i) => {
+  const [plain, held, counted, same, shared] = meds.map((med, i) => {
     const { id } = demo.broadcastRequest({ medId: med, patientId: `t-ek${i}`, patientName: 'Provë Prova' });
     assert.equal(stock(med), 0);
     return { med, id, say: (answer) => assert.equal(demo.answerRequest(id, first.id, answer), true) };
@@ -261,8 +261,21 @@ test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
   const next = demo.broadcastRequest({ medId: held.med, patientId: 't-ek-next', patientName: 'Provë Prova' });
   held.say('has');
   assert.equal(ask('t-ek1', held.med).status, 'confirmed');
+  assert.equal(demo.answerRequest(next.id, first.id, 'has'), true);
   assert.equal(demo.answerRequest(next.id, first.id, 'no'), true);
   assert.deepEqual([stock(held.med), seen(held.med)], [1, 0]);
+
+  // Promised to one patient: a no to another leaves it, whether or not they had heard yes. The last no takes it back.
+  const { id: other } = demo.broadcastRequest({ medId: shared.med, patientId: 't-ek-other', patientName: 'Provë Prova' });
+  const sayOther = (answer) => assert.equal(demo.answerRequest(other, first.id, answer), true);
+  shared.say('has');
+  sayOther('no');
+  assert.equal(stock(shared.med), 1);
+  sayOther('has');
+  shared.say('no');
+  assert.equal(stock(shared.med), 1);
+  sayOther('no');
+  assert.equal(stock(shared.med), 0);
 
   // Counted by hand since, also when the count is the same: newer than the answer.
   counted.say('has');
