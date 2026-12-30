@@ -6,6 +6,7 @@ insert into auth.users (id, email, raw_user_meta_data) values
     '{"account_type":"pharmacy","responsible":"Farmacist","pharmacyName":"Barnatorja Doza","address":"Rruga 1","phone":"1","licenseNumber":"KD-1","licenseFile":"a.pdf"}');
 update public.pharmacies set verification = 'verified', location_confirmed = true
   where owner_id = '79000000-0000-4000-8000-000000000001';
+select set_config('t.pharmacy', (select id::text from public.pharmacies where owner_id = '79000000-0000-4000-8000-000000000001'), true);
 insert into public.medicines (name, strength, form, rx, substances, aliases) values
   ('Zqdoza', '50 mg', 'tableta', false, array['zqsubstancë'], '{}'),
   ('Zqdoza', '5 mg', 'tableta', false, array['zqsubstancë'], '{}'),
@@ -20,8 +21,7 @@ create function pg_temp.found(p_query text) returns text language sql volatile a
 $$;
 create function pg_temp.in_stock_search(p_query text) returns text language sql volatile as $$
   select coalesce(string_agg(l.value->'medicine'->>'strength', ' | ' order by l.pos), '')
-  from jsonb_array_elements(public.get_stock((select id from public.pharmacies
-    where owner_id = '79000000-0000-4000-8000-000000000001'), p_query)) with ordinality as l(value, pos)
+  from jsonb_array_elements(public.get_stock(current_setting('t.pharmacy')::uuid, p_query)) with ordinality as l(value, pos)
 $$;
 grant execute on function pg_temp.found(text), pg_temp.in_stock_search(text) to authenticated;
 

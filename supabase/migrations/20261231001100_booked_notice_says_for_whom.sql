@@ -1,5 +1,7 @@
--- "Termini u caktua" says who the visit is for, when it was booked for somebody else, as the reminder does. Only that is
--- new, the rest is from 20261231000500_booked_for_somebody_else.sql.
+-- "Termini u caktua" and "Mjeku e anuloi terminin" say who the visit is for, when it was booked for somebody else, as
+-- the reminder does.
+
+-- Only the name in the patient's notice is new, the rest is from 20261231000500_booked_for_somebody_else.sql.
 create or replace function public.book_appointment(p_doctor_id uuid, p_start bigint, p_reason text, p_for_name text default null)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -58,5 +60,38 @@ begin
 end;
 $$;
 
-revoke all on function public.book_appointment(uuid, bigint, text, text) from public, anon, authenticated;
-grant execute on function public.book_appointment(uuid, bigint, text, text) to authenticated;
+-- The same for the cancellation, the rest is from 20261231000300_cancelled_appointments.sql.
+create or replace function public.cancel_appointment_by_doctor(p_id uuid, p_reason text) returns text
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_actor public.profiles := app_private.actor();
+  v_reason text;
+  v_doc public.doctors;
+  v_a public.appointments;
+begin
+  if v_actor.role <> 'doctor' then return 'not-allowed'; end if;
+  v_reason := app_private.clean(p_reason, 120);
+
+  -- The doctor row first, like every other calendar change.
+  select d.* into v_doc from public.appointments as a join public.doctors as d on d.id = a.doctor_id
+    where a.id = p_id and d.owner_id = v_actor.id and d.retired_at is null for no key update of d;
+  if not found then return 'not-allowed'; end if;
+
+  update public.appointments as a set status = 'cancelled',
+      cancel_reason = case when a.patient_id is null then '' else v_reason end
+    where a.id = p_id and a.status = 'booked' and a.starts_at > clock_timestamp() returning a.* into v_a;
+  if not found then return 'not-allowed'; end if;
+
+  -- A patient who has deleted the account has no id here, and notify() then writes nothing.
+  perform app_private.notify(v_a.patient_id, 'appointment', 'Mjeku e anuloi terminin',
+    v_doc.name || ', ' || case when v_a.for_other then 'për ' || app_private.short_name(v_a.patient_name) || ', ' else '' end
+      || app_private.appointment_when(v_a.starts_at) || '. Arsyeja: ' || v_reason,
+    '/patient/doctor/' || v_doc.id);
+  return 'ok';
+end;
+$$;
+
+revoke all on function public.book_appointment(uuid, bigint, text, text), public.cancel_appointment_by_doctor(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.book_appointment(uuid, bigint, text, text), public.cancel_appointment_by_doctor(uuid, text)
+  to authenticated;

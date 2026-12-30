@@ -149,6 +149,33 @@ begin
 end;
 $$;
 
+-- ---------- the doctor cancels ----------
+
+select pg_temp.act_as('3');
+insert into ids select 'mine', (public.book_appointment(pg_temp.id_of('doc'), pg_temp.slot('s4'), '')->'appointment'->>'id')::uuid;
+select pg_temp.act_as('1');
+do $$
+begin
+  if public.cancel_appointment_by_doctor(pg_temp.id_of('new'), 'Trajnim') is distinct from 'ok'
+    or public.cancel_appointment_by_doctor(pg_temp.id_of('mine'), 'Trajnim') is distinct from 'ok' then
+    raise exception 'the doctor could not cancel';
+  end if;
+end;
+$$;
+select pg_temp.act_as('3');
+do $$
+declare
+  v_bodies text[] := array(select n->>'body' from jsonb_array_elements(public.list_notifications('78000000-0000-4000-8000-000000000003')) as n
+    where n->>'title' = 'Mjeku e anuloi terminin');
+begin
+  if cardinality(v_bodies) <> 2
+    or not exists (select 1 from unnest(v_bodies) as b where b like 'Dr. Tjeter, për Dikush i., %. Arsyeja: Trajnim')
+    or not exists (select 1 from unnest(v_bodies) as b where b not like '%për %') then
+    raise exception 'the notices of a cancelled visit: %', v_bodies;
+  end if;
+end;
+$$;
+
 -- ---------- the reminder ----------
 
 reset role;

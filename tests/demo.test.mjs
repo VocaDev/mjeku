@@ -130,16 +130,20 @@ test('a word with a typo suggests the names it looks like, and each of them find
   assert.equal(similarity('abc', 'xyz'), 0);
 });
 
-test('the notice of a booked visit says for whom, when it is not for the patient of the account', () => {
+test('the notices of a booked and a cancelled visit say for whom, when it is not for the patient of the account', () => {
   const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
   const tomorrow = new Date().setHours(48, 0, 0, 0);
   const slots = Array.from({ length: 5 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, tomorrow + i * 24 * 60 * MIN)).flat();
   const told = (start, forName) => {
-    assert.ok(demo.bookAppointment({ doctorId: doctor.id, patientId: 't-for', patientName: 'Provë Prova', start, reason: '', forName }).ok);
-    return demo.getState().notifications.find((n) => n.recipientId === 't-for').body;
+    const latest = () => demo.getState().notifications.find((n) => n.recipientId === 't-for');
+    const { appointment } = demo.bookAppointment({ doctorId: doctor.id, patientId: 't-for', patientName: 'Provë Prova', start, reason: '', forName });
+    const booked = latest();
+    assert.ok(demo.cancelAppointmentByDoctor(appointment.id, 'Jam në trajnim'));
+    assert.deepEqual([booked.title, latest().title], ['Termini u caktua', 'Mjeku e anuloi terminin']);
+    return [booked.body, latest().body];
   };
-  assert.ok(told(slots.at(-1), 'Ana Prova').startsWith(`${doctor.name}, për Ana P., `));
-  assert.doesNotMatch(told(slots.at(-2)), /për /);
+  for (const body of told(slots.at(-1), 'Ana Prova')) assert.ok(body.startsWith(`${doctor.name}, për Ana P., `), body);
+  for (const body of told(slots.at(-2))) assert.doesNotMatch(body, /për /);
 });
 
 test('a cancelled appointment says who cancelled it, and stays ahead until its day is over', () => {

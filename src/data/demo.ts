@@ -681,6 +681,9 @@ function storeStock(pharmacyId: string, medId: string, stored: number, by: strin
   return stored;
 }
 
+/** For the notices to the account that booked: whose visit it is, when somebody else comes. */
+const forWhom = (a: Appointment) => (a.bookedBy ? `për ${shortName(a.patientName)}, ` : '');
+
 /** When each patient booked during the last hour, also what was cancelled since. */
 const bookedAt = new Map<string, number[]>();
 
@@ -715,8 +718,7 @@ export function bookAppointment(input: {
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
   const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
   notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(appointment.patientName)}, ${when}.`, '/doctor/week');
-  const visitorNote = visitor ? `për ${shortName(visitor)}, ` : '';
-  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${visitorNote}${when}.`, '/patient/mine');
+  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${forWhom(appointment)}${when}.`, '/patient/mine');
   return { ok: true, appointment };
 }
 
@@ -805,7 +807,7 @@ export function cancelAppointmentByDoctor(id: string, reason: string, now = Date
   }), false);
   if (a.patientId) {
     notify(a.patientId, 'appointment', 'Mjeku e anuloi terminin',
-      `${doctor.name}, ${dayLabel(a.start)} në ${hhmm(a.start)}. Arsyeja: ${text}`, `/patient/doctor/${doctor.id}`);
+      `${doctor.name}, ${forWhom(a)}${dayLabel(a.start)} në ${hhmm(a.start)}. Arsyeja: ${text}`, `/patient/doctor/${doctor.id}`);
   }
   return true;
 }
