@@ -1,59 +1,28 @@
+// Where pharmacy, doctor and admin accounts sign in. In the demo a tap on a role signs in with its test account.
 import { router } from 'expo-router';
-import type { AndroidSymbol, SFSymbol } from 'expo-symbols';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/auth/AuthContext';
 import { useFinishSignIn } from '@/auth/gate';
 import { AccountScreen, backToPatient } from '@/components/Field';
-import { Button, Card, Icon, Muted, Notice, Title } from '@/components/ui';
-import { getDemoAccount, type Role } from '@/data/api';
+import { Button, Footnote, Group, Notice, Row, Title } from '@/components/ui';
+import { DATA_SOURCE, getDemoAccount, type Role } from '@/data/api';
 import { haptic } from '@/lib/haptics';
-import { makeStyles, radius, space, touch, type, useColors } from '@/theme';
 
-const ROLES: { role: Role; title: string; label: string; text: string; ios: SFSymbol; md: AndroidSymbol }[] = [
-  {
-    role: 'pharmacy',
-    title: 'Barnatore',
-    label: 'Jam barnatore',
-    text: 'Përgjigju kërkesave për barna, menaxho rezervimet dhe stokun.',
-    ios: 'storefront',
-    md: 'storefront',
-  },
-  {
-    role: 'doctor',
-    title: 'Mjek',
-    label: 'Jam mjek',
-    text: 'Shih terminet e ditës dhe menaxho pacientët që vijnë.',
-    ios: 'stethoscope',
-    md: 'stethoscope',
-  },
-  {
-    role: 'admin',
-    title: 'Admin',
-    label: 'Jam admin',
-    text: 'Verifiko licencat dhe përditëso katalogun e barnave.',
-    ios: 'checkmark.shield.fill',
-    md: 'admin_panel_settings',
-  },
-  {
-    role: 'patient',
-    title: 'Pacient (llogari test)',
-    label: 'Jam pacient',
-    text: 'Provo kërkimin e barnave, rezervimet dhe terminet.',
-    ios: 'person.fill',
-    md: 'person',
-  },
+const ROLES: { role: Role; title: string; text: string }[] = [
+  { role: 'pharmacy', title: 'Barnatore', text: 'Kërkesat, rezervimet dhe stoku' },
+  { role: 'doctor', title: 'Mjek', text: 'Terminet e ditës' },
+  { role: 'admin', title: 'Admin', text: 'Licencat dhe katalogu i barnave' },
+  { role: 'patient', title: 'Pacient', text: 'Llogaria test e pacientit' },
 ];
 
-const QUICK_LOGIN = process.env.EXPO_PUBLIC_QUICK_LOGIN !== 'false';
+const QUICK_LOGIN = DATA_SOURCE === 'demo' && process.env.EXPO_PUBLIC_QUICK_LOGIN !== 'false';
 
 export default function Staff() {
-  const c = useColors();
-  const st = useStyles();
   const { signIn } = useAuth();
   const finishSignIn = useFinishSignIn();
   const opening = useRef(false);
+  const [busyRole, setBusyRole] = useState<Role>();
   const [failedRole, setFailedRole] = useState<Role>();
 
   const open = async (role: Role) => {
@@ -63,6 +32,7 @@ export default function Staff() {
     }
     if (opening.current) return;
     opening.current = true;
+    setBusyRole(role);
     setFailedRole(undefined);
     try {
       const account = await getDemoAccount(role);
@@ -79,72 +49,35 @@ export default function Staff() {
       setFailedRole(role);
     } finally {
       opening.current = false;
+      setBusyRole(undefined);
     }
   };
 
-  const badges = {
-    pharmacy: { background: c.greenSoft, foreground: c.greenText },
-    doctor: { background: c.blueSoft, foreground: c.blueText },
-    admin: { background: c.amberSoft, foreground: c.amberText },
-    patient: { background: c.card2, foreground: c.ink },
-  };
+  // Without the quick sign-in, the patient signs in on the ordinary screen.
+  const roles = QUICK_LOGIN ? ROLES : ROLES.filter((r) => r.role !== 'patient');
 
   return (
     <AccountScreen back={backToPatient} brand>
       <Title>Hyrja për stafin</Title>
       {failedRole ? (
-        <Notice
-          tone="error"
-          text="Hyrja me llogarinë test dështoi. Provo përsëri."
-          actionLabel="Provo përsëri"
-          onAction={() => void open(failedRole)}
-        />
+        <Notice tone="error" text="Hyrja nuk u bë." actionLabel="Provo përsëri" onAction={() => void open(failedRole)} />
       ) : null}
 
-      {ROLES.map((role) => (
-        <Card key={role.role} onPress={() => void open(role.role)} accessibilityLabel={role.label} style={st.roleCard}>
-          <View style={[st.roleIcon, { backgroundColor: badges[role.role].background }]}>
-            <Icon ios={role.ios} md={role.md} color={badges[role.role].foreground} size={24} />
-          </View>
-          <View style={st.roleCopy}>
-            <Text style={st.roleTitle}>{role.title}</Text>
-            <Muted>{role.text}</Muted>
-          </View>
-          <Icon ios="chevron.right" md="chevron_right" color={c.muted} size={20} />
-        </Card>
-      ))}
+      <Group>
+        {roles.map((r) => (
+          <Row key={r.role} title={r.title} meta={r.text} chevron busy={busyRole === r.role}
+            accessibilityLabel={`Hyr si ${r.title.toLowerCase()}`} onPress={() => void open(r.role)} />
+        ))}
+      </Group>
 
-      <View style={st.links}>
-        <Button label="Hyr me email" variant="ghost" small onPress={() => router.push('/login')} />
-        <Button
-          label="Krijo llogari për stafin"
-          variant="link"
-          small
-          onPress={() => router.push({ pathname: '/register', params: { role: 'pharmacy' } })}
-        />
-      </View>
+      <Button label="Hyr me email" variant="tonal" onPress={() => router.push('/login')} />
+      <Button
+        label="Regjistro barnatore ose ordinancë"
+        variant="text"
+        onPress={() => router.push({ pathname: '/register', params: { role: 'pharmacy' } })}
+      />
 
-      <Muted>
-        {QUICK_LOGIN
-          ? 'Zhvillim: prek një rol për të hyrë me llogarinë test. Të dhënat janë demo.'
-          : 'Prototip. Të dhënat janë demo.'}
-      </Muted>
+      {QUICK_LOGIN ? <Footnote>Provë: prek një rol për të hyrë me llogarinë test. Të dhënat janë demo.</Footnote> : null}
     </AccountScreen>
   );
 }
-
-const useStyles = makeStyles((c) =>
-  StyleSheet.create({
-    roleCard: { flexDirection: 'row', alignItems: 'center', gap: space[12] },
-    roleIcon: {
-      width: touch.min,
-      height: touch.min,
-      borderRadius: radius.button, borderCurve: 'continuous',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    roleCopy: { flex: 1, gap: space[4] },
-    roleTitle: { ...type.section, color: c.ink },
-    links: { gap: space[12] },
-  }),
-);

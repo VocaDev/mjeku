@@ -1,9 +1,10 @@
 // Async adapter for the in-memory demo.
-import { TEST_USERS, normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
-import { accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
+import { normalizeEmail, looksLikeEmail, type Role } from '../config/test-users';
+import { MEDICINE_SEARCH_LIMIT, STOCK_SEARCH_LIMIT, accountFieldProblem, isOpenReservation, startOfDay } from './data-contract';
 import type {
   AccountProblem,
   ActionResult,
+  HandOverResult,
   ApproveResult,
   AdminSummary,
   AppNotification,
@@ -11,6 +12,7 @@ import type {
   AppointmentDetail,
   BookInput,
   BookResult,
+  RescheduleResult,
   BroadcastInput,
   ConfirmResult,
   Credentials,
@@ -22,6 +24,7 @@ import type {
   MedicineInput,
   MedicineWrite,
   PasswordResetResult,
+  RecoveryResult,
   PatientRequest,
   PatientSummary,
   Pharmacy,
@@ -50,6 +53,7 @@ import type {
   DataSource,
 } from './data-contract';
 import * as demo from './demo';
+import { suggestNames } from './suggest';
 
 const result = (done: boolean): ActionResult => (done ? 'ok' : 'not-allowed');
 
@@ -79,8 +83,13 @@ async function getMedicine(id: string): Promise<Medicine | null> {
 async function searchMedicines(query: string): Promise<MedicineHit[]> {
   const s = demo.getState();
   return demo
-    .searchMedicines(s, query)
+    .searchMedicines(s, query, MEDICINE_SEARCH_LIMIT)
     .map((m) => ({ ...m, pharmacyCount: demo.pharmaciesWith(s, m.id).length }));
+}
+
+/** "Mos deshe Paracetamol?" */
+async function suggestMedicines(query: string): Promise<string[]> {
+  return suggestNames(demo.getState().medicines, query);
 }
 
 /** Pharmacies that have the medicine free to reserve, nearest first. */
@@ -98,7 +107,14 @@ async function listOnDutyPharmacies(): Promise<Pharmacy[]> {
 }
 
 async function getPharmacy(id: string): Promise<Pharmacy | null> {
-  return demo.byId(demo.getState().pharmacies, id) ?? null;
+  return visible(demo.byId(demo.getState().pharmacies, id));
+}
+
+/** Like the server: only its owner and the admin still see a profile that is not verified, or is suspended. */
+function visible<T extends Pharmacy | Doctor>(profile: T | undefined): T | null {
+  if (!profile) return null;
+  const allowed = profile.verification === 'verified' || activeAccount?.role === 'admin' || activeAccount?.linkedId === profile.id;
+  return allowed ? profile : null;
 }
 
 // ---------- reservations ----------
@@ -109,7 +125,7 @@ async function getPharmacy(id: string): Promise<Pharmacy | null> {
  */
 function forViewer(r: Reservation): Reservation {
   const own = activeAccount?.role === 'patient' && activeAccount.id === r.patientId;
-  return own && r.confirmedAt !== undefined ? r : { ...r, code: '' };
+  return own && r.confirmedAt !== undefined ? r : { ...r, code: '', pickupToken: undefined };
 }
 
 function detail(s: demo.State, r: Reservation): ReservationDetail | null {
@@ -121,12 +137,12 @@ function detail(s: demo.State, r: Reservation): ReservationDetail | null {
 
 const present = <T>(x: T | null): x is T => x !== null;
 
-/** The patient sends a reservation. It starts as `pending` and holds nothing until the pharmacy confirms. */
+/** The patient sends a reservation. It holds nothing until the pharmacy confirms, unless it just answered "E kemi". */
 async function reserve(input: ReserveInput): Promise<Reservation> {
   return forViewer(demo.reserve(input));
 }
 
-/** The pharmacy confirms a pending reservation: one box is held for 2 hours from now. `no-stock` when no free box is left. */
+/** The pharmacy confirms a pending reservation: one box is held for 2 hours, or until closing time. `no-stock` when no free box is left. */
 async function confirmReservation(id: string): Promise<ConfirmResult> {
   return demo.confirmReservation(id);
 }
@@ -145,13 +161,14 @@ async function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patie
 }
 
 /** Handover at the counter, with the code: only a confirmed reservation, and the box leaves the stock for good. */
-async function handOverReservation(id: string, code: string): Promise<ActionResult> {
-  return result(demo.handOver(id, Date.now(), code));
+async function handOverReservation(id: string, code: string): Promise<HandOverResult> {
+  return demo.handOver(id, Date.now(), code);
 }
 
 /**
- * Confirmed reservations not picked up within 2 hours become `expired` and their box is free again.
- * Returns how many expired. The backend does this with pg_cron, so with Supabase this call only refreshes.
+ * Confirmed reservations not picked up in time become `expired` and their box is free again.
+ * Pending ones without an answer within 60 minutes become `unanswered`, and requests close after 24 hours.
+ * Returns how many changed. The backend does this with pg_cron, so with Supabase this call does nothing.
  * `now` is only for tests.
  */
 async function expireReservations(now = Date.now()): Promise<number> {
@@ -219,8 +236,7 @@ async function listPatientRequests(patientId: string): Promise<PatientRequest[]>
 async function listPharmacyRequests(pharmacyId: string): Promise<PharmacyRequest[]> {
   const s = demo.getState();
   if (demo.byId(s.pharmacies, pharmacyId)?.verification !== 'verified') return [];
-  return s.requests
-    .filter((r) => r.status === 'open')
+  return demo.requestsTo(s, pharmacyId)
     .flatMap((r) => {
       const medicine = demo.byId(s.medicines, r.medId);
       if (!medicine) return [];
@@ -257,24 +273,29 @@ async function getPharmacySummary(pharmacyId: string): Promise<PharmacySummary> 
   const s = demo.getState();
   const verified = demo.byId(s.pharmacies, pharmacyId)?.verification === 'verified';
   return {
-    newRequests: verified ? s.requests.filter((r) => r.status === 'open' && !r.answers[pharmacyId]).length : 0,
+    newRequests: verified ? demo.requestsTo(s, pharmacyId).filter((r) => !r.answers[pharmacyId]).length : 0,
     toConfirm: s.reservations.filter((r) => r.pharmacyId === pharmacyId && r.status === 'pending').length,
-    outOfStock: s.medicines.filter((m) => (s.stock[pharmacyId]?.[m.id] ?? 0) === 0).length,
+    outOfStock: s.medicines.filter((m) => demo.inStockList(s, pharmacyId, m.id) && !s.stock[pharmacyId]?.[m.id]).length,
   };
 }
 
 // ---------- stock ----------
 
-/** The pharmacy's stock, one line per medicine. With `query`, only the medicines that match it. */
+/**
+ * The pharmacy's own stock list: what it has reported (also when it has run out) and what patients ask for now.
+ * With `query`, up to 50 medicines of the whole catalogue, so that a new one can be found and added.
+ */
 async function getStock(pharmacyId: string, query = ''): Promise<StockLine[]> {
   const s = demo.getState();
-  const medicines = query.trim() ? demo.searchMedicines(s, query) : s.medicines;
+  const medicines = query.trim()
+    ? demo.searchStock(s, pharmacyId, query).slice(0, STOCK_SEARCH_LIMIT)
+    : s.medicines.filter((m) => demo.inStockList(s, pharmacyId, m.id));
   return medicines.map((medicine) => ({
     medicine,
     updatedAt: demo.stockUpdatedAt(s, pharmacyId, medicine.id),
     qty: s.stock[pharmacyId]?.[medicine.id] ?? 0,
     held: demo.heldCount(s, pharmacyId, medicine.id),
-    demand: s.requests.filter((r) => r.status === 'open' && r.medId === medicine.id).length,
+    demand: demo.requestsTo(s, pharmacyId).filter((r) => r.medId === medicine.id).length,
   }));
 }
 
@@ -318,17 +339,23 @@ async function listDoctors(): Promise<DoctorListing[]> {
 }
 
 async function getDoctor(id: string): Promise<Doctor | null> {
-  return demo.byId(demo.getState().doctors, id) ?? null;
+  return visible(demo.byId(demo.getState().doctors, id));
 }
 
 /** Free slots for a doctor on one day (`dayStart` = local midnight), from the hours the doctor set, in the future only. */
 async function listFreeSlots(doctorId: string, dayStart: number): Promise<number[]> {
-  return demo.freeSlots(demo.getState(), doctorId, dayStart);
+  const s = demo.getState();
+  return visible(demo.byId(s.doctors, doctorId)) ? demo.freeSlots(s, doctorId, dayStart) : [];
 }
 
 /** Books a free slot. `slot-taken` if somebody booked it first or it is not one of the doctor's free slots: a slot is never booked twice. */
 async function bookAppointment(input: BookInput): Promise<BookResult> {
   return demo.bookAppointment(input);
+}
+
+/** The patient moves an appointment to another free slot of the same doctor. When it can't, the old time stays. */
+async function rescheduleAppointment(id: string, start: number): Promise<RescheduleResult> {
+  return demo.rescheduleAppointment(id, start);
 }
 
 /** The days and hours a doctor works, and how long an appointment lasts. */
@@ -349,7 +376,31 @@ async function cancelAppointment(id: string): Promise<ActionResult> {
   return result(demo.setAppointmentStatus(id, 'cancelled'));
 }
 
-/** The doctor moves an appointment on: booked → arrived or noshow, arrived → done. */
+/** The doctor cancels an upcoming booked appointment. The patient gets the reason (required, up to 120 characters). */
+async function cancelAppointmentByDoctor(id: string, reason: string): Promise<ActionResult> {
+  return result(demo.cancelAppointmentByDoctor(id, reason));
+}
+
+/** The patient waits for a slot of a doctor who has none. The entry is valid for 30 days; joining again renews it. */
+async function joinWaitlist(doctorId: string, patientId: string): Promise<ActionResult> {
+  return result(demo.joinWaitlist(doctorId, patientId));
+}
+
+async function leaveWaitlist(doctorId: string, patientId: string): Promise<ActionResult> {
+  demo.leaveWaitlist(doctorId, patientId);
+  return 'ok';
+}
+
+async function isOnWaitlist(doctorId: string, patientId: string): Promise<boolean> {
+  return demo.waiting(doctorId).some((w) => w.patientId === patientId);
+}
+
+/** How many patients wait for this doctor. Only the number: the doctor does not see who they are. */
+async function countWaitlist(doctorId: string): Promise<number> {
+  return demo.waiting(doctorId).length;
+}
+
+/** The doctor moves an appointment on: booked → arrived or noshow, arrived → done, noshow → arrived the same day. */
 async function setAppointmentStatus(
   id: string,
   status: 'arrived' | 'noshow' | 'done',
@@ -365,15 +416,21 @@ async function listDoctorAppointments(doctorId: string, from: number, to: number
     .sort((a, b) => a.start - b.start);
 }
 
+/** The finished visits of the same person at this doctor in the year before this visit, newest first. Only for that doctor. */
+async function listEarlierVisits(appointmentId: string): Promise<Appointment[]> {
+  return demo.earlierVisits(appointmentId, activeAccount?.role === 'doctor' ? activeAccount.linkedId : undefined);
+}
+
 /** A patient's appointments, earliest first, without the cancelled ones. */
 async function listPatientAppointments(patientId: string): Promise<AppointmentDetail[]> {
   const s = demo.getState();
   return s.appointments
-    .filter((a) => a.patientId === patientId && a.status !== 'cancelled')
+    .filter((a) => a.patientId === patientId)
     .sort((a, b) => a.start - b.start)
     .flatMap((a) => {
       const doctor = demo.byId(s.doctors, a.doctorId);
-      return doctor ? [{ ...a, doctor }] : [];
+      // An earlier visit still names a suspended doctor, but without the photo.
+      return doctor ? [{ ...a, doctor: doctor.verification === 'verified' ? doctor : { ...doctor, photo: undefined } }] : [];
     });
 }
 
@@ -381,7 +438,9 @@ async function listPatientAppointments(patientId: string): Promise<AppointmentDe
 
 const ROLES: Role[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
-const toUser = (a: demo.Account): User => ({ id: a.id, role: a.role, name: a.name, email: a.email, linkedId: a.linkedId });
+const toUser = (a: demo.Account): User => ({
+  id: a.id, role: a.role, name: a.name, email: a.email, linkedId: a.linkedId, phone: demo.accountPhone(a) || undefined,
+});
 
 /** Sign in with email + password. The message for a wrong email and a wrong password is the same on purpose. */
 async function signIn({ email, password, role }: Credentials): Promise<SignInResult> {
@@ -389,7 +448,7 @@ async function signIn({ email, password, role }: Credentials): Promise<SignInRes
   const test = role ? demo.findFixtureAccount(role, mail) : ROLES.map((r) => demo.findFixtureAccount(r, mail)).find((u) => !!u);
   if (test && password === test.password) {
     activeAccount = test;
-    return { ok: true, user: TEST_USERS[test.role] };
+    return { ok: true, user: toUser(test) };
   }
 
   const account = demo.findAccount(mail);
@@ -470,7 +529,22 @@ async function registerDoctor(input: RegisterDoctorInput): Promise<RegisterProvi
  * Supabase: `auth.resetPasswordForEmail` (the built-in email sender allows only 2 an hour, see PROPOZIMI-001 section 2).
  */
 async function requestPasswordReset(email: string): Promise<PasswordResetResult> {
-  return looksLikeEmail(email) ? { ok: true } : { ok: false, reason: 'invalid-email' };
+  if (!looksLikeEmail(email)) return { ok: false, reason: 'invalid-email' };
+  resetFor = normalizeEmail(email);
+  return { ok: true };
+}
+
+/** Who asked for a reset link last. The demo sends no email, so its "link" is `…/reset-password?demo=1`. */
+let resetFor: string | undefined;
+
+async function openRecoveryLink(url: string): Promise<RecoveryResult> {
+  const mail = resetFor;
+  if (!mail || !/[?&]demo=1(&|#|$)/.test(url)) return { ok: false, reason: 'invalid' };
+  const account = ROLES.map((r) => demo.findFixtureAccount(r, mail)).find(Boolean) ?? demo.findAccount(mail);
+  if (!account) return { ok: false, reason: 'invalid' };
+  resetFor = undefined;
+  activeAccount = account;
+  return { ok: true, user: toUser(account) };
 }
 
 /**
@@ -511,6 +585,8 @@ function verificationItem(kind: VerificationKind, p: Pharmacy | Doctor): Verific
     submittedAt: p.license.submittedAt,
     decidedAt: p.license.decidedAt,
     note: p.license.note,
+    suspendedBefore: demo.suspendedBefore(kind, p.license.number, p.id),
+    refusedBefore: demo.refusedBefore(p),
   };
 }
 
@@ -549,6 +625,7 @@ async function approveVerification(
   if (!checks.registry || !checks.address) return 'not-allowed';
   const item = allVerificationItems().find((i) => i.kind === kind && i.id === id);
   if (item?.status === 'pending' && !item.locationConfirmed) return 'needs-location';
+  if (item?.status === 'pending' && demo.licenseFile(activeAccount, kind, id) === null) return 'needs-license';
   return result(demo.decideVerification(kind, id, 'verified'));
 }
 
@@ -556,6 +633,20 @@ async function approveVerification(
 async function rejectVerification(kind: VerificationKind, id: string, reason: string): Promise<ActionResult> {
   if (!reason.trim()) return 'not-allowed';
   return result(demo.decideVerification(kind, id, 'rejected', reason.trim()));
+}
+
+/**
+ * The admin suspends an approved profile, with the reason its owner will see. Patients no longer find it, and its open
+ * reservations and upcoming appointments are cancelled.
+ */
+async function suspendProvider(kind: VerificationKind, id: string, reason: string): Promise<ActionResult> {
+  if (!reason.trim()) return 'not-allowed';
+  return result(demo.suspendProvider(kind, id, reason.trim()));
+}
+
+/** The admin makes a suspended profile public again. What was cancelled stays cancelled. */
+async function restoreProvider(kind: VerificationKind, id: string): Promise<ActionResult> {
+  return result(demo.restoreProvider(kind, id));
 }
 
 async function getAdminSummary(): Promise<AdminSummary> {
@@ -624,6 +715,7 @@ export const demoApi = {
   listMedicines,
   getMedicine,
   searchMedicines,
+  suggestMedicines,
   pharmaciesWithMedicine,
   listOnDutyPharmacies,
   getPharmacy,
@@ -650,17 +742,31 @@ export const demoApi = {
   getDoctor,
   listFreeSlots,
   bookAppointment,
+  rescheduleAppointment,
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,
+  cancelAppointmentByDoctor,
   setAppointmentStatus,
+  joinWaitlist,
+  leaveWaitlist,
+  isOnWaitlist,
+  countWaitlist,
   listDoctorAppointments,
+  listEarlierVisits,
   listPatientAppointments,
   signIn,
   register,
   registerPharmacy,
   registerDoctor,
   requestPasswordReset,
+  openRecoveryLink,
+  async updateMyProfile(input) {
+    const outcome = demo.updateProfile(activeAccount, input);
+    return outcome === 'ok' && activeAccount ? { ok: true, user: toUser(activeAccount) }
+      : { ok: false, reason: outcome === 'ok' ? 'not-allowed' : outcome };
+  },
+  async getLicenseFile(kind, id) { return demo.licenseFile(activeAccount, kind, id); },
   attachLicense,
   signOut,
   getDemoAccount,
@@ -668,6 +774,8 @@ export const demoApi = {
   getVerification,
   approveVerification,
   rejectVerification,
+  suspendProvider,
+  restoreProvider,
   getAdminSummary,
   addMedicine,
   updateMedicine,
@@ -683,16 +791,22 @@ export const demoApi = {
   async updatePharmacyContact(pharmacyId, contact) { return demo.updatePharmacyContact(pharmacyId, contact); },
   findReservationByCode,
   async findMedicineByBarcode(barcode) { return demo.findMedicineByBarcode(barcode); },
-  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(medicineId, barcode); },
+  async addMedicineBarcode(medicineId, barcode) { return demo.addMedicineBarcode(activeAccount, medicineId, barcode); },
   async listFavorites() { return demo.listFavorites(); },
   async setFavorite(kind, targetId, on) { return demo.setFavorite(kind, targetId, on); },
+  async listSavedMedicines() { return demo.listSavedMedicines(activeAccount?.id); },
+  async setSavedMedicine(medId, on) { return demo.setSavedMedicine(activeAccount?.id, medId, on); },
+  async setSavedNotify(medId, on) { return demo.setSavedNotify(activeAccount?.id, medId, on); },
+  async getMedicineAlerts() { return demo.getMedicineAlerts(activeAccount?.id); },
+  async setMedicineAlerts(settings) { return demo.setMedicineAlerts(activeAccount?.id, settings); },
   async listRecentSearches() { return demo.listRecentSearches(); },
   async addRecentSearch(query) { return demo.addRecentSearch(query); },
   async clearRecentSearches() { return demo.clearRecentSearches(); },
   async addTimeOff(doctorId, start, end, note) { return demo.addTimeOff(doctorId, start, end, note); },
   async removeTimeOff(id) { return demo.removeTimeOff(id); },
   async listTimeOff(doctorId, from, to) { return demo.listTimeOff(doctorId, from, to); },
-  async registerPushToken() { return 'ok'; },
+  /** There is no server to send a push from, so the app keeps showing its own notifications. */
+  async registerPushToken() { return 'not-allowed'; },
   async unregisterPushToken() { return 'ok'; },
   async deleteAccount() {
     const outcome = demo.deleteAccount(activeAccount);
@@ -701,6 +815,9 @@ export const demoApi = {
   },
   async updatePassword(password) { return demo.updatePassword(activeAccount, password); },
   async uploadLicense(file) { return demo.uploadLicense(activeAccount, file); },
+  async setDoctorPhoto(photo, consent) { return demo.setDoctorPhoto(activeAccount, photo, consent); },
+  async removeDoctorPhoto(doctorId) { return demo.removeDoctorPhoto(activeAccount, doctorId); },
+  async resubmitLicense(number, file) { return demo.resubmitLicense(activeAccount, number, file); },
   async setProfileLocation(kind, id, lat, lng) { return demo.setProfileLocation(kind, id, lat, lng); },
   async restoreSession() { return null; },
   onSessionChange() { return () => {}; },

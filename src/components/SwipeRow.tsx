@@ -1,25 +1,31 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { haptic } from '@/lib/haptics';
-import { radius, sys, touch, type, useColors } from '@/theme';
+import { space, type, useColors } from '@/theme';
+import { Pressable } from '@/components/ui/press';
 
-export function SwipeRow({ children, label, color, onAction }: {
-  children: ReactNode; label: string; color: string; onAction: () => void;
+/**
+ * A row that slides left to show one action, red unless `color` says otherwise. Only for something that can be undone, and never
+ * the only way to do it: the same action also is a button. With "Reduce motion" the row simply doesn't slide.
+ */
+export function SwipeRow({ children, label, color, accessibilityLabel, disabled, onAction }: {
+  children: ReactNode; label: string; color?: string; accessibilityLabel?: string; disabled?: boolean; onAction: () => void;
 }) {
   const c = useColors();
   const reduced = useReducedMotion();
   if (reduced) return <>{children}</>;
-  const foreground = color === c.green ? c.onGreen : c.paper;
+  const ground = color ?? c.red;
+  const text = ground === c.red ? c.onRed : ground === c.green ? c.onGreen : c.onBlue;
   return (
-    <ReanimatedSwipeable friction={2} rightThreshold={48} overshootRight={false}
+    <ReanimatedSwipeable friction={2} rightThreshold={48} overshootRight={false} enabled={!disabled}
       onSwipeableOpen={() => haptic.tick()}
       renderRightActions={(_progress, _translation, methods) => (
-        <Pressable accessibilityRole="button" onPress={() => { methods.close(); onAction(); }}
-          style={[styles.action, { backgroundColor: color }]}>
-          <Text maxFontSizeMultiplier={1.4} style={[styles.label, { color: foreground }]}>{label}</Text>
+        <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel} onPress={() => { methods.close(); onAction(); }}
+          style={[styles.action, { backgroundColor: ground }]}>
+          <Text maxFontSizeMultiplier={1.4} style={[type.buttonSmall, styles.label, { color: text }]}>{label}</Text>
         </Pressable>
       )}>
       {children}
@@ -28,6 +34,6 @@ export function SwipeRow({ children, label, color, onAction }: {
 }
 
 const styles = StyleSheet.create({
-  action: { width: 112, minHeight: touch.min, marginLeft: 10, borderRadius: radius.label, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  label: { ...type.meta, ...sys.bold, textAlign: 'center' },
+  action: { width: 112, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[8] },
+  label: { textAlign: 'center' },
 });

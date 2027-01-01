@@ -1,22 +1,34 @@
 // In-memory demo data + rules shared by all roles.
-// Everything here is fictional demo data. It resets on reload.
-import { dayLabel, hhmm, shortName } from '../lib/format';
+// Everything here is fictional demo data, except the medicines in ./catalogue (the official list). It resets on reload.
+import { closingTime, openStatus } from '../components/hours';
+import { dayLabel, hhmm, km, shortName } from '../lib/format';
+import { distanceKm } from '../lib/location';
 import { TEST_PASSWORD, TEST_USERS, findTestUser, type Role } from '../config/test-users';
 import {
-  DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours, fold, isOpenReservation, registrationCoords,
-  startOfDay, validCoordinates, validLicenseFile, validWorkingHours,
+  ALERT_RADIUS_OPTIONS, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, defaultWorkingHours,
+  fold, isOpenReservation, registrationCoords, roundCoordinate, startOfDay, validCoordinates, validLicenseFile, validLicenseNumber,
+  validWorkingHours, ANSWER_MS, RESCHEDULE_NOTICE_MS, REQUEST_MS, mimeOfName, validPhone,
 } from './data-contract';
 import type {
-  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult, Doctor,
-  FavoriteKind, LicenseUpload, MedRequest, Medicine, MedicineInput, MedicineWrite, NotificationKind, Pharmacy,
+  ActionResult, AddTimeOffResult, AppNotification, Appointment, AppointmentStatus, BookResult, ConfirmResult,
+  Doctor, FavoriteKind, LicenseUpload, MedicineAlertSettings, SavedMedicine, MedRequest, Medicine, MedicineInput,
+  MedicineWrite, NotificationKind, Pharmacy, HandOverResult, RescheduleResult, License,
   PharmacyContact, PharmacyMedicineAvailability, RemoveMedicineResult, Reservation, ReservationStatus, SetHoursResult,
-  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, WorkingHours,
+  StockMovement, StockReason, TimeOff, UpdatePasswordResult, UploadLicenseResult, VerificationKind, VerificationStatus, WorkingHours,
+  LicenseFile, PhotoUpload, ProfileInput, ProfileProblem, ResubmitLicenseResult, SetPhotoResult,
 } from './data-contract';
-import { coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
+import { CITY_CENTER, coordsOf, forgetCoords, rememberCoords, SUGGESTED_COORDS, type Coords } from './geo';
+import { CATALOGUE } from './catalogue';
+import { MEDICINE_INFO } from './medicine-info';
+import { isWhole, matchesTerms, rightDose, searchTerms, wordsOf } from './medicine-search';
 import { createPersonalLists } from './personal-lists';
+import { cleanPhoto, MAX_PHOTO_BYTES } from './photo-file';
 
 /** The admin test account's id (src/config/test-users.ts): new registrations are announced to it. */
 export const ADMIN_RECIPIENT = 'u-admin';
+
+/** `sentTo`: the pharmacies that got the request, like `request_targets` in the database. */
+export type DemoRequest = MedRequest & { sentTo: string[] };
 
 export type State = {
   medicines: Medicine[];
@@ -25,8 +37,10 @@ export type State = {
   /** pharmacyId -> medId -> boxes in stock */
   stock: Record<string, Record<string, number>>;
   reservations: Reservation[];
-  requests: MedRequest[];
+  requests: DemoRequest[];
   appointments: Appointment[];
+  /** Patients waiting for a slot of a doctor who has none. `notifiedAt`: when they last heard about a free one. */
+  waitlist: { doctorId: string; patientId: string; createdAt: number; notifiedAt?: number }[];
   /** Every stock change, newest first. */
   stockHistory: StockMovement[];
   /** Every notification, newest first. */
@@ -37,10 +51,17 @@ export type State = {
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
+const now = Date.now();
+/** The five verified pharmacies of the seed. */
+const NEARBY = ['ph1', 'ph2', 'ph3', 'ph4', 'ph5'];
+const pickupToken = () => Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 
 const at = (dayOffset: number, h: number, m = 0) => startOfDay() + dayOffset * 24 * HOUR + h * HOUR + m * MIN;
 
-const medicines: Medicine[] = [
+/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
+const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
+
+const demoMedicines: Medicine[] = ([
   { id: 'm1', name: 'Paracetamol', strength: '500 mg', form: '20 tableta', rx: false, aliases: ['panadol', 'ethe', 'temperaturë'] },
   { id: 'm2', name: 'Ibuprofen', strength: '400 mg', form: '30 tableta', rx: false, aliases: ['brufen', 'nurofen'] },
   { id: 'm3', name: 'Amoksicilinë', strength: '500 mg', form: '16 kapsula', rx: true, aliases: ['amoxicillin', 'antibiotik'] },
@@ -49,13 +70,23 @@ const medicines: Medicine[] = [
   { id: 'm6', name: 'Euthyrox', strength: '50 mcg', form: '100 tableta', rx: true, aliases: ['levotiroksinë', 'tiroide'] },
   { id: 'm7', name: 'Concor', strength: '5 mg', form: '30 tableta', rx: true, aliases: ['bisoprolol', 'tension'] },
   { id: 'm8', name: 'Aspirin', strength: '100 mg', form: '30 tableta', rx: false, aliases: ['acetilsalicilik'] },
-  { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: false, aliases: ['stomak', 'acid'] },
+  { id: 'm9', name: 'Omeprazol', strength: '20 mg', form: '28 kapsula', rx: true, aliases: ['stomak', 'acid'] },
   { id: 'm10', name: 'Insulinë Lantus', strength: '100 IU/ml', form: 'stilolaps', rx: true, aliases: ['glargin', 'diabet'] },
-];
+] satisfies Medicine[]).map((m) => ({ ...m, ...MEDICINE_INFO[m.id] }));
+
+/** The official list's medicines that the demo adds to its own ten (ids "k1", "k2", ...). */
+const listed = CATALOGUE.filter((m) => !demoMedicines.some((own) => medicineKey(own) === medicineKey(m)));
+const medicines: Medicine[] = [...demoMedicines, ...listed];
+
+/** Made up, like the pending ones below. With a licence the admin finds these profiles under "Miratuar" and can suspend them. */
+const approved = (number: string, responsible: string, daysAgo: number): License => ({
+  number, responsible, fileName: 'licenca.pdf', submittedAt: now - (daysAgo + 1) * 24 * HOUR, decidedAt: now - daysAgo * 24 * HOUR,
+});
+const PHARMACISTS = ['Farm. Drita Morina', 'Mr. Ph. Agim Berisha', 'Mr. Ph. Valbona Krasniqi', 'Mr. Ph. Ilir Hoxha', 'Mr. Ph. Teuta Gashi'];
 
 type Verified<T> = Omit<T, 'verification' | 'license' | 'workingHours'>;
-const verified = <T extends object>(list: Verified<T>[]) =>
-  list.map((x) => ({ ...x, verification: 'verified' as const })) as unknown as T[];
+const verified = <T extends { name: string }>(list: Verified<T>[], license: (x: Verified<T>, i: number) => License) =>
+  list.map((x, i) => ({ ...x, verification: 'verified' as const, license: license(x, i) })) as unknown as T[];
 
 const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph1', name: 'Barnatorja Qendra', address: 'Rr. Mbretëresha Teutë 12', km: 0.4, hours: '07:30–22:00', onDuty: true, phone: '028 000 101' },
@@ -63,7 +94,7 @@ const pharmacies: Pharmacy[] = verified<Pharmacy>([
   { id: 'ph3', name: 'Barnatorja Shëndeti', address: 'Sheshi Minatori 5', km: 1.3, hours: '08:00–21:00', onDuty: false, phone: '028 000 103' },
   { id: 'ph4', name: 'Barnatorja Tavnik', address: 'Rr. Xhevdet Ahmeti 9', km: 2.1, hours: '24 orë', onDuty: true, phone: '028 000 104' },
   { id: 'ph5', name: 'Barnatorja Kroi', address: 'Rr. Bislim Bajgora 20', km: 3.4, hours: '08:00–19:00', onDuty: false, phone: '028 000 105' },
-]);
+], (_, i) => approved(`BL-0000-${2011 + i}`, PHARMACISTS[i], 40 + i * 9));
 
 const doctors: Doctor[] = verified<Doctor>([
   { id: 'd1', name: 'Dr. Arta Krasniqi', specialty: 'Mjeke familjare', clinic: 'Ordinanca Krasniqi', address: 'Rr. Ismail Qemali 4', phone: '028 000 201', km: 0.6, price: 15, rating: 4.8 },
@@ -71,7 +102,7 @@ const doctors: Doctor[] = verified<Doctor>([
   { id: 'd3', name: 'Dr. Vjosa Berisha', specialty: 'Pediatre', clinic: 'Pediatria Fëmija', address: 'Rr. Skënderbeu 15', phone: '028 000 203', km: 1.8, price: 20, rating: 4.9 },
   { id: 'd4', name: 'Dr. Ilir Gashi', specialty: 'Dermatolog', clinic: 'Derma Plus', address: 'Rr. Ilir Konushevci 2', phone: '028 000 204', km: 2.5, price: 25, rating: 4.5 },
   { id: 'd5', name: 'Dr. Fjolla Rexhepi', specialty: 'Gjinekologe', clinic: 'Klinika Nëna', address: 'Rr. Shemsi Ahmeti 11', phone: '028 000 205', km: 3.0, price: 25, rating: 4.6 },
-]).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
+], (d, i) => approved(`OMK-0${2110 + i * 37}`, d.name, 30 + i * 11)).map((d) => ({ ...d, workingHours: defaultWorkingHours() }));
 
 // m6 (Euthyrox) and m10 (Lantus) are out of stock everywhere, to show the "Po kërkoj këtë bar" flow.
 const stock: State['stock'] = {
@@ -82,7 +113,13 @@ const stock: State['stock'] = {
   ph5: { m1: 15, m2: 12, m3: 0, m4: 0, m5: 0, m6: 0, m7: 7, m8: 0, m9: 4, m10: 0 },
 };
 
-const now = Date.now();
+// The listed medicines: the first pharmacy (the test account's) has all of them, each other one a part.
+listed.forEach((medicine, index) => {
+  stock.ph1[medicine.id] = 4 + ((index * 7) % 23);
+  ['ph2', 'ph3', 'ph4', 'ph5'].forEach((pharmacy, k) => {
+    if ((index + k * 3) % (k + 2) === 0) stock[pharmacy][medicine.id] = 1 + ((index * (k + 3)) % 17);
+  });
+});
 
 // Today's appointments are placed around the moment the app opens, on the half hour, so the demo looks
 // right at any time of day: two finished ones, one that has just started (the doctor can mark it) and two to come.
@@ -134,13 +171,13 @@ const seed: State = {
   stock,
   reservations: [
     { id: 'r-s1', code: '3815', medId: 'm2', pharmacyId: 'ph1', patientId: 'p-x1', patientName: 'Liridon K.', forWhom: 'self', status: 'pending', createdAt: now - 12 * MIN },
-    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'confirmed', createdAt: now - 50 * MIN, confirmedAt: now - 48 * MIN, expiresAt: now - 48 * MIN + HOLD_MS },
+    { id: 'r-s2', code: '6602', medId: 'm7', pharmacyId: 'ph1', patientId: 'p-x2', patientName: 'Mimoza B.', forWhom: 'other', status: 'confirmed', pickupToken: pickupToken(), createdAt: now - 50 * MIN, confirmedAt: now - 48 * MIN, expiresAt: now - 48 * MIN + HOLD_MS },
     // Expires 5 minutes after the app opens, to show the expiry.
-    { id: 'r-s3', code: '2741', medId: 'm1', pharmacyId: 'ph1', patientId: 'p-x13', patientName: 'Besim R.', forWhom: 'self', status: 'confirmed', createdAt: now - 117 * MIN, confirmedAt: now - 115 * MIN, expiresAt: now - 115 * MIN + HOLD_MS },
+    { id: 'r-s3', code: '2741', medId: 'm1', pharmacyId: 'ph1', patientId: 'p-x13', patientName: 'Besim R.', forWhom: 'self', status: 'confirmed', pickupToken: pickupToken(), createdAt: now - 117 * MIN, confirmedAt: now - 115 * MIN, expiresAt: now - 115 * MIN + HOLD_MS },
   ],
   requests: [
-    { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open' },
-    { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open' },
+    { id: 'q-s1', medId: 'm6', patientId: 'p-x3', patientName: 'Shpresa M.', km: 1.2, createdAt: now - 7 * MIN, answers: { ph3: 'no' }, status: 'open', sentTo: NEARBY },
+    { id: 'q-s2', medId: 'm10', patientId: 'p-x4', patientName: 'Agron T.', km: 2.4, createdAt: now - 35 * MIN, answers: {}, status: 'open', sentTo: NEARBY },
   ],
   stockHistory: [
     { id: 'sm-s1', pharmacyId: 'ph1', medId: 'm4', before: 3, after: 0, reason: 'manual', by: 'Farm. Drita Morina', at: now - 3 * HOUR },
@@ -157,6 +194,7 @@ const seed: State = {
     { id: 'n-s5', recipientId: ADMIN_RECIPIENT, kind: 'verification', title: 'Verifikim i ri', body: 'Barnatorja Ura pret verifikim.', at: now - 5 * HOUR, read: false, route: '/admin/verify' },
     { id: 'n-s6', recipientId: 'u-patient', kind: 'info', title: 'Mirë se erdhe në Mjeku', body: 'Këtu shfaqen njoftimet për rezervimet, kërkesat dhe terminet e tua.', at: now - HOUR, read: false },
   ],
+  waitlist: [],
   appointments: [
     { id: 'a-s1', doctorId: 'd1', patientId: 'p-x5', patientName: 'Besa L.', start: slotsAgo(3), reason: 'Kontroll i tensionit', status: 'done' },
     { id: 'a-s2', doctorId: 'd1', patientId: 'p-x6', patientName: 'Driton S.', start: slotsAgo(2), reason: 'Kollë që 10 ditë', status: 'done' },
@@ -174,8 +212,11 @@ const seed: State = {
 let state: State = seed;
 const listeners = new Set<() => void>();
 
-function setState(update: (s: State) => State) {
+function setState(update: (s: State) => State, announceSlots = true) {
+  const before = state;
   state = update(state);
+  announceArrivals(before, state);
+  if (state.appointments !== before.appointments) updateWaitlist(before.appointments, announceSlots);
   listeners.forEach((l) => l());
 }
 
@@ -202,12 +243,56 @@ function notify(recipientId: string, kind: NotificationKind, title: string, body
 
 const pickupCode = () => String(1000 + Math.floor(Math.random() * 9000));
 
+// Wrong pickup codes, with the server's limits: 10 per pharmacy within 15 minutes and 5 per reservation.
+const CODE_WINDOW = 15 * MIN;
+const wrongCodes: { pharmacyId: string; reservationId?: string; at: number }[] = [];
+
+/** Attempts are not recorded while blocked, so the newest one is the attempt that started the 15 minutes. */
+function codesBlocked(pharmacyId: string, now: number): boolean {
+  const times = wrongCodes.filter((a) => a.pharmacyId === pharmacyId).map((a) => a.at);
+  const latest = Math.max(...times);
+  return latest > now - CODE_WINDOW && times.filter((at) => at > latest - CODE_WINDOW).length >= 10;
+}
+
 // ---------- queries (pure) ----------
 
-export function searchMedicines(s: State, query: string): Medicine[] {
-  const q = fold(query.trim());
-  if (!q) return [];
-  return s.medicines.filter((m) => [m.name, ...m.aliases].some((n) => fold(n).includes(q)));
+/**
+ * The same order as `search_medicines` in the database: names that start with the words, then substances or other
+ * names that do, then the rest. Within each, the strength that was typed, then medicines a pharmacy has come first.
+ */
+export function searchMedicines(s: State, query: string, limit = Infinity): Medicine[] {
+  const terms = searchTerms(query);
+  const found: { medicine: Medicine; place: number; exact: boolean; stocked: boolean; name: string }[] = [];
+  for (const medicine of s.medicines) {
+    if (!matchesTerms(medicine, terms)) continue;
+    const { name, others } = wordsOf(medicine);
+    const place = isWhole(medicine, terms) ? -1 : name.startsWith(terms.name) ? 0
+      : others.some((other) => other.startsWith(terms.name)) ? 1
+        : name.includes(terms.name) ? 2 : 3;
+    const stocked = Object.values(s.stock).some((shelf) => (shelf[medicine.id] ?? 0) > 0);
+    found.push({ medicine, place, exact: rightDose(medicine, terms), stocked, name });
+  }
+  found.sort((a, b) => a.place - b.place || Number(b.exact) - Number(a.exact) || Number(b.stocked) - Number(a.stocked) || a.name.localeCompare(b.name));
+  return found.slice(0, limit).map((hit) => hit.medicine);
+}
+
+/** The open requests that were sent to this pharmacy. One that is verified later does not get the older ones. */
+export function requestsTo(s: State, pharmacyId: string) {
+  return s.requests.filter((r) => r.status === 'open' && r.sentTo.includes(pharmacyId));
+}
+
+/** In the pharmacy's stock list: reported by it (also at 0), or asked of it by patients now. */
+export function inStockList(s: State, pharmacyId: string, medId: string) {
+  return s.stock[pharmacyId]?.[medId] !== undefined || requestsTo(s, pharmacyId).some((r) => r.medId === medId);
+}
+
+/** The stock search, in the database's order: the exact name, the pharmacy's own medicines, then names that start so. */
+export function searchStock(s: State, pharmacyId: string, query: string): Medicine[] {
+  const terms = searchTerms(query);
+  const q = terms.name;
+  const place = (m: Medicine) => isWhole(m, terms) ? -1 :
+    (fold(m.name) === q ? 0 : 4) + (inStockList(s, pharmacyId, m.id) ? 0 : 2) + (fold(m.name).startsWith(q) ? 0 : 1);
+  return searchMedicines(s, query).sort((a, b) => place(a) - place(b));
 }
 
 /** Boxes held for confirmed reservations. They are on the shelf, but not free for other patients. */
@@ -265,14 +350,39 @@ export function reserve(input: {
   patientName: string;
   forWhom: 'self' | 'other';
 }): Reservation {
+  // The server's checks, in its order.
+  const now = Date.now();
+  const pharmacy = byId(state.pharmacies, input.pharmacyId);
+  if (pharmacy?.verification !== 'verified' || !byId(state.medicines, input.medId)) throw new DataError('not-allowed');
+  const own = state.reservations.filter((r) => r.patientId === input.patientId);
+  const open = own.filter(isOpenReservation);
+  // Asking twice for the same medicine gives the reservation that is already open.
+  const same = open.find((r) => r.pharmacyId === input.pharmacyId && r.medId === input.medId);
+  if (same) return same;
+  // A pharmacy on duty is open at any hour, and hours in another format do not say when it is closed.
+  const hours = openStatus(pharmacy.hours, new Date(now), pharmacy.onDuty);
+  if (hours.known && !hours.open) throw new DataError('pharmacy-closed');
+  if (open.length >= 5 || own.filter((r) => r.createdAt >= now - HOUR).length >= 10) throw new DataError('limit-reached');
   const reservation: Reservation = {
     ...input,
     id: uid('r'),
     code: pickupCode(),
     status: 'pending',
-    createdAt: Date.now(),
+    createdAt: now,
   };
+  const request = state.requests.find((r) => r.patientId === input.patientId && r.medId === input.medId && r.status === 'open');
+  const saidYes = request?.answers[input.pharmacyId] === 'has' &&
+    (hasAt.get(request.id + ':' + input.pharmacyId) ?? request.createdAt) > reservation.createdAt - ANSWER_MS;
   setState((s) => ({ ...s, reservations: [reservation, ...s.reservations] }));
+  if (request) closeRequest(request.id);
+  // "E kemi" in the last 60 minutes is already the pharmacy's answer: a free box is held at once.
+  if (saidYes && confirmReservation(reservation.id, reservation.createdAt) === 'ok') {
+    const confirmed = byId(state.reservations, reservation.id) ?? reservation;
+    notify(input.pharmacyId, 'reservation', 'Rezervim i konfirmuar',
+      `${shortName(input.patientName)} rezervoi ${medName(confirmed)} pas përgjigjes "E kemi". Mbaje deri në ${hhmm(confirmed.expiresAt ?? 0)}.`,
+      '/pharmacy/reservations');
+    return confirmed;
+  }
   const med = byId(state.medicines, input.medId);
   notify(
     input.pharmacyId,
@@ -295,17 +405,29 @@ function patchReservation(id: string, from: ReservationStatus[], patch: Partial<
   return true;
 }
 
-/** The pharmacy confirms: one box is held for the patient for 2 hours, starting now. */
+/** 2 hours, or the closing time when it comes first. A pharmacy on duty does not close. */
+function holdUntil(pharmacyId: string, now: number): number {
+  const pharmacy = byId(state.pharmacies, pharmacyId);
+  const closing = pharmacy && !pharmacy.onDuty ? closingTime(pharmacy.hours, new Date(now)) : undefined;
+  return Math.min(now + HOLD_MS, closing ?? Infinity);
+}
+
+/** The pharmacy confirms: one box is held for the patient for 2 hours, or until closing time. */
 export function confirmReservation(id: string, now = Date.now()): ConfirmResult {
   const r = byId(state.reservations, id);
   if (!r || r.status !== 'pending') return 'not-pending';
+  if (isUnanswered(r, now)) {
+    expireDue(now);
+    return 'not-pending';
+  }
   if (availableCount(state, r.pharmacyId, r.medId) < 1) return 'no-stock';
-  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt: now + HOLD_MS });
+  const expiresAt = holdUntil(r.pharmacyId, now);
+  patchReservation(id, ['pending'], { status: 'confirmed', confirmedAt: now, expiresAt, pickupToken: pickupToken() });
   notify(
     r.patientId,
     'reservation',
     'Rezervimi u konfirmua',
-    `${medName(r)} është gati te ${pharmacyName(r)}. Kodi ${r.code}, merre deri në ${hhmm(now + HOLD_MS)}.`,
+    `${medName(r)} është gati te ${pharmacyName(r)}. Kodi ${r.code}, merre deri në ${hhmm(expiresAt)}.`,
     `/patient/reservation/${r.id}`,
   );
   return 'ok';
@@ -314,6 +436,7 @@ export function confirmReservation(id: string, now = Date.now()): ConfirmResult 
 /** The pharmacy can't give it, for example because it ran out. */
 export function rejectReservation(id: string, now = Date.now()): boolean {
   const r = byId(state.reservations, id);
+  if (r && closedLate(r, now)) return true;
   if (!patchReservation(id, ['pending'], { status: 'rejected', closedAt: now }) || !r) return false;
   notify(
     r.patientId,
@@ -328,6 +451,7 @@ export function rejectReservation(id: string, now = Date.now()): boolean {
 /** The patient cancels before handover. A held box is free again. */
 export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'patient', now = Date.now()): boolean {
   const r = byId(state.reservations, id);
+  if (r && closedLate(r, now, true)) return true;
   if (!patchReservation(id, ['pending', 'confirmed'], { status: 'cancelled', closedAt: now }) || !r) return false;
   if (by === 'patient') {
     notify(r.pharmacyId, 'reservation', 'Rezervimi u anulua', `${shortName(r.patientName)} e anuloi ${medName(r)}.`, '/pharmacy/reservations');
@@ -337,13 +461,28 @@ export function cancelReservation(id: string, by: 'patient' | 'pharmacy' = 'pati
   return true;
 }
 
-/** Handover with the code: the held box leaves the stock for good. */
-export function handOver(id: string, now: number, code: string): boolean {
+/** Handover with the typed code or the QR token: the held box leaves the stock for good. */
+export function handOver(id: string, now: number, code: string): HandOverResult {
   const r = byId(state.reservations, id);
-  if (!r || r.status !== 'confirmed') return false;
-  if ((r.code !== code.trim() || (r.expiresAt ?? 0) <= now ||
-    (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1 ||
-    byId(state.pharmacies, r.pharmacyId)?.verification !== 'verified')) return false;
+  const entered = code.trim();
+  if (!r || r.status !== 'confirmed' || byId(state.pharmacies, r.pharmacyId)?.verification !== 'verified') return 'not-allowed';
+  if (entered !== r.pickupToken) {
+    if (!/^[0-9]{4}$/.test(entered)) return 'not-allowed';
+    const wrong = wrongCodes.filter((a) => a.reservationId === id).length;
+    if (wrong >= 5) return 'code-blocked';
+    if (codesBlocked(r.pharmacyId, now)) return 'too-many-attempts';
+    if (entered !== r.code) {
+      if ((r.expiresAt ?? 0) <= now) return 'not-allowed';
+      wrongCodes.push({ pharmacyId: r.pharmacyId, reservationId: id, at: now });
+      if (wrong === 4) {
+        notify(r.patientId, 'reservation', 'Kodi u bllokua',
+          'Dikush provoi kodin tënd 5 herë gabim. Mund ta anulosh rezervimin dhe ta bësh përsëri.', `/patient/reservation/${id}`);
+        return 'code-blocked';
+      }
+      return codesBlocked(r.pharmacyId, now) ? 'too-many-attempts' : 'not-allowed';
+    }
+  }
+  if ((r.expiresAt ?? 0) <= now || (state.stock[r.pharmacyId]?.[r.medId] ?? 0) < 1) return 'not-allowed';
   setState((s) => {
     const qty = s.stock[r.pharmacyId]?.[r.medId] ?? 0;
     const after = Math.max(0, qty - 1);
@@ -357,7 +496,7 @@ export function handOver(id: string, now: number, code: string): boolean {
     );
   });
   notify(r.patientId, 'reservation', 'Bari u dorëzua', `${medName(r)} u mor te ${pharmacyName(r)}.`, `/patient/reservation/${r.id}`);
-  return true;
+  return 'ok';
 }
 
 /** Adds a row to the stock history when the quantity really changed. */
@@ -378,28 +517,59 @@ const pharmacyName = (r: Reservation) => byId(state.pharmacies, r.pharmacyId)?.n
 const isDue = (r: Reservation, now: number) =>
   r.status === 'confirmed' && r.expiresAt !== undefined && r.expiresAt <= now;
 
-/** Confirmed reservations not picked up in 2 hours expire, and their box is free again. The backend does this with pg_cron. */
+const isUnanswered = (r: Reservation, now: number) => r.status === 'pending' && r.createdAt + ANSWER_MS <= now;
+
+/** Refusing or cancelling after the time ran out records what really happened, like the server: unanswered or expired. */
+function closedLate(r: Reservation, now: number, held = false): boolean {
+  if (!isUnanswered(r, now) && !(held && isDue(r, now))) return false;
+  expireDue(now);
+  return true;
+}
+
+/**
+ * Confirmed reservations not picked up in time expire, and their box is free again. Pending ones the pharmacy
+ * did not answer in 60 minutes become `unanswered`. Requests close after 24 hours. The backend does this with pg_cron.
+ */
 export function expireDue(now = Date.now()): number {
   const due = state.reservations.filter((r) => isDue(r, now));
-  if (!due.length) return 0;
+  const unanswered = state.reservations.filter((r) => isUnanswered(r, now));
+  const old = state.requests.filter((r) => isOldRequest(r, now));
+  if (!due.length && !unanswered.length && !old.length) return 0;
   setState((s) => ({
     ...s,
-    reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt } : r)),
+    requests: s.requests.map((r) => (isOldRequest(r, now) ? { ...r, status: 'closed' } : r)),
+    reservations: s.reservations.map((r) => (isDue(r, now) ? { ...r, status: 'expired', closedAt: r.expiresAt }
+      : isUnanswered(r, now) ? { ...r, status: 'unanswered', closedAt: r.createdAt + ANSWER_MS } : r)),
   }));
   for (const r of due) {
-    notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor brenda 2 orëve; copa u lirua.`, `/patient/reservation/${r.id}`);
+    notify(r.patientId, 'reservation', 'Rezervimi skadoi', `${medName(r)} nuk u mor deri në ${hhmm(r.expiresAt ?? now)}; copa u lirua.`, `/patient/reservation/${r.id}`);
     notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi', `${shortName(r.patientName)} nuk e mori ${medName(r)}; copa është e lirë.`, '/pharmacy/reservations');
   }
-  return due.length;
+  for (const r of unanswered) {
+    notify(r.patientId, 'reservation', 'Barnatorja nuk u përgjigj', `${pharmacyName(r)} nuk u përgjigj brenda 60 minutave për ${medName(r)}. Shiko barnatoret e tjera që e kanë.`, `/patient/medicine/${r.medId}`);
+    notify(r.pharmacyId, 'reservation', 'Rezervimi skadoi pa përgjigje', `${shortName(r.patientName)} kërkoi ${medName(r)}, por rezervimi nuk u konfirmua brenda 60 minutave.`, '/pharmacy/reservations');
+  }
+  for (const r of old) {
+    notify(r.patientId, 'request', 'Kërkesa u mbyll', `Kaluan 24 orë nga kërkesa për ${byId(state.medicines, r.medId)?.name ?? 'barin'}. Dërgoje përsëri nëse ende të duhet.`, `/patient/medicine/${r.medId}`);
+  }
+  return due.length + unanswered.length + old.length;
 }
+
+const isOldRequest = (r: MedRequest, now: number) => r.status === 'open' && r.createdAt + REQUEST_MS <= now;
+/** When a pharmacy last answered "E kemi", by request and pharmacy. */
+const hasAt = new Map<string, number>();
+/** Requests whose patient already heard that no pharmacy has the medicine. */
+const noneNotified = new Set<string>();
 
 export function broadcastRequest(input: { medId: string; patientId: string; patientName: string }): MedRequest {
   const existing = state.requests.find(
     (r) => r.medId === input.medId && r.patientId === input.patientId && r.status === 'open',
   );
   if (existing) return existing;
-  const request: MedRequest = {
+  const sentTo = state.pharmacies.filter((p) => p.verification === 'verified').map((p) => p.id);
+  const request: DemoRequest = {
     ...input,
+    sentTo,
     id: uid('q'),
     km: 0.8,
     createdAt: Date.now(),
@@ -408,28 +578,50 @@ export function broadcastRequest(input: { medId: string; patientId: string; pati
   };
   setState((s) => ({ ...s, requests: [request, ...s.requests] }));
   const med = byId(state.medicines, input.medId);
-  for (const p of state.pharmacies.filter((x) => x.verification === 'verified')) {
-    notify(p.id, 'request', 'Kërkesë e re', `${shortName(input.patientName)} po kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`, '/pharmacy');
+  for (const pharmacyId of sentTo) {
+    notify(pharmacyId, 'request', 'Kërkesë e re', `${shortName(input.patientName)} po kërkon ${med ? `${med.name} ${med.strength}` : 'një bar'}.`, '/pharmacy');
   }
   return request;
 }
 
-/** A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve. */
+/** Medicines, by pharmacy, whose one box was put in stock by "E kemi" and whose count nobody has touched since. */
+const boxesFromAnswer = new Set<string>();
+
+/**
+ * A pharmacy answers an open broadcast. "has" also marks at least one box in stock so the patient can reserve, and "no"
+ * takes that box out again when this request had heard "has". It stays when it is held for somebody or promised to
+ * another open request, or when the count was changed by hand since. When it goes, whoever reserved it meanwhile and
+ * waits is refused and told why.
+ */
 export function answerRequest(requestId: string, pharmacyId: string, answer: 'has' | 'no'): boolean {
   const open = byId(state.requests, requestId);
-  if (!open || open.status !== 'open') return false;
-  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return false;
+  if (!open || open.status !== 'open' || isOldRequest(open, Date.now())) return false;
+  if (byId(state.pharmacies, pharmacyId)?.verification !== 'verified' || !open.sentTo.includes(pharmacyId)) return false;
+  if (answer === 'has') hasAt.set(requestId + ':' + pharmacyId, Date.now());
+  const others = state.pharmacies.filter((p) => p.verification === 'verified' && open.sentTo.includes(p.id) && p.id !== pharmacyId);
+  if (answer === 'no' && !noneNotified.has(requestId) && others.every((p) => open.answers[p.id] === 'no')) {
+    noneNotified.add(requestId);
+    notify(open.patientId, 'request', "Asnjëra s'e ka", `Barnatoret afër nuk e kanë ${byId(state.medicines, open.medId)?.name ?? 'barin'}. Kërkesa mbetet e hapur deri në ${hhmm(open.createdAt + REQUEST_MS)}. Të njoftojmë nëse e gjen ndonjëra.`, '/patient/mine');
+  }
   if (answer === 'has' && open.answers[pharmacyId] !== 'has') {
     const med = byId(state.medicines, open.medId);
     const ph = byId(state.pharmacies, pharmacyId);
     notify(open.patientId, 'request', 'E kemi!', `${ph?.name ?? 'Një barnatore'} e ka ${med ? med.name : 'barin'}. Rezervoje para se të mbarojë.`, '/patient/mine');
   }
+  const box = pharmacyId + ':' + open.medId;
+  const promised = state.requests.some((r) => r.id !== requestId && r.medId === open.medId && r.status === 'open' &&
+    !isOldRequest(r, Date.now()) && r.answers[pharmacyId] === 'has');
+  if (answer === 'has' && !state.stock[pharmacyId]?.[open.medId]) boxesFromAnswer.add(box);
+  let gone = false;
   setState((s) => {
     const req = byId(s.requests, requestId);
     if (!req) return s;
     const qty = s.stock[pharmacyId]?.[req.medId] ?? 0;
     const puts = answer === 'has' && qty === 0;
-    const stockNext = puts ? { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: 1 } } : s.stock;
+    const takes = answer === 'no' && req.answers[pharmacyId] === 'has' && !promised && qty === 1 && boxesFromAnswer.has(box) && !heldCount(s, pharmacyId, req.medId);
+    const after = puts ? 1 : takes ? 0 : qty;
+    gone = takes;
+    const stockNext = after === qty ? s.stock : { ...s.stock, [pharmacyId]: { ...s.stock[pharmacyId], [req.medId]: after } };
     return withMovement(
       {
         ...s,
@@ -442,13 +634,20 @@ export function answerRequest(requestId: string, pharmacyId: string, answer: 'ha
         pharmacyId,
         medId: req.medId,
         before: qty,
-        after: puts ? 1 : qty,
+        after,
         reason: 'request',
-        by: 'Përgjigje "E kemi" te një kërkesë',
+        by: `Përgjigje "${answer === 'has' ? 'E kemi' : 'Nuk e kemi'}" te një kërkesë`,
         at: Date.now(),
       },
     );
   });
+  const waiting = gone ? state.reservations.filter((r) => r.pharmacyId === pharmacyId && r.medId === open.medId &&
+    r.status === 'pending' && !isUnanswered(r, Date.now())) : [];
+  for (const r of waiting) {
+    patchReservation(r.id, ['pending'], { status: 'rejected', closedAt: Date.now() });
+    notify(r.patientId, 'reservation', 'Rezervimi u refuzua', `${pharmacyName(r)} nuk e ka më ${medName(r)}. Provo një barnatore tjetër.`,
+      `/patient/reservation/${r.id}`);
+  }
   return true;
 }
 
@@ -473,6 +672,7 @@ export function setStock(pharmacyId: string, medId: string, qty: number, by?: st
 
 function storeStock(pharmacyId: string, medId: string, stored: number, by: string | undefined, now: number): number {
   const before = state.stock[pharmacyId]?.[medId] ?? 0;
+  boxesFromAnswer.delete(pharmacyId + ':' + medId);
   const who = by?.trim() || byId(state.pharmacies, pharmacyId)?.name || 'Barnatorja';
   setState((s) =>
     withMovement(
@@ -483,28 +683,70 @@ function storeStock(pharmacyId: string, medId: string, stored: number, by: strin
   return stored;
 }
 
-/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. */
+/** For the notices to the account that booked: whose visit it is, when somebody else comes. */
+const forWhom = (a: Appointment) => (a.bookedBy ? `për ${shortName(a.patientName)}, ` : '');
+
+/** When each patient booked during the last hour, also what was cancelled since. */
+const bookedAt = new Map<string, number[]>();
+
+/** Books a slot. A slot that is booked already, or that is not one of the doctor's free slots, can't be booked. At most 5 ahead and 10 in an hour. */
 export function bookAppointment(input: {
   doctorId: string;
   patientId: string;
   patientName: string;
+  /** Who comes, when it is not the patient of the account. */
+  forName?: string;
   start: number;
   reason: string;
-}): BookResult {
+}, now = Date.now()): BookResult {
+  const { forName, ...own } = input;
+  const visitor = forName?.trim();
+  if (visitor !== undefined && (!visitor || visitor.length > 120)) throw new Error('invalid name');
   const doctor = byId(state.doctors, input.doctorId);
-  if (!doctor || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
+  if (doctor?.verification !== 'verified' || !freeSlots(state, input.doctorId, startOfDay(input.start)).includes(input.start)) {
     return { ok: false, reason: 'slot-taken' };
   }
+  const upcoming = state.appointments.filter((a) => a.patientId === input.patientId && a.status === 'booked' && a.start > now);
+  const lastHour = (bookedAt.get(input.patientId) ?? []).filter((time) => time >= now - HOUR);
+  if (upcoming.length >= 5 || lastHour.length >= 10) throw new DataError('limit-reached');
+  bookedAt.set(input.patientId, [...lastHour, now]);
   const appointment: Appointment = {
-    ...input,
+    ...own,
+    ...(visitor ? { patientName: visitor, bookedBy: input.patientName } : {}),
     id: uid('a'),
     minutes: doctor.workingHours.slotMinutes,
     status: 'booked',
   };
   setState((s) => ({ ...s, appointments: [...s.appointments, appointment] }));
   const when = `${dayLabel(appointment.start)} në ${hhmm(appointment.start)}`;
-  notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(input.patientName)}, ${when}.`, '/doctor/week');
-  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${when}.`, '/patient/mine');
+  notify(doctor.id, 'appointment', 'Termin i ri', `${shortName(appointment.patientName)}, ${when}.`, '/doctor/week');
+  notify(input.patientId, 'appointment', 'Termini u caktua', `${doctor.name}, ${forWhom(appointment)}${when}.`, '/patient/mine');
+  return { ok: true, appointment };
+}
+
+const sameName = (a: string, b: string) => a.replace(/\s+/g, ' ').toLowerCase() === b.replace(/\s+/g, ' ').toLowerCase();
+
+/** `list_earlier_visits` in the database has the same rules. One account can book for several people: their visits don't mix. */
+export function earlierVisits(id: string, doctorId?: string): Appointment[] {
+  const visit = byId(state.appointments, id);
+  if (!visit?.patientId || visit.doctorId !== doctorId) return [];
+  const from = new Date(visit.start);
+  from.setFullYear(from.getFullYear() - 1);
+  return state.appointments.filter((a) => a.doctorId === visit.doctorId && a.patientId === visit.patientId && a.status === 'done' &&
+    a.start < visit.start && a.start >= from.getTime() && !a.bookedBy === !visit.bookedBy &&
+    (!visit.bookedBy || sameName(a.patientName, visit.patientName))).sort((a, b) => b.start - a.start);
+}
+
+/** Moves a booked appointment to another free slot of the same doctor. When it can't, the old time stays. */
+export function rescheduleAppointment(id: string, start: number, now = Date.now()): RescheduleResult {
+  const a = byId(state.appointments, id);
+  const doctor = a && byId(state.doctors, a.doctorId);
+  if (!a || !doctor || a.status !== 'booked' || a.start - now < RESCHEDULE_NOTICE_MS) return { ok: false, reason: 'not-allowed' };
+  if (!freeSlots(state, doctor.id, startOfDay(start)).includes(start)) return { ok: false, reason: 'slot-taken' };
+  const appointment: Appointment = { ...a, start, minutes: doctor.workingHours.slotMinutes };
+  setState((s) => ({ ...s, appointments: s.appointments.map((x) => (x.id === id ? appointment : x)) }));
+  const when = (time: number) => `${dayLabel(time)} në ${hhmm(time)}`;
+  notify(doctor.id, 'appointment', 'Termini u zhvendos', `${shortName(a.patientName)}: nga ${when(a.start)}, tani ${when(start)}.`, '/doctor/week');
   return { ok: true, appointment };
 }
 
@@ -516,7 +758,9 @@ export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Dat
   if (!byId(state.doctors, doctorId)) return { ok: false, reason: 'not-found' };
   if (!validWorkingHours(hours)) return { ok: false, reason: 'invalid' };
   const next: WorkingHours = { slotMinutes: hours.slotMinutes, days: hours.days.map((d) => (d ? { ...d } : null)) };
+  const wasFull = !firstOpenSlot(doctorId, now);
   setState((s) => ({ ...s, doctors: s.doctors.map((d) => (d.id === doctorId ? { ...d, workingHours: next } : d)) }));
+  if (wasFull) announceOpenings(doctorId, now);
   const outsideHours = state.appointments.filter(
     (a) =>
       a.doctorId === doctorId &&
@@ -529,7 +773,8 @@ export function setWorkingHours(doctorId: string, hours: WorkingHours, now = Dat
 
 /** The statuses an appointment can move from, for each new status. */
 const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, AppointmentStatus[]> = {
-  arrived: ['booked'],
+  // From noshow only on the day of the visit.
+  arrived: ['booked', 'noshow'],
   noshow: ['booked'],
   done: ['arrived'],
   cancelled: ['booked'],
@@ -539,14 +784,124 @@ const APPOINTMENT_FROM: Record<Exclude<AppointmentStatus, 'booked'>, Appointment
 export function setAppointmentStatus(id: string, status: Exclude<AppointmentStatus, 'booked'>): boolean {
   const a = byId(state.appointments, id);
   if (!a || !APPOINTMENT_FROM[status].includes(a.status)) return false;
+  if (a.status === 'noshow' && startOfDay(a.start) !== startOfDay(Date.now())) return false;
   setState((s) => ({
     ...s,
-    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status } : x)),
+    appointments: s.appointments.map((x) => (x.id === id ? { ...x, status, ...(status === 'cancelled' ? { cancelledBy: 'patient' as const } : {}) } : x)),
   }));
   if (status === 'cancelled') {
     notify(a.doctorId, 'appointment', 'Termini u anulua', `${shortName(a.patientName)} e anuloi terminin e ${dayLabel(a.start)} në ${hhmm(a.start)}.`, '/doctor/week');
   }
   return true;
+}
+
+/** The doctor cancels an appointment that has not started yet. The slot is free again and the patient gets the reason. */
+export function cancelAppointmentByDoctor(id: string, reason: string, now = Date.now()): boolean {
+  const text = reason.trim();
+  if (!text || text.length > 120) throw new Error('invalid reason');
+  const a = byId(state.appointments, id);
+  const doctor = a && byId(state.doctors, a.doctorId);
+  if (!a || !doctor || a.status !== 'booked' || a.start <= now) return false;
+  setState((s) => ({
+    ...s,
+    appointments: s.appointments.map((x) => (x.id === id
+      ? { ...x, status: 'cancelled' as const, cancelledBy: 'doctor' as const, cancelReason: text } : x)),
+  }), false);
+  if (a.patientId) {
+    notify(a.patientId, 'appointment', 'Mjeku e anuloi terminin',
+      `${doctor.name}, ${forWhom(a)}${dayLabel(a.start)} në ${hhmm(a.start)}. Arsyeja: ${text}`, `/patient/doctor/${doctor.id}`);
+  }
+  return true;
+}
+
+// ---------- waiting list ----------
+
+const WAITLIST_MS = 30 * 24 * HOUR;
+/** The least time between "Ka orë të lira" and the last notice for the same doctor. */
+const OPENINGS_EVERY_MS = 6 * HOUR;
+
+export function waiting(doctorId: string, now = Date.now()) {
+  return state.waitlist.filter((w) => w.doctorId === doctorId && w.createdAt > now - WAITLIST_MS);
+}
+
+export function joinWaitlist(doctorId: string, patientId: string, now = Date.now()): boolean {
+  if (byId(state.doctors, doctorId)?.verification !== 'verified') return false;
+  const notifiedAt = state.waitlist.find((w) => w.doctorId === doctorId && w.patientId === patientId)?.notifiedAt;
+  leaveWaitlist(doctorId, patientId);
+  setState((s) => ({ ...s, waitlist: [...s.waitlist, { doctorId, patientId, createdAt: now, notifiedAt }] }));
+  return true;
+}
+
+export function leaveWaitlist(doctorId: string, patientId: string) {
+  setState((s) => ({ ...s, waitlist: s.waitlist.filter((w) => w.doctorId !== doctorId || w.patientId !== patientId) }));
+}
+
+/** These patients know that the doctor has a free hour. */
+function markNotified(doctorId: string, patientIds: string[], now: number) {
+  setState((s) => ({
+    ...s,
+    waitlist: s.waitlist.map((w) => (w.doctorId === doctorId && patientIds.includes(w.patientId) ? { ...w, notifiedAt: now } : w)),
+  }));
+}
+
+/**
+ * Runs after every change to the appointments, like the trigger in the database, so each way to release a slot counts.
+ * Booking takes the patient off that doctor's list. A released slot that can be booked is announced to everybody on it,
+ * unless the doctor cancelled: then the doctor is not there at that hour.
+ */
+function updateWaitlist(before: Appointment[], announce: boolean) {
+  const old = new Map(before.map((a) => [a.id, a]));
+  for (const a of state.appointments) {
+    const was = old.get(a.id);
+    if (!was) {
+      leaveWaitlist(a.doctorId, a.patientId);
+      continue;
+    }
+    if (!announce || was.status === 'cancelled' || (a.status !== 'cancelled' && a.start === was.start)) continue;
+    const doctor = byId(state.doctors, was.doctorId);
+    const end = was.start + (was.minutes ?? 30) * MIN;
+    const slot = freeSlots(state, was.doctorId, startOfDay(was.start))
+      .find((t) => t < end && was.start < t + (doctor?.workingHours.slotMinutes ?? 30) * MIN);
+    if (!doctor || doctor.verification !== 'verified' || slot === undefined) continue;
+    // Whoever gave the slot up is not told, but counts as told.
+    const patients = waiting(doctor.id).map((w) => w.patientId);
+    markNotified(doctor.id, patients, Date.now());
+    for (const patientId of patients) {
+      if (patientId === was.patientId) continue;
+      notify(patientId, 'appointment', 'U lirua një orë',
+        `${doctor.name}, ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctor.id}`);
+    }
+  }
+}
+
+/** The first free hour in the 7 days the app shows, without the hours the doctor cancelled. */
+function firstOpenSlot(doctorId: string, now = Date.now()): number | undefined {
+  const step = (byId(state.doctors, doctorId)?.workingHours.slotMinutes ?? 30) * MIN;
+  const away = state.appointments.filter((a) => a.doctorId === doctorId && a.cancelledBy === 'doctor');
+  const day = new Date(startOfDay(now));
+  for (let i = 0; i < 7; i++) {
+    const slot = freeSlots(state, doctorId, day.getTime())
+      .find((t) => !away.some((a) => a.start < t + step && t < a.start + (a.minutes ?? 30) * MIN));
+    if (slot !== undefined) return slot;
+    day.setDate(day.getDate() + 1);
+  }
+  return undefined;
+}
+
+/**
+ * The doctor had no free hour and now has one. The database does this with a job that runs every 5 minutes, in the daytime,
+ * and tells later whoever heard something in the last 6 hours. The demo has no job, so here they are left out.
+ */
+function announceOpenings(doctorId: string, now = Date.now()) {
+  const doctor = byId(state.doctors, doctorId);
+  const slot = firstOpenSlot(doctorId, now);
+  if (doctor?.verification !== 'verified' || slot === undefined) return;
+  const patients = waiting(doctorId, now).filter((w) => now - (w.notifiedAt ?? -Infinity) >= OPENINGS_EVERY_MS).map((w) => w.patientId);
+  markNotified(doctorId, patients, now);
+  for (const patientId of patients) {
+    notify(patientId, 'appointment', 'Ka orë të lira',
+      `${doctor.name}, ora e parë: ${dayLabel(slot)} në ${hhmm(slot)}. E merr ai që e cakton i pari.`, `/patient/doctor/${doctorId}`);
+  }
 }
 
 // ---------- accounts ----------
@@ -560,9 +915,12 @@ export type Account = {
   password: string;
   /** The pharmacy or doctor record a pharmacy or doctor account manages. */
   linkedId?: string;
+  phone?: string;
   proposedLocation?: Coords;
 };
 const accounts: Account[] = [];
+/** The licence file of each registration made in this session: null until it is uploaded. */
+const licenseFiles = new Map<string, LicenseFile | null>();
 const fixtures = new Map(Object.values(TEST_USERS).map((user) => [user.role, { ...user, password: TEST_PASSWORD }]));
 
 export const findAccount = (email: string) => accounts.find((a) => a.email === email);
@@ -613,6 +971,7 @@ export function addPharmacyAccount(input: {
     proposedLocation,
   };
   accounts.push(account);
+  licenseFiles.set(pharmacy.id, null);
   setState((s) => ({ ...s, pharmacies: [...s.pharmacies, pharmacy] }));
   notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${pharmacy.name} pret verifikim.`, '/admin/verify');
   return { account, pharmacy };
@@ -657,6 +1016,7 @@ export function addDoctorAccount(input: {
     proposedLocation,
   };
   accounts.push(account);
+  licenseFiles.set(doctor.id, null);
   setState((s) => ({ ...s, doctors: [...s.doctors, doctor] }));
   notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${doctor.name} pret verifikim.`, '/admin/verify');
   return { account, doctor };
@@ -694,8 +1054,74 @@ export function decideVerification(
   return true;
 }
 
-/** The same medicine written twice ("Augmentin 1 g" and "augmentin 1g") is one entry in the catalogue. */
-const medicineKey = (m: { name: string; strength: string }) => fold(`${m.name}${m.strength}`).replace(/[\s.]/g, '');
+/** Moves a profile with a licence from one status to another. */
+function changeProviderStatus(
+  kind: VerificationKind, id: string, from: VerificationStatus, to: VerificationStatus, license: Partial<License>,
+): Pharmacy | Doctor | null {
+  const list: (Pharmacy | Doctor)[] = kind === 'pharmacy' ? state.pharmacies : state.doctors;
+  const profile = list.find((x) => x.id === id);
+  if (!profile?.license || profile.verification !== from) return null;
+  const patch = { verification: to, license: { ...profile.license, ...license } };
+  setState((s) =>
+    kind === 'pharmacy'
+      ? { ...s, pharmacies: s.pharmacies.map((x) => (x.id === id ? { ...x, ...patch, onDuty: to === 'verified' && x.onDuty } : x)) }
+      : { ...s, doctors: s.doctors.map((x) => (x.id === id ? { ...x, ...patch } : x)) },
+  );
+  return profile;
+}
+
+/** The admin suspends an approved profile. Patients with something open there are told, but not why. */
+export function suspendProvider(kind: VerificationKind, id: string, reason: string, now = Date.now()): boolean {
+  const profile = changeProviderStatus(kind, id, 'verified', 'suspended', { decidedAt: now, note: reason });
+  if (!profile) return false;
+  if (kind === 'pharmacy') {
+    for (const r of state.reservations.filter((x) => x.pharmacyId === id)) cancelReservation(r.id, 'pharmacy', now);
+  } else {
+    const upcoming = state.appointments.filter((a) =>
+      a.doctorId === id && a.start >= now && (a.status === 'booked' || a.status === 'arrived'));
+    setState((s) => ({
+      ...s,
+      appointments: s.appointments.map((a) => (upcoming.includes(a)
+        ? { ...a, status: 'cancelled' as const, cancelledBy: 'profile' as const } : a)),
+    }));
+    for (const a of upcoming) {
+      notify(a.patientId, 'appointment', 'Termini u anulua',
+        `${profile.name} nuk pranon pacientë për momentin. U anulua termini: ${dayLabel(a.start)} në ${hhmm(a.start)}. Cakto te një mjek tjetër.`,
+        '/patient/doctors');
+    }
+  }
+  notify(id, 'verification', 'Profili u pezullua', `Arsyeja: ${reason}`, `/${kind}/profile`);
+  return true;
+}
+
+/** Suspended licences whose account was deleted. The database keeps them for 2 years, only for the admin. */
+let suspendedLicenses: { kind: VerificationKind; key: string; name: string; reason: string; at: number }[] = [];
+const licenseKey = (number: string) => number.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+
+function keepSuspendedLicense(kind: VerificationKind, id: string) {
+  const profile = byId<Pharmacy | Doctor>(kind === 'pharmacy' ? state.pharmacies : state.doctors, id);
+  const key = licenseKey(profile?.license?.number ?? '');
+  if (!key || profile?.verification !== 'suspended' || !profile.license) return;
+  const { note = '', decidedAt = Date.now() } = profile.license;
+  suspendedLicenses = [...suspendedLicenses, { kind, key, name: profile.name, reason: note, at: decidedAt }];
+}
+
+/** The latest suspension of the same licence on another profile, deleted or still there. */
+export function suspendedBefore(kind: VerificationKind, number: string, id: string) {
+  const key = licenseKey(number);
+  const live = (kind === 'pharmacy' ? state.pharmacies : state.doctors).flatMap((p: Pharmacy | Doctor) =>
+    p.id !== id && p.verification === 'suspended' && p.license && licenseKey(p.license.number) === key
+      ? [{ name: p.name, reason: p.license.note ?? '', at: p.license.decidedAt ?? 0 }] : []);
+  const deleted = suspendedLicenses.filter((l) => l.kind === kind && l.key === key)
+    .map(({ name, reason, at }) => ({ name, reason, at }));
+  return key ? [...live, ...deleted].sort((a, b) => b.at - a.at)[0] : undefined;
+}
+
+export function restoreProvider(kind: VerificationKind, id: string, now = Date.now()): boolean {
+  if (!changeProviderStatus(kind, id, 'suspended', 'verified', { decidedAt: now, note: undefined })) return false;
+  notify(id, 'verification', 'Profili u rikthye', 'Profili yt shfaqet përsëri te pacientët.', `/${kind}/profile`);
+  return true;
+}
 
 export function addMedicine(input: MedicineInput): MedicineWrite {
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
@@ -709,7 +1135,9 @@ export function updateMedicine(id: string, input: MedicineInput): MedicineWrite 
   const old = byId(state.medicines, id);
   if (!old) return { ok: false, reason: 'not-found' };
   if (!input.name.trim()) return { ok: false, reason: 'missing-name' };
-  const medicine: Medicine = { ...input, id };
+  const medicine: Medicine = { ...old, ...input, id };
+  // Switching "Me recetë" off states the status, and so does confirming it, as in the database.
+  if (!medicine.rx || input.rxKnown) delete medicine.rxKnown;
   if (state.medicines.some((m) => m.id !== id && medicineKey(m) === medicineKey(medicine))) {
     return { ok: false, reason: 'duplicate' };
   }
@@ -727,6 +1155,7 @@ export function removeMedicine(id: string): RemoveMedicineResult {
   if (used) return 'in-use';
   for (const [barcode, medId] of barcodes) if (medId === id) barcodes.delete(barcode);
   personalLists.removeFavorite('medicine', id);
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).map(([user, list]) => [user, list.filter((item) => item.medId !== id)]));
   setState((s) => ({ ...s, medicines: s.medicines.filter((m) => m.id !== id) }));
   return 'ok';
 }
@@ -804,26 +1233,131 @@ export function findReservationByCode(pharmacyId: string, code: string): Reserva
   const trimmed = code.trim();
   if (!/^[0-9]{4}$/.test(trimmed) || byId(state.pharmacies, pharmacyId)?.verification !== 'verified') return;
   const cutoff = Date.now();
-  return state.reservations.find((r) =>
+  if (codesBlocked(pharmacyId, cutoff)) throw new DataError('too-many-attempts');
+  const found = state.reservations.find((r) =>
     r.pharmacyId === pharmacyId && r.code === trimmed && r.status === 'confirmed' && (r.expiresAt ?? 0) > cutoff,
   );
+  if (found) return found;
+  wrongCodes.push({ pharmacyId, at: cutoff });
+  // The wrong code that closes the lock already says so.
+  if (codesBlocked(pharmacyId, cutoff)) throw new DataError('too-many-attempts');
 }
 
-const barcodes = new Map<string, string>();
+/**
+ * Made-up barcodes for showing the scanner (docs/DEMO.md). They start with 20, which shops may use for
+ * themselves, so none belongs to a real pack.
+ */
+const barcodes = new Map<string, string>([
+  ['2000000000015', 'm1'],
+  ['2000000000022', 'm2'],
+  ['2000000000039', 'm3'],
+]);
 
 export function findMedicineByBarcode(barcode: string): Medicine | null {
   const id = barcodes.get(barcode.trim());
   return byId(state.medicines, id ?? '') ?? null;
 }
 
-export function addMedicineBarcode(medicineId: string, barcode: string): ActionResult {
+/** Only the admin: the catalogue is shared by every pharmacy. */
+export function addMedicineBarcode(account: Account | undefined, medicineId: string, barcode: string): ActionResult {
   const trimmed = barcode.trim();
-  if (!/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
+  if (account?.role !== 'admin' || !/^[0-9]{8,14}$/.test(trimmed) || !byId(state.medicines, medicineId)) return 'not-allowed';
   const previous = barcodes.get(trimmed);
   if (previous && previous !== medicineId) return 'not-allowed';
   barcodes.set(trimmed, medicineId);
   changed();
   return 'ok';
+}
+
+// ---------- saved medicines ----------
+
+/** Saved medicines per account id (the demo has one signed-in person at a time, so each account keeps its own list). */
+let savedByUser: Record<string, SavedMedicine[]> = {};
+
+export function listSavedMedicines(userId: string | undefined): SavedMedicine[] {
+  return userId ? (savedByUser[userId] ?? []).slice() : [];
+}
+
+export function setSavedMedicine(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  if (!userId) return 'not-allowed';
+  const list = savedByUser[userId] ?? [];
+  if (on) {
+    if (!byId(state.medicines, medId)) return 'not-allowed';
+    if (!list.some((item) => item.medId === medId)) {
+      savedByUser = { ...savedByUser, [userId]: [{ medId, savedAt: Date.now(), notify: false }, ...list] };
+    }
+  } else {
+    savedByUser = { ...savedByUser, [userId]: list.filter((item) => item.medId !== medId) };
+  }
+  changed();
+  return 'ok';
+}
+
+export function setSavedNotify(userId: string | undefined, medId: string, on: boolean): ActionResult {
+  const list = userId ? savedByUser[userId] : undefined;
+  if (!userId || !list?.some((item) => item.medId === medId)) return 'not-allowed';
+  savedByUser = { ...savedByUser, [userId]: list.map((item) => (item.medId === medId ? { ...item, notify: on } : item)) };
+  changed();
+  return 'ok';
+}
+
+// ---------- notifications for saved medicines ----------
+
+/** The "Njoftimet për barnat e ruajtura" setting per account id. Missing = off. */
+let alertsByUser: Record<string, MedicineAlertSettings> = {};
+/** "user|medicine|pharmacy|day" of the notifications already sent: at most one per medicine per pharmacy per day. */
+const alertedToday = new Set<string>();
+
+export function getMedicineAlerts(userId: string | undefined): MedicineAlertSettings {
+  return { ...DEFAULT_MEDICINE_ALERTS, ...(userId ? alertsByUser[userId] : undefined) };
+}
+
+export function setMedicineAlerts(userId: string | undefined, settings: MedicineAlertSettings): ActionResult {
+  if (!userId || !ALERT_RADIUS_OPTIONS.includes(settings.radiusKm)) return 'not-allowed';
+  const hasPoint = settings.latitude !== undefined || settings.longitude !== undefined;
+  if (hasPoint && !validCoordinates(settings.latitude, settings.longitude)) return 'not-allowed';
+  alertsByUser = {
+    ...alertsByUser,
+    [userId]: {
+      enabled: settings.enabled,
+      radiusKm: settings.radiusKm,
+      ...(hasPoint ? { latitude: roundCoordinate(settings.latitude!), longitude: roundCoordinate(settings.longitude!) } : {}),
+    },
+  };
+  changed();
+  return 'ok';
+}
+
+/**
+ * A pharmacy that had none of a medicine now has some (0 -> more): tell every patient who saved it, asked to be told,
+ * turned the account setting on and lives within their radius. The backend does the same in a trigger on pharmacy_stock.
+ */
+function announceArrivals(before: State, after: State) {
+  const added = after.stockHistory.length - before.stockHistory.length;
+  if (added <= 0 || !Object.keys(alertsByUser).length) return;
+  for (const move of after.stockHistory.slice(0, added)) {
+    if (move.before !== 0 || move.after <= 0) continue;
+    const pharmacy = byId(after.pharmacies, move.pharmacyId);
+    const medicine = byId(after.medicines, move.medId);
+    if (!pharmacy || !medicine || pharmacy.verification !== 'verified') continue;
+    for (const [userId, list] of Object.entries(savedByUser)) {
+      const settings = alertsByUser[userId];
+      if (!settings?.enabled || !list.some((item) => item.medId === move.medId && item.notify)) continue;
+      const from = settings.latitude !== undefined && settings.longitude !== undefined
+        ? { latitude: settings.latitude, longitude: settings.longitude }
+        : CITY_CENTER;
+      const away = distanceKm(from, pharmacy);
+      if (away > settings.radiusKm) continue;
+      const key = [userId, move.medId, move.pharmacyId, new Date(move.at).toDateString()].join('|');
+      if (alertedToday.has(key)) continue;
+      alertedToday.add(key);
+      notify(
+        userId, 'stock', 'Bari i ruajtur ka në stok',
+        `${medicine.name} tani ka në ${pharmacy.name} · ${km(away)}`,
+        `/patient/medicine/${medicine.id}`,
+      );
+    }
+  }
 }
 
 const personalLists = createPersonalLists(changed);
@@ -859,9 +1393,12 @@ export function addTimeOff(doctorId: string, start: number, end: number, note?: 
 }
 
 export function removeTimeOff(id: string): ActionResult {
-  if (!byId(timeOff, id)) return 'not-allowed';
-  timeOff = timeOff.filter((period) => period.id !== id);
+  const period = byId(timeOff, id);
+  if (!period) return 'not-allowed';
+  const wasFull = !firstOpenSlot(period.doctorId);
+  timeOff = timeOff.filter((other) => other.id !== id);
   changed();
+  if (wasFull) announceOpenings(period.doctorId);
   return 'ok';
 }
 
@@ -910,13 +1447,101 @@ export function uploadLicense(account: Account | undefined, file: LicenseUpload)
   if (!account || !id || (account.role !== 'pharmacy' && account.role !== 'doctor')) return 'not-allowed';
   const field = account.role === 'doctor' ? 'doctors' : 'pharmacies';
   const provider = byId<Pharmacy | Doctor>(state[field], id);
-  if (provider?.verification !== 'pending' || !provider.license || provider.license.decidedAt) return 'not-allowed';
+  // Only while it waits: after a refusal it is `resubmitLicense`, and a suspended one stays as it is.
+  if (!provider?.license || provider.verification !== 'pending') return 'not-allowed';
+  licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
   const license = { ...provider.license, fileName: file.name.trim() };
+  if (account.role === 'doctor') setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, license } : d) }));
+  else changePharmacy(id, { license });
+  return 'ok';
+}
+
+/** The same rules as on the server: consent first, only an approved doctor, only a clean and small picture. */
+export function setDoctorPhoto(
+  account: Account | undefined, photo: PhotoUpload, consent: boolean, now = Date.now(),
+): SetPhotoResult {
+  if (!consent) return 'needs-consent';
+  const file = cleanPhoto(photo.data);
+  if (!file || file.data.byteLength > MAX_PHOTO_BYTES) return 'invalid-file';
+  const id = account?.role === 'doctor' ? account.linkedId : undefined;
+  if (!id || byId(state.doctors, id)?.verification !== 'verified') return 'not-allowed';
+  changePhoto(id, { photo: { id: uid('photo'), url: photo.uri }, photoConsentAt: now });
+  return 'ok';
+}
+
+function changePhoto(id: string, patch: Pick<Doctor, 'photo' | 'photoConsentAt'>) {
+  setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, ...patch } : d) }));
+}
+
+export function removeDoctorPhoto(account: Account | undefined, id: string): ActionResult {
+  const doctor = byId(state.doctors, id);
+  const admin = account?.role === 'admin';
+  if (!doctor || !(admin ? doctor.photo : account?.role === 'doctor' && account.linkedId === id)) return 'not-allowed';
+  changePhoto(id, { photo: undefined, photoConsentAt: undefined });
+  if (admin) {
+    notify(id, 'verification', 'Fotografia u hoq',
+      'Administratori e hoqi fotografinë tënde. Mund të vendosësh një tjetër te Profili.', '/doctor/profile');
+  }
+  return 'ok';
+}
+
+/** Why each profile was refused the last time it was sent again. Only the admin sees it, while the licence waits. */
+const refusals = new Map<string, { reason: string; at: number }>();
+export const refusedBefore = (profile: Pharmacy | Doctor) =>
+  (profile.verification === 'pending' ? refusals.get(profile.id) : undefined);
+
+/** A refused pharmacy or doctor sends the licence again, corrected. A suspended one can't: it waits for the admin. */
+export function resubmitLicense(
+  account: Account | undefined, number: string, file: LicenseUpload, now = Date.now(),
+): ResubmitLicenseResult {
+  if (!validLicenseNumber(number)) return 'invalid-number';
+  if (!validLicenseFile(file)) return 'invalid-file';
+  const id = account?.linkedId;
+  if (!id || (account.role !== 'pharmacy' && account.role !== 'doctor')) return 'not-allowed';
+  const refused = byId<Pharmacy | Doctor>(account.role === 'doctor' ? state.doctors : state.pharmacies, id)?.license;
+  const profile = changeProviderStatus(account.role, id, 'rejected', 'pending', {
+    number: number.trim(), fileName: file.name.trim(), submittedAt: now, decidedAt: undefined, note: undefined,
+  });
+  if (!profile) return 'not-allowed';
+  licenseFiles.set(id, { url: file.uri ?? null, mimeType: file.mimeType });
+  refusals.set(id, { reason: refused?.note ?? '', at: refused?.decidedAt ?? now });
+  notify(ADMIN_RECIPIENT, 'verification', 'Verifikim i ri', `${profile.name} e dërgoi përsëri licencën dhe pret verifikim.`, '/admin/verify');
+  return 'ok';
+}
+
+/** The sample profiles came with a licence but no file behind it: there is nothing to open. */
+export function licenseFile(account: Account | undefined, kind: VerificationKind, id: string): LicenseFile | null {
+  if (!account || (account.role !== 'admin' && account.linkedId !== id)) return null;
+  const provider = kind === 'pharmacy' ? byId(state.pharmacies, id) : byId(state.doctors, id);
+  if (!provider?.license) return null;
+  const uploaded = licenseFiles.get(id);
+  return uploaded === undefined ? { url: null, mimeType: mimeOfName(provider.license.fileName) } : uploaded;
+}
+
+/** The number a person sees on their profile: the one patients call for a doctor or a pharmacy, else their own. */
+export function accountPhone(account: Account): string {
+  if (account.role === 'doctor') return byId(state.doctors, account.linkedId ?? '')?.phone ?? '';
+  if (account.role === 'pharmacy') return byId(state.pharmacies, account.linkedId ?? '')?.phone ?? '';
+  return account.phone ?? '';
+}
+
+/** `update_my_profile` in the database has the same rules. */
+export function updateProfile(account: Account | undefined, input: ProfileInput): ProfileProblem | 'ok' {
+  if (!account || account.role === 'pharmacy') return 'not-allowed';
+  const name = input.name.trim();
+  const phone = input.phone.trim();
+  if (!name || name.length > 120) return 'missing-name';
+  if (!validPhone(phone)) return 'invalid-phone';
   if (account.role === 'doctor') {
-    setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, license } : d) }));
+    const id = account.linkedId;
+    if (name !== account.name || !id || !byId(state.doctors, id)) return 'not-allowed';
+    setState((s) => ({ ...s, doctors: s.doctors.map((d) => d.id === id ? { ...d, phone } : d) }));
     return 'ok';
   }
-  return changePharmacy(id, { license });
+  account.name = name;
+  account.phone = phone;
+  changed();
+  return 'ok';
 }
 
 export function deleteAccount(account?: Account): ActionResult {
@@ -927,7 +1552,20 @@ export function deleteAccount(account?: Account): ActionResult {
   else return 'not-allowed';
   const { id, linkedId, role } = account;
   const deletedAt = Date.now();
+  savedByUser = Object.fromEntries(Object.entries(savedByUser).filter(([user]) => user !== id));
+  alertsByUser = Object.fromEntries(Object.entries(alertsByUser).filter(([user]) => user !== id));
+  // Patients hear about what a provider's deletion cancels, as on the server.
+  if (linkedId && role === 'pharmacy') {
+    state.reservations.filter((r) => r.pharmacyId === linkedId && isOpenReservation(r))
+      .forEach((r) => cancelReservation(r.id, 'pharmacy', deletedAt));
+  }
+  if (linkedId && role === 'doctor') {
+    state.appointments
+      .filter((a) => a.doctorId === linkedId && a.start >= deletedAt && (a.status === 'booked' || a.status === 'arrived'))
+      .forEach((a) => notify(a.patientId, 'appointment', 'Termini u anulua', 'Mjeku e anuloi terminin.', '/patient/mine'));
+  }
   if (linkedId && role !== 'patient') {
+    keepSuspendedLicense(role, linkedId);
     personalLists.removeFavorite(role, linkedId);
     forgetCoords(linkedId);
     timeOff = timeOff.filter((period) => period.doctorId !== linkedId);
@@ -936,7 +1574,8 @@ export function deleteAccount(account?: Account): ActionResult {
   setState((s) => ({
     ...s,
     pharmacies: s.pharmacies.map((p) => p.id === linkedId ? { ...p, verification: 'rejected', onDuty: false, license: undefined } : p),
-    doctors: s.doctors.map((d) => d.id === linkedId ? { ...d, verification: 'rejected', license: undefined } : d),
+    doctors: s.doctors.map((d) => d.id === linkedId
+      ? { ...d, verification: 'rejected', license: undefined, photo: undefined, photoConsentAt: undefined } : d),
     reservations: s.reservations.map((r) => {
       const own = r.patientId === id;
       const cancel = (own || r.pharmacyId === linkedId) && isOpenReservation(r);
@@ -955,10 +1594,11 @@ export function deleteAccount(account?: Account): ActionResult {
       if (!own && !cancel) return a;
       return {
         ...a,
-        ...(own ? { patientId: '', patientName: 'Pacient', reason: '' } : {}),
-        ...(cancel ? { status: 'cancelled' } : {}),
+        ...(cancel ? { status: 'cancelled', cancelledBy: 'profile' } : {}),
+        ...(own ? { patientId: '', patientName: 'Pacient', bookedBy: undefined, reason: '', cancelReason: undefined } : {}),
       };
     }),
+    waitlist: s.waitlist.filter((w) => w.patientId !== id && w.doctorId !== linkedId),
     notifications: s.notifications.filter((n) => n.recipientId !== id && n.recipientId !== linkedId),
   }));
   return 'ok';

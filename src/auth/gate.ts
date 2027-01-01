@@ -9,9 +9,12 @@ export const GATE_REASONS = {
   reserve: 'Hyr për të rezervuar',
   request: 'Hyr për të dërguar kërkesën',
   book: 'Hyr për të caktuar terminin',
+  waitlist: 'Hyr që të të njoftojmë',
   mine: 'Hyr për të parë rezervimet dhe terminet',
   notifications: 'Hyr për të parë njoftimet',
   reservation: 'Hyr për të parë rezervimin',
+  save: 'Hyr për të ruajtur barnat',
+  favorite: 'Hyr për të ruajtur barnatoren',
 };
 
 export type GateReason = keyof typeof GATE_REASONS;
@@ -35,6 +38,12 @@ function takePending(): Href | null {
 export function openLogin(reason?: GateReason, next?: Href) {
   pending = next ?? null;
   router.push({ pathname: '/login', params: reason ? { reason } : {} });
+}
+
+/** "Hyr me email" on a card that has already said why (`GateCard`): straight to the form, not to the same card again. */
+export function openLoginForm(reason: GateReason) {
+  pending = null;
+  router.push({ pathname: '/login', params: { reason, form: '1' } });
 }
 
 export function openRegister() {

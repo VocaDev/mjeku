@@ -1,53 +1,48 @@
-import { router } from 'expo-router';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// What a pharmacist does, shared by the pharmacy's screens. Three rules:
+// - an answer, a confirmation, a handover and a stock change are saved at once; only a refusal waits for "Zhbëj";
+// - whatever was not saved comes back to the screen with the reason beside it (`problems`), or as a message on any other screen;
+// - nothing is lost when the app is left: what still waits is written then.
+import { router, usePathname } from 'expo-router';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
-import { Collapse } from '@/components/motion';
-import { SwipeRow } from '@/components/SwipeRow';
-import { flushToasts, showToast, usePendingKeys } from '@/components/Toast';
-import { Button, Card, Icon, Muted, Pill } from '@/components/ui';
+import { requestKey, reservationKey, stockKey, stockUnsure, together } from '@/components/pharmacy/logic';
+import { flushToasts, showToast } from '@/components/Toast';
+import { FormIcon, formLabel, Meta } from '@/components/ui';
+import { Pressable } from '@/components/ui/press';
 import {
-  answerRequest, cancelReservation, confirmReservation, getStock, handOverReservation,
-  listPharmacyRequests, listPharmacyReservations, rejectReservation, setStock,
-  type Pharmacy, type PharmacyRequest, type ReservationDetail, type StockLine,
+  adjustStock, answerRequest, cancelReservation, confirmReservation, findMedicineByBarcode, getReservation,
+  getStock, handOverReservation, listPharmacyRequests, listPharmacyReservations, rejectReservation, setStock,
+  type Medicine, type PharmacyRequest, type ReservationDetail, type StockLine,
 } from '@/data/api';
-import { hhmm, timeAgo } from '@/lib/format';
+import { attempt, type Failure } from '@/lib/errors';
+import { shortName } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
-import { call, directions } from '@/lib/native';
 import { useQuery } from '@/lib/useApi';
-import { radius, sys, touch, type, useColors } from '@/theme';
+import { radius, touch, type, useColors } from '@/theme';
 
-export function PharmacyActions({ pharmacy }: { pharmacy: Pharmacy }) {
-  const c = useColors();
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 4 }}>
-      <Button label="Telefono" small variant="ghost" style={{ flexGrow: 1 }}
-        onPress={() => call(pharmacy.phone)}
-        icon={<Icon ios="phone.fill" md="call" size={18} color={c.ink} />} />
-      <Button label="Udhëzime" small variant="ghost" style={{ flexGrow: 1 }}
-        onPress={() => directions(pharmacy.name, pharmacy.address)}
-        icon={<Icon ios="map.fill" md="map" size={18} color={c.ink} />} />
-    </View>
-  );
-}
-
-type Receipt = { id: number; name: string; added: number; total: number };
-type StockChange = { mode: 'step' | 'set' | 'add'; amount: number };
-type StockResult = { announce?: () => void } | { error: string };
-type StockBurst = { medId: string; before?: number; after?: number; revision: number; undone: boolean };
-const stockError = "Sasia s'u ruajt. Kontrollo stokun dhe provo përsëri.";
-
-export const requestKey = (id: string) => 'pharmacy-request:' + id;
-export const reservationKey = (id: string) => 'pharmacy-reservation:' + id;
-export const byOldest = (a: { createdAt: number }, b: { createdAt: number }) => a.createdAt - b.createdAt;
-export const byExpiry = (a: ReservationDetail, b: ReservationDetail) =>
-  (a.expiresAt ?? Infinity) - (b.expiresAt ?? Infinity) || byOldest(a, b);
-
+/** A pushed screen or a sheet closes; opened from a link there is nothing under it, so it goes to its tab. */
 export function closePharmacyScreen(fallback: '/pharmacy' | '/pharmacy/stock' | '/pharmacy/reservations') {
   if (router.canGoBack()) router.back();
   else router.replace(fallback);
 }
+
+export const medicineTitle = (m: Medicine) => together(`${m.name} ${m.strength}`.trim());
+export const boxes = (n: number) => `${n} kuti`;
+
+type Saved = { ok: true } | { ok: false; message: string; code?: Failure['code'] };
+/** Why something was not saved. `gone`: it left the list meanwhile, so nothing on the screen can say it. */
+type Refused = { message: string; gone?: boolean };
+/** The answer was lost, so the change may be saved. `qty` is what the server has since, missing until it could be read. */
+export type StockUnsure = { before?: number; qty?: number };
+type StockSaved = { ok: true; qty: number } | { ok: false; message: string; unsure?: StockUnsure };
+const isLost = ({ code }: Failure) => code === 'network' || code === 'unknown';
+/** Taps on − and + that belong together: one write, one line in the history. */
+type StepBurst = { line: StockLine; delta: number; timer: ReturnType<typeof setTimeout> };
+
+/** How long − and + wait for the next tap before the change is written. */
+const STEP_MS = 700;
 
 const PharmacyContext = createContext<ReturnType<typeof usePharmacyState> | null>(null);
 
@@ -68,233 +63,351 @@ function usePharmacyState() {
   const requests = useQuery(() => listPharmacyRequests(phId), [phId]);
   const reservations = useQuery(() => listPharmacyReservations(phId), [phId]);
   const stock = useQuery(() => getStock(phId), [phId]);
-  const [receipts, setReceipts] = useState<Receipt[]>([]);
-  const nextReceipt = useRef(0);
-  const work = useRef<Promise<unknown>>(Promise.resolve());
-  const stockBurst = useRef<StockBurst | null>(null);
-  const lifecycle = useRef<AbortController | null>(null);
+  /** What is being written now, by key. */
+  const [saving, setSaving] = useState<ReadonlySet<string>>(() => new Set());
+  /** What was not saved and why, by key. It stays until the next try. */
+  const [problems, setProblems] = useState<Readonly<Record<string, string>>>({});
+  /** The quantity shown while − and + are still being written, by medicine. */
+  const [drafts, setDrafts] = useState<Readonly<Record<string, number>>>({});
+  const jobs = useRef(new Map<string, Promise<unknown>>());
+  const bursts = useRef(new Map<string, StepBurst>());
+  const shown = useRef(new Map<string, number>());
+  /**
+   * Medicines whose last change got no answer, and whose quantity could not be read since; the value is the quantity
+   * from before. Boxes are added to what the server has, so nothing more is added until it is read.
+   */
+  const unread = useRef(new Map<string, number | undefined>());
+  const learned = useRef(new Map<string, Medicine>());
+  const latestStock = useRef(stock.data);
+  useEffect(() => { latestStock.current = stock.data; }, [stock.data]);
+  const mounted = useRef(true);
+  const path = usePathname();
+  const at = useRef(path);
+  useEffect(() => { at.current = path; }, [path]);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    lifecycle.current = controller;
-    return () => controller.abort();
-  }, []);
+  function setProblem(key: string, message?: string) {
+    setProblems(({ [key]: _old, ...rest }) => (message ? { ...rest, [key]: message } : rest));
+  }
 
-  // Serialize writes so quick deltas, undo, and reservations changing held stock see the previous result.
-  function enqueue<T>(action: () => Promise<T>) {
-    const job = work.current.then(action);
-    work.current = job.catch(() => {});
+  /** Writes to the same thing go one after the other, everything else side by side. */
+  function track<T>(key: string, write: () => Promise<T>): Promise<T> {
+    const job = (jobs.current.get(key) ?? Promise.resolve()).then(write);
+    const settled = job.then(() => undefined, () => undefined);
+    jobs.current.set(key, settled);
+    setSaving(new Set(jobs.current.keys()));
+    void settled.then(() => {
+      if (jobs.current.get(key) !== settled) return;
+      jobs.current.delete(key);
+      setSaving(new Set(jobs.current.keys()));
+    });
     return job;
   }
 
-  async function finishWork() {
-    flushToasts();
-    await work.current;
-    flushToasts();
+  /** The list is read again before the item is let go, so it never flashes back in its old state. */
+  async function reread(refresh: () => Promise<void>) {
+    if (mounted.current) await refresh();
   }
 
-  async function refreshWhileMounted(refresh: () => Promise<void>) {
-    const signal = lifecycle.current?.signal;
-    if (!signal || signal.aborted) return;
-    await new Promise<void>((resolve, reject) => {
-      const done = () => {
-        signal.removeEventListener('abort', done);
-        resolve();
-      };
-      signal.addEventListener('abort', done, { once: true });
-      void refresh().then(done, (error: unknown) => {
-        signal.removeEventListener('abort', done);
-        reject(error);
-      });
+  function fail(key: string, message: string): { ok: false; message: string } {
+    haptic.error();
+    setProblem(key, message);
+    return { ok: false, message };
+  }
+
+  /** The reason stands beside what was not saved. A message is only for a person who has left that screen meanwhile. */
+  const seenIn = (...paths: string[]) => paths.includes(at.current);
+
+  // ---------- questions and reservations ----------
+
+  /** `write` says what went wrong, or nothing. The answer is the sentence that still has to be shown as a message. */
+  function decide(key: string, name: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>): Promise<{ ok: true } | { ok: false; tell?: string }> {
+    setProblem(key);
+    return track(key, async () => {
+      const refused = await write();
+      await reread(refresh);
+      if (!refused) return { ok: true };
+      fail(key, refused.message);
+      const beside = !refused.gone && seenIn('/pharmacy', ...(refresh === reservations.refresh ? ['/pharmacy/reservations'] : []));
+      return { ok: false, tell: beside ? undefined : `${name}: ${refused.gone ? '' : 'nuk u ruajt. '}${refused.message}` };
     });
   }
 
-  function defer(key: string, message: string, write: () => Promise<string>, refresh: () => Promise<void>, retry: string) {
+  async function now(key: string, name: string, done: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>) {
+    if (jobs.current.has(key)) return;
+    const result = await decide(key, name, write, refresh);
+    if (result.ok) {
+      haptic.success();
+      showToast({ message: done });
+    } else if (result.tell) showToast({ message: result.tell, duration: 8000 });
+  }
+
+  /** A refusal can be taken back for five seconds: a box is easily refused by mistake, and the patient is told at once. */
+  function later(key: string, name: string, message: string, write: () => Promise<Refused | undefined>, refresh: () => Promise<void>) {
+    haptic.warning();
+    setProblem(key);
     showToast({
       message,
       pendingKeys: [key],
-      commit: () => {
-        return enqueue(async () => {
-          try {
-            const result = await write();
-            if (result === 'ok') {
-              await refreshWhileMounted(refresh);
-              return;
-            }
-            haptic.error();
-            if (result === 'no-stock') {
-              return "Konfirmimi dështoi. Kontrollo raftin dhe ndrysho stokun.";
-            }
-            return retry;
-          } catch {
-            haptic.error();
-            return retry;
-          }
-        });
+      commit: async () => {
+        const result = await decide(key, name, write, refresh);
+        return result.ok ? undefined : result.tell;
       },
     });
-    stockBurst.current = null;
   }
 
-  function answer(request: PharmacyRequest, answer: 'has' | 'no') {
-    if (answer === 'has') haptic.success();
-    else haptic.tick();
-    defer(requestKey(request.id), request.medicine.name + ': ' + (answer === 'has' ? 'E kemi' : 'Nuk e kemi'),
-      () => answerRequest(request.id, phId, answer), requests.refresh,
-      "Përgjigjja s'u dërgua. Rifresko kërkesat dhe provo përsëri.");
+  const why = (failure: Failure, gone: string): Refused => (failure.code === 'not-allowed' ? { message: gone, gone: true } : { message: failure.message });
+
+  function answer(request: PharmacyRequest, reply: 'has' | 'no') {
+    const key = requestKey(request.id);
+    const name = medicineTitle(request.medicine);
+    // "E kemi" put a box in stock that somebody else may have reserved. Without it their reservation is refused too.
+    const waiting = reply === 'no' && request.myAnswer === 'has'
+      ? (reservations.data ?? []).filter((r) => r.medId === request.medicine.id && r.status === 'pending') : [];
+    const names = (list: ReservationDetail[]) => list.map((r) => shortName(r.patientName)).join(', ');
+    const write = async () => {
+      const result = await attempt(() => answerRequest(request.id, phId, reply));
+      if (!result.ok) return why(result, 'Kjo pyetje është mbyllur ndërkohë.');
+      if (!waiting.length) return;
+      const latest = await attempt(() => listPharmacyReservations(phId));
+      const refused = latest.ok ? waiting.filter(({ id }) => latest.value.some((r) => r.id === id && r.status === 'rejected')) : [];
+      if (refused.length) showToast({ message: `${names(refused)} u njoftua që nuk e keni ${name}. Rezervimi u refuzua.`, duration: 8000 });
+    };
+    if (reply === 'has') void now(key, name, `${shortName(request.patientName)} u njoftua që e keni ${name}`, write, requests.refresh);
+    else later(key, name, `Nuk e kemi ${name}${waiting.length ? `. Mund të refuzohet edhe rezervimi që pret: ${names(waiting)}` : ''}`, write, requests.refresh);
   }
 
-  /** `code` is the pickup code the pharmacist typed: a handover needs it, the other changes don't. */
-  function changeReservation(r: ReservationDetail, action: 'confirm' | 'reject' | 'cancel' | 'handover', code?: string) {
-    if (action === 'handover' && !code) {
-      showToast({ message: 'Shkruaj kodin e pacientit që ta dorëzosh.' });
+  function confirm(r: ReservationDetail) {
+    void now(reservationKey(r.id), medicineTitle(r.medicine), `${medicineTitle(r.medicine)} po mbahet për ${shortName(r.patientName)}`, async () => {
+      const result = await attempt(() => confirmReservation(r.id));
+      if (!result.ok) return why(result, 'Ky rezervim nuk mund të konfirmohet.');
+      if (result.value === 'no-stock') return { message: 'Asnjë kuti e lirë në sistem. Shiko raftin dhe ndrysho stokun.' };
+      if (result.value === 'not-pending') return { message: 'Ky rezervim nuk pret më: u anulua ose i kaloi koha.', gone: true };
+    }, reservations.refresh);
+  }
+
+  /** Refuses a new reservation, or cancels one that is already held. */
+  function refuse(r: ReservationDetail) {
+    const held = r.status === 'confirmed';
+    later(reservationKey(r.id), medicineTitle(r.medicine), `${medicineTitle(r.medicine)}: rezervimi u ${held ? 'anulua' : 'refuzua'}`, async () => {
+      const result = await attempt(() => (held ? cancelReservation(r.id, 'pharmacy') : rejectReservation(r.id)));
+      return result.ok ? undefined : why(result, 'Ky rezervim është mbyllur ndërkohë.');
+    }, reservations.refresh);
+  }
+
+  /** `code` is the four digits from the patient, or the token from the QR. */
+  function handOver(r: ReservationDetail, code: string): Promise<Saved> {
+    return track(reservationKey(r.id), async () => {
+      const result = await attempt(() => handOverReservation(r.id, code));
+      let message = result.ok ? undefined : result.message;
+      if (!result.ok && isLost(result)) {
+        // The answer was lost, not always the handover: never let the same box be given twice.
+        const latest = await getReservation(r.id).catch(() => null);
+        if (latest?.status === 'picked') message = undefined;
+      } else if (!result.ok && result.code === 'not-allowed') {
+        message = 'Kodi nuk përputhet. Kërkoja pacientit përsëri.';
+      }
+      if (message) {
+        haptic.error();
+        return { ok: false, message, code: result.ok ? undefined : result.code };
+      }
+      setProblem(reservationKey(r.id));
+      haptic.success();
+      await Promise.all([reread(reservations.refresh), reread(stock.refresh)]);
+      return { ok: true };
+    });
+  }
+
+  // ---------- stock ----------
+
+  /** Keeps `drafts` in step with `shown`, which the next tap reads even before the screen is drawn again. */
+  function show(medId: string, qty?: number) {
+    if (qty === undefined) shown.current.delete(medId);
+    else shown.current.set(medId, qty);
+    setDrafts(Object.fromEntries(shown.current));
+  }
+
+  /** What the server has now, or undefined when it can't be asked. */
+  async function readQty(medId: string): Promise<number | undefined> {
+    try {
+      return (await getStock(phId)).find((line) => line.medicine.id === medId)?.qty ?? 0;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** After a lost answer: reads the quantity, so that the person sees it before trying again. */
+  async function afterLost(medId: string, before: number | undefined) {
+    const qty = await readQty(medId);
+    if (qty === undefined) unread.current.set(medId, before);
+    else unread.current.delete(medId);
+    return { ok: false as const, message: stockUnsure(before, qty), unsure: { before, qty } };
+  }
+
+  /** Asks again for the quantity that could not be read after a lost answer. */
+  function checkStock(medicine: Medicine): Promise<StockSaved> {
+    return track(stockKey(medicine.id), async () => {
+      const result = await afterLost(medicine.id, unread.current.get(medicine.id));
+      await reread(stock.refresh);
+      return result;
+    });
+  }
+
+  /** − or +. It is shown at once and added to what the server has, so two people never overwrite each other. */
+  function stepStock(line: StockLine, delta: number) {
+    const { id } = line.medicine;
+    const before = shown.current.get(id) ?? line.qty;
+    if (before + delta < line.held) return;
+    if (unread.current.has(id)) {
+      void checkStock(line.medicine).then((result) => { if (!result.ok) fail(stockKey(id), result.message); });
       return;
     }
-    const [write, result, retry] = ({
-      confirm: [() => confirmReservation(r.id), 'u konfirmua', "Rezervimi s'u konfirmua. Rifresko listën dhe provo përsëri."],
-      reject: [() => rejectReservation(r.id), 'u refuzua', "Rezervimi s'u refuzua. Rifresko listën dhe provo përsëri."],
-      cancel: [() => cancelReservation(r.id, 'pharmacy'), 'u anulua', "Rezervimi s'u anulua. Rifresko listën dhe provo përsëri."],
-      handover: [
-        () => handOverReservation(r.id, code ?? ''),
-        'u dorëzua',
-        "Nuk u dorëzua: kodi nuk përputhet ose rezervimi nuk është më i vlefshëm. Kontrollo kodin dhe provo sërish.",
-      ],
-    } as const)[action];
-    if (action === 'reject' || action === 'cancel') haptic.warning();
-    else haptic.success();
-    defer(reservationKey(r.id), r.medicine.name + ' ' + result, write, reservations.refresh, retry);
+    const burst = bursts.current.get(id);
+    if (burst) clearTimeout(burst.timer);
+    setProblem(stockKey(id));
+    show(id, before + delta);
+    bursts.current.set(id, { line, delta: (burst?.delta ?? 0) + delta, timer: setTimeout(() => void writeSteps(id), STEP_MS) });
   }
 
-  function changeStock(line: StockLine, { mode, amount }: StockChange): Promise<StockResult> {
-    const { id, name } = line.medicine;
-    const previous = stockBurst.current;
-    const batch = mode === 'step' && previous?.medId === id && !previous.undone
-      ? previous : { medId: id, revision: 0, undone: false };
-    stockBurst.current = batch;
-
-    return enqueue(async () => {
-      try {
-        const current = (await getStock(phId, name)).find(({ medicine }) => medicine.id === id);
-        if (!current) return { error: stockError };
-        const before = current.qty;
-        const next = mode === 'set' ? amount : before + amount;
-        if (next < current.held) return { error: current.held ? heldMinimum(current.held) : 'Ky bar është pa stok.' };
-        if (next === before) return {};
-        const after = await setStock(phId, id, next, user.name);
-        await refreshWhileMounted(stock.refresh);
-        if (after !== next) return { error: "Sasia e mbajtur ndryshoi. Kontrollo stokun dhe provo përsëri." };
-        haptic.light();
-        // A write outside this batch breaks the link to the original quantity.
-        if (batch.before === undefined || batch.after !== before) batch.before = before;
-        batch.after = after;
-
-        const announce = () => {
-          if (batch.undone || lifecycle.current?.signal.aborted) return;
-          const revision = ++batch.revision;
-          if (!stockBurst.current) stockBurst.current = batch;
-          const receiptId = ++nextReceipt.current;
-          if (mode === 'add') {
-            setReceipts((rows) => [...rows, { id: receiptId, name, added: after - before, total: after }]);
-          }
-          showToast({
-            message: name + ': ' + batch.before + ' → ' + after,
-            commit: () => {
-              if (stockBurst.current === batch && batch.revision === revision) stockBurst.current = null;
-            },
-            undo: () => {
-              batch.undone = true;
-              if (stockBurst.current === batch) stockBurst.current = null;
-              return enqueue(async () => {
-                try {
-                  const { before, after } = batch;
-                  if (before === undefined || after === undefined) return;
-                  const latest = (await getStock(phId, name)).find(({ medicine }) => medicine.id === id);
-                  if (!latest || latest.qty !== after || latest.held > before) {
-                    return "Stoku ndryshoi ndërkohë. Kontrollo sasinë te Stoku.";
-                  }
-                  const restored = await setStock(phId, id, before, user.name);
-                  await refreshWhileMounted(stock.refresh);
-                  if (restored !== before) return "Sasia s'u rikthye. Kontrollo kutitë e mbajtura te Stoku.";
-                  if (mode === 'add') setReceipts((rows) => rows.filter((row) => row.id !== receiptId));
-                  haptic.light();
-                } catch {
-                  return "Sasia s'u rikthye. Kontrollo stokun dhe provo përsëri.";
-                }
-              });
-            },
-          });
-        };
-        if (mode !== 'step') return { announce };
-        announce();
-        return {};
-      } catch {
-        return { error: stockError };
+  async function writeSteps(id: string) {
+    const burst = bursts.current.get(id);
+    if (!burst) return;
+    clearTimeout(burst.timer);
+    bursts.current.delete(id);
+    const { delta, line: { medicine } } = burst;
+    if (!delta) {
+      show(id);
+      return;
+    }
+    const expected = shown.current.get(id);
+    const key = stockKey(id);
+    await track(key, async () => {
+      // The change before this one got no answer, and the quantity is still not known.
+      const blocked = unread.current.has(id);
+      const result = blocked ? undefined : await attempt(() => adjustStock(phId, id, delta, user.name));
+      const lost = !result ? await afterLost(id, unread.current.get(id))
+        : !result.ok && isLost(result) ? await afterLost(id, expected === undefined ? undefined : expected - delta) : undefined;
+      await reread(stock.refresh);
+      // More taps came meanwhile: their number stays on the screen until they are written too.
+      if (!bursts.current.has(id)) show(id);
+      // The quantity the person asked for is there: only the answer was lost.
+      if (lost && !blocked && lost.unsure.qty === expected) return;
+      if (lost || !result?.ok) {
+        const message = lost?.message
+          ?? `${delta > 0 ? 'Shtimi' : 'Ulja'} prej ${boxes(Math.abs(delta))} nuk u ruajt. ${result?.ok === false ? result.message : ''}`;
+        fail(key, message);
+        if (!seenIn('/pharmacy/stock')) showToast({ message: `${medicineTitle(medicine)}: ${message}`, duration: 8000 });
+      } else if (typeof result.value === 'number' && !bursts.current.has(id) && result.value !== expected) {
+        showToast({ message: `${medicineTitle(medicine)}: stoku ndryshoi ndërkohë, tani ${boxes(result.value)}` });
       }
     });
   }
 
-  return { phId, requests, reservations, stock, answer, changeReservation, changeStock, finishWork, receipts, setReceipts };
-}
+  /** `expected` is the quantity to end with. Without it boxes are added, so a lost answer is never simply tried again. */
+  function writeStock(medicine: Medicine, write: () => Promise<number>, expected?: number): Promise<StockSaved> {
+    const key = stockKey(medicine.id);
+    setProblem(key);
+    // Taps that still wait belong to the quantity from before.
+    void writeSteps(medicine.id);
+    return track(key, async () => {
+      const before = latestStock.current && (latestStock.current.find((line) => line.medicine.id === medicine.id)?.qty ?? 0);
+      const blocked = expected === undefined && unread.current.has(medicine.id);
+      const result = blocked ? undefined : await attempt(write);
+      if (!result || (!result.ok && isLost(result))) {
+        const lost = await afterLost(medicine.id, blocked ? unread.current.get(medicine.id) : before);
+        await reread(stock.refresh);
+        // A counted quantity that is there now was saved: only the answer was lost.
+        if (expected !== undefined && lost.unsure.qty === expected) {
+          haptic.success();
+          return { ok: true, qty: expected };
+        }
+        haptic.error();
+        return lost;
+      }
+      if (result.ok) unread.current.delete(medicine.id);
+      await reread(stock.refresh);
+      if (!result.ok) {
+        haptic.error();
+        return { ok: false, message: `Nuk u ruajt. ${result.message}` };
+      }
+      const qty = Number(result.value);
+      if (expected !== undefined && qty !== expected) {
+        haptic.error();
+        return { ok: false, message: `Rezervimet mbajnë ${boxes(qty)}, prandaj stoku mbeti ${qty}.` };
+      }
+      haptic.success();
+      return { ok: true, qty };
+    });
+  }
 
-export const heldMinimum = (n: number) =>
-  "S'mund të jetë nën " + n + ': ' + (n === 1 ? 'është mbajtur për rezervim.' : 'janë të mbajtura për rezervime.');
+  /** The number counted on the shelf. */
+  const countStock = (medicine: Medicine, qty: number) => writeStock(medicine, () => setStock(phId, medicine.id, qty, user.name), qty);
+  /** Boxes that arrived, on top of what is there by now. A negative number takes a wrong one back. */
+  const receiveStock = (medicine: Medicine, amount: number) =>
+    writeStock(medicine, () => adjustStock(phId, medicine.id, amount, user.name));
 
-export function PharmacyLabel({ children, stripe }: { children: ReactNode; stripe: string }) {
-  return (
-    <Card style={{ padding: 0, gap: 0, borderRadius: radius.label, borderCurve: 'continuous', flexDirection: 'row' }}>
-      <View aria-hidden style={{ width: 8, backgroundColor: stripe, borderTopLeftRadius: radius.label - 1, borderBottomLeftRadius: radius.label - 1 }} />
-      <View style={{ flex: 1, minWidth: 0, padding: 14, gap: 4 }}>{children}</View>
-    </Card>
-  );
-}
+  /** Throws when the server can't be asked. */
+  async function findBarcode(barcode: string): Promise<Medicine | null> {
+    return learned.current.get(barcode) ?? findMedicineByBarcode(barcode);
+  }
 
-export function PharmacyMedicine({ children }: { children: ReactNode }) {
-  const c = useColors();
-  return <Text maxFontSizeMultiplier={1.4} style={[type.medName, { color: c.ink, flexShrink: 1 }]}>{children}</Text>;
-}
+  /** Only on this phone and until the app is closed: the catalogue is shared, so there only the admin adds a barcode. */
+  function learnBarcode(medicine: Medicine, barcode: string) {
+    learned.current.set(barcode, medicine);
+  }
 
-export function PharmacyReservationCard({ reservation: r, now, manage = false }: {
-  reservation: ReservationDetail; now: number; manage?: boolean;
-}) {
-  const c = useColors();
-  const { changeReservation } = usePharmacyWork();
-  const pendingKeys = usePendingKeys();
-  const awaiting = r.status === 'pending';
-  const missingStock = awaiting && r.freeUnits === 0;
-  const expiry = r.expiresAt;
-  const expiring = expiry !== undefined && expiry - now < 15 * 60_000;
-  const primary = awaiting ? (missingStock ? 'Ndrysho stokun' : 'Konfirmo dhe mbaje') : 'Dorëzo';
-  const run = () => {
-    if (pendingKeys.has(reservationKey(r.id))) return;
-    if (!awaiting) router.push({ pathname: '/pharmacy/handover', params: { id: r.id } });
-    else if (missingStock) router.push({ pathname: '/pharmacy/stock-keypad', params: { medId: r.medId } });
-    else changeReservation(r, 'confirm');
+  // ---------- leaving ----------
+
+  function writeAllSteps() {
+    for (const id of [...bursts.current.keys()]) void writeSteps(id);
+  }
+
+  /** Before signing out: everything that waits is written while the person is still signed in. */
+  async function finishWork() {
+    flushToasts();
+    writeAllSteps();
+    while (jobs.current.size) await Promise.all(jobs.current.values());
+  }
+
+  const leave = useRef(writeAllSteps);
+  useEffect(() => { leave.current = writeAllSteps; });
+  useEffect(() => {
+    mounted.current = true;
+    const state = AppState.addEventListener('change', (next) => { if (next !== 'active') leave.current(); });
+    return () => {
+      state.remove();
+      leave.current();
+      mounted.current = false;
+    };
+  }, []);
+
+  return {
+    phId, requests, reservations, stock, saving, problems, drafts, answer, confirm, refuse, handOver, stepStock, countStock,
+    receiveStock, checkStock, findBarcode, learnBarcode, finishWork,
   };
+}
 
-  const label = (
-    <PharmacyLabel stripe={c.green}>
-      <PharmacyMedicine>{r.medicine.name} {r.medicine.strength}</PharmacyMedicine>
-      <Muted>{r.patientName}{awaiting ? ' · ' + timeAgo(r.createdAt) + ' · ' + (r.forWhom === 'self' ? 'për vete' : 'për dikë tjetër') : ''}</Muted>
-      {expiry !== undefined && <Muted style={expiring ? { color: c.red } : undefined}>Mbahet deri {hhmm(expiry)}{expiring ? ' · Skadon së shpejti' : ''}</Muted>}
-      {missingStock && <Muted style={{ color: c.red }}>Asnjë kuti e lirë në sistem. Shiko raftin dhe ndrysho stokun.</Muted>}
-      <Button label={primary} onPress={run} variant={missingStock ? 'ghost' : 'green'} style={{ marginTop: 8 }} />
-      {manage && (
-        <Pressable accessibilityRole="button" onPress={() => changeReservation(r, awaiting ? 'reject' : 'cancel')}
-          style={styles.destructive}>
-          <Text maxFontSizeMultiplier={1.4} style={[type.body, { color: c.red, ...sys.bold, textAlign: 'center' }]}>
-            {awaiting ? 'Refuzo' : 'Anulo rezervimin'}
-          </Text>
-        </Pressable>
-      )}
-    </PharmacyLabel>
-  );
+/** The pharmacy's own line for a medicine, or an empty one when it is not in its list yet. */
+export function useStockLine(medicine: Medicine | undefined): StockLine | undefined {
+  const { stock, drafts } = usePharmacyWork();
+  return useMemo(() => {
+    if (!medicine) return undefined;
+    const line = stock.data?.find((own) => own.medicine.id === medicine.id) ?? { medicine, qty: 0, held: 0, demand: 0 };
+    return { ...line, qty: drafts[medicine.id] ?? line.qty };
+  }, [drafts, medicine, stock.data]);
+}
 
+/** The medicine at the top of a sheet or a step: the drawing of its form, the name, and the form in words. */
+export function PharmacyMedicine({ medicine, note }: { medicine: Medicine; note?: string }) {
+  const c = useColors();
   return (
-    <Collapse collapsed={pendingKeys.has(reservationKey(r.id))}>
-      {manage && !missingStock
-        ? <SwipeRow label={awaiting ? 'Konfirmo' : 'Dorëzo'} color={c.green} onAction={run}>{label}</SwipeRow>
-        : label}
-    </Collapse>
+    <View style={styles.medicine}>
+      <FormIcon form={medicine.form} size={56} />
+      <View style={styles.words}>
+        <Text accessibilityRole="header" style={[type.section, { color: c.ink }]}>{medicineTitle(medicine)}</Text>
+        <Meta>{formLabel(medicine.form)}</Meta>
+        {note ? <Meta>{note}</Meta> : null}
+      </View>
+    </View>
   );
 }
 
@@ -312,6 +425,7 @@ function KeypadKey({ label, onActivate, disabled }: { label: string; onActivate:
       disabled={disabled}
       onPressIn={() => {
         touched.current = true;
+        haptic.tick();
         onActivate();
       }}
       onPress={() => {
@@ -322,8 +436,8 @@ function KeypadKey({ label, onActivate, disabled }: { label: string; onActivate:
         // Released outside the key: the next press starts clean.
         setTimeout(() => { touched.current = false; }, 0);
       }}
-      style={({ pressed }) => [styles.key, { backgroundColor: pressed ? c.line : c.card2, borderColor: c.line }]}>
-      <Text maxFontSizeMultiplier={1.4} style={[label === 'Fshij' ? type.body : type.bigNumber, { color: c.ink }]}>{label}</Text>
+      style={({ pressed }) => [styles.key, { backgroundColor: pressed ? c.hairline : c.raised }]}>
+      <Text maxFontSizeMultiplier={1.3} style={[label === 'Fshij' ? type.buttonSmall : styles.digit, { color: c.ink }]}>{label}</Text>
     </Pressable>
   );
 }
@@ -334,9 +448,9 @@ export function PharmacyKeypad({ onDigit, onDelete, disabled }: {
 }) {
   const rows = [['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['', '0', 'Fshij']];
   return (
-    <View style={{ gap: 8 }}>
+    <View style={styles.keypad}>
       {rows.map((row) => (
-        <View key={row.join()} style={{ flexDirection: 'row', gap: 8 }}>
+        <View key={row.join()} style={styles.keyRow}>
           {row.map((key) => key ? (
             <KeypadKey key={key} label={key} disabled={disabled}
               onActivate={() => (key === 'Fshij' ? onDelete() : onDigit(key))} />
@@ -347,14 +461,12 @@ export function PharmacyKeypad({ onDigit, onDelete, disabled }: {
   );
 }
 
-export function ChangePill({ change }: { change: number }) {
-  const c = useColors();
-  return <Pill label={change < 0 ? '−' + Math.abs(change) : '+' + change}
-    color={change < 0 ? c.red : c.greenText} bg={change < 0 ? c.redSoft : c.greenSoft} />;
-}
-
 const styles = StyleSheet.create({
-  destructive: { minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', marginTop: 4 },
-  keySpace: { flex: 1, minWidth: touch.min, minHeight: touch.primary },
-  key: { flex: 1, minWidth: touch.min, minHeight: touch.primary, borderWidth: 1, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center', paddingVertical: 3 },
+  medicine: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  words: { flex: 1, gap: 1 },
+  keypad: { gap: 8 },
+  keyRow: { flexDirection: 'row', gap: 8 },
+  keySpace: { flex: 1, minHeight: touch.button },
+  key: { flex: 1, minHeight: touch.button, borderRadius: radius.control, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
+  digit: { ...type.number, fontSize: 24, lineHeight: 30 },
 });

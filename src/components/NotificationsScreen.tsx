@@ -1,36 +1,42 @@
+// The notifications list of every role: by day, the unread ones marked by a dot and the words "E re" (never by colour
+// alone), and a tap opens the screen the notification is about.
 import { router, Stack, type Href } from 'expo-router';
 import { useRef, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useUser } from '@/auth/AuthContext';
-import { Button, Card, Empty, ErrorState, Icon, Muted, Notice, Pill, Screen, SectionTitle, Skeleton } from '@/components/ui';
+import { HeaderBack } from '@/components/nav';
+import {
+  Button, EmptyState, ErrorState, Group, LoadingRows, Notice, OfflineNote, Row, Screen, Section, StatusText,
+} from '@/components/ui';
 import {
   listNotifications, markAllNotificationsRead, markNotificationRead, recipientOf, startOfDay,
   type AppNotification, type User,
 } from '@/data/api';
-import { timeAgo } from '@/lib/format';
+import { dayLabel, hhmm } from '@/lib/format';
 import { haptic } from '@/lib/haptics';
 import { useQuery } from '@/lib/useApi';
+import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { makeStyles, space, sys, type, useColors } from '@/theme';
+import { useColors } from '@/theme';
 
-const destinations = {
-  patient: { home: '/patient', label: 'Kërko një bar', text: 'Njoftimet për barnat që kërkon, rezervimet dhe terminet shfaqen këtu.' },
-  pharmacy: { home: '/pharmacy', label: 'Shiko kërkesat', text: 'Kërkesat e reja dhe ndryshimet në rezervime shfaqen këtu.' },
-  doctor: { home: '/doctor', label: 'Shiko terminet', text: 'Kur caktohet ose anulohet një termin, e shikon këtu.' },
-  admin: { home: '/admin', label: 'Shiko verifikimet', text: 'Kur ka një kërkesë për verifikim, e shikon këtu.' },
-} as const;
+const EMPTY_TEXT = {
+  patient: 'Njoftimet për rezervimet, kërkesat dhe terminet shfaqen këtu.',
+  pharmacy: 'Kërkesat e reja dhe ndryshimet në rezervime shfaqen këtu.',
+  doctor: 'Terminet e reja dhe të anuluara shfaqen këtu.',
+  admin: 'Kërkesat e reja për verifikim shfaqen këtu.',
+};
 
 export function NotificationsHeader({ role }: { role: User['role'] }) {
   const back = () => {
     if (router.canGoBack()) router.back();
-    else router.replace(destinations[role].home);
+    else router.replace(`/${role}`);
   };
   return <Stack.Screen options={{
-    headerTitle: 'Njoftimet',
+    headerShown: true,
+    title: 'Njoftimet',
     headerBackVisible: false,
-    headerLeft: () => <Button label="Kthehu" small variant="link" onPress={back}
-      icon={<Icon ios="arrow.left" md="arrow_back" size={20} />} />,
+    headerLeft: () => <HeaderBack accessibilityLabel="Kthehu" onPress={back} />,
   }} />;
 }
 
@@ -39,102 +45,108 @@ export default function NotificationsScreen() {
   return <NotificationsList key={recipientOf(user)} user={user} />;
 }
 
+/** "Sot", "Dje", then the day itself. */
+function dayTitle(day: number, today: number) {
+  const ago = Math.round((today - day) / 86_400_000);
+  return ago === 0 ? 'Sot' : ago === 1 ? 'Dje' : dayLabel(day);
+}
+
+function byDay(list: AppNotification[], today: number) {
+  const days: { day: number; title: string; rows: AppNotification[] }[] = [];
+  for (const n of [...list].sort((a, b) => b.at - a.at)) {
+    const day = startOfDay(n.at);
+    const last = days[days.length - 1];
+    if (last?.day === day) last.rows.push(n);
+    else days.push({ day, title: dayTitle(day, today), rows: [n] });
+  }
+  return days;
+}
+
 function NotificationsList({ user }: { user: User }) {
   const c = useColors();
-  const st = useStyles();
   const who = recipientOf(user);
+  const today = startOfDay(useNow());
   const { data, error, refresh } = useQuery(() => listNotifications(who), [who]);
   const { refreshing, onRefresh } = useRefresh(refresh);
-  const inFlight = useRef(false);
-  const [marking, setMarking] = useState(false);
+  const marking = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const list = data ?? [];
-  const unread = list.some((n) => !n.read);
-  const today = startOfDay();
-  const todays = list.filter((n) => n.at >= today);
-  const earlier = list.filter((n) => n.at < today);
-  const destination = destinations[user.role];
+  // A notification only opens the person's own area.
+  const routeOf = (n: AppNotification) =>
+    n.route?.split(/[/?#]/)[1] === user.role ? (n.route as Href) : undefined;
 
-  const mark = async (notification?: AppNotification) => {
-    if (inFlight.current) return;
-    haptic.tick();
-    if (notification?.read) {
-      if (notification.route) router.push(notification.route as Href);
-      return;
-    }
-    inFlight.current = true;
-    setMarking(true);
+  const write = async (work: () => Promise<unknown>) => {
     setFailed(false);
     try {
-      if (notification) {
-        if (await markNotificationRead(notification.id) !== 'ok') {
-          setFailed(true);
-          return;
-        }
-        if (notification.route) router.push(notification.route as Href);
-      } else {
-        await markAllNotificationsRead(who);
-      }
-      await refresh();
+      const result = await work();
+      if (typeof result === 'string' && result !== 'ok') setFailed(true);
     } catch {
       setFailed(true);
-    } finally {
-      inFlight.current = false;
-      setMarking(false);
     }
   };
 
-  const row = (n: AppNotification) => (
-    <Card key={n.id} onPress={!n.read || n.route ? () => void mark(n) : undefined}
-      accessibilityLabel={`${n.read ? '' : 'E re. '}${n.title}. ${n.body}`}>
-      <View style={st.titleRow}>
-        <Text style={st.title} maxFontSizeMultiplier={1.4}>{n.title}</Text>
-        {!n.read ? (
-          <View style={st.unread}>
-            <View aria-hidden style={st.dot} />
-            <Pill label="E re" color={c.greenText} bg={c.greenSoft} />
-          </View>
-        ) : null}
-      </View>
-      <Text style={st.body}>{n.body}</Text>
-      <Muted>{timeAgo(n.at)}</Muted>
-    </Card>
-  );
+  const open = (n: AppNotification) => {
+    haptic.tick();
+    if (!n.read) void write(() => markNotificationRead(n.id));
+    const route = routeOf(n);
+    if (route) router.push(route);
+  };
+
+  const readAll = async () => {
+    if (marking.current) return;
+    marking.current = true;
+    setBusy(true);
+    haptic.light();
+    await write(() => markAllNotificationsRead(who));
+    await refresh();
+    marking.current = false;
+    setBusy(false);
+  };
+
+  const unread = data?.some((n) => !n.read);
 
   return (
     <>
       <NotificationsHeader role={user.role} />
       <Screen refreshing={refreshing} onRefresh={onRefresh}>
-        {!data ? (
-          error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton lines={2} /><Skeleton lines={2} /></>
-        ) : null}
+        {data && error ? <OfflineNote onRetry={onRefresh} /> : null}
+        {!data ? (error ? <ErrorState text="Njoftimet nuk u ngarkuan." onRetry={onRefresh} /> : <LoadingRows count={5} />) : null}
+        {data && !data.length ? <EmptyState title="Asnjë njoftim" text={EMPTY_TEXT[user.role]} /> : null}
 
-        {failed ? <Notice tone="error" text="Njoftimet nuk u shënuan si të lexuara. Provo përsëri." /> : null}
-
+        {failed ? <Notice tone="error" text="Nuk u shënua si i lexuar. Provo përsëri." /> : null}
         {unread ? (
-          <Button label="Shëno të gjitha si të lexuara" small variant="ghost"
-            disabled={marking} onPress={() => void mark()} />
+          <Button label="Shëno të gjitha si të lexuara" variant="text" size="small" busy={busy} style={styles.readAll}
+            onPress={() => void readAll()} />
         ) : null}
 
-        {data && !list.length ? (
-          <Empty title="Asnjë njoftim" text={destination.text} actionLabel={destination.label}
-            onAction={() => router.navigate(user.role === 'admin' ? '/admin/verify' : destination.home)} />
-        ) : null}
-
-        {todays.length ? <SectionTitle>Sot</SectionTitle> : null}
-        {todays.map(row)}
-        {earlier.length ? <SectionTitle>Më herët</SectionTitle> : null}
-        {earlier.map(row)}
+        {byDay(data ?? [], today).map(({ day, title, rows }) => (
+          <Section key={day} title={title}>
+            <Group>
+              {rows.map((n) => (
+                <Row
+                  key={n.id}
+                  align="top"
+                  quiet={n.read}
+                  leading={<View aria-hidden style={[styles.dot, !n.read && { backgroundColor: c.green }]} />}
+                  title={n.title}
+                  meta={[n.body, hhmm(n.at)]}
+                  status={n.read ? undefined : <StatusText tone="ok" icon={null} label="E re" />}
+                  chevron={!!routeOf(n)}
+                  onPress={routeOf(n) || !n.read ? () => open(n) : undefined}
+                  accessibilityLabel={`${n.read ? '' : 'E re. '}${n.title}. ${n.body} ${title}, ora ${hhmm(n.at)}.`}
+                />
+              ))}
+            </Group>
+          </Section>
+        ))}
       </Screen>
     </>
   );
 }
 
-const useStyles = makeStyles((c) => StyleSheet.create({
-  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[8] },
-  title: { ...type.body, ...sys.bold, color: c.ink, flexShrink: 1 },
-  unread: { flexDirection: 'row', alignItems: 'center', gap: space[4] },
-  dot: { width: 8, height: 8, borderRadius: 4, borderCurve: 'continuous', backgroundColor: c.green },
-  body: { ...type.body, color: c.ink },
-}));
+const styles = StyleSheet.create({
+  readAll: { alignSelf: 'flex-start' },
+  // Level with the title's first line.
+  dot: { width: 10, height: 10, borderRadius: 5, marginTop: 7 },
+});

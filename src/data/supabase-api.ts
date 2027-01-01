@@ -1,17 +1,18 @@
 import { looksLikeEmail, normalizeEmail } from '../config/test-users';
 import {
-  accountFieldProblem, DataError, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates, validLicenseFile,
-  validWorkingHours,
+  accountFieldProblem, ALERT_RADIUS_OPTIONS, DataError, DEFAULT_MEDICINE_ALERTS, MIN_PASSWORD_LENGTH, registrationCoords, validCoordinates,
+  validLicenseFile, validLicenseNumber, validWorkingHours, mimeOfName,
 } from './data-contract';
 import type {
-  ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult,
-  ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, MedRequest, Medicine, MedicineHit, MedicineInput,
-  MedicineWrite, PatientRequest, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
+  ActionResult, AddTimeOffResult, AdminSummary, AppNotification, Appointment, AppointmentDetail, BookResult, RescheduleResult,
+  ConfirmResult, DataSource, Doctor, DoctorListing, Favorite, LicenseUpload, MedRequest, Medicine, MedicineHit, MedicineInput,
+  MedicineAlertSettings, MedicineWrite, PatientRequest, SavedMedicine, PatientSummary, Pharmacy, PharmacyAvailability, PharmacyMedicineAvailability,
   PharmacyRequest, PharmacySummary, RegisterResult, RemoveMedicineResult, Reservation, ReservationDetail,
   SetHoursResult, StockLine, StockMovementDetail, TimeOff, User, VerificationItem, WorkingHours,
 } from './data-contract';
 import { clearLiveCoords, forgetCoords, rememberCoords, type Coords } from './geo';
 import { createPersonalLists } from './personal-lists';
+import { cleanPhoto, MAX_PHOTO_BYTES } from './photo-file';
 import type { SupabaseClientLike, SupabaseErrorLike, SupabaseSessionLike } from './supabase-client';
 import { createSupabaseObservers } from './supabase-observers';
 
@@ -102,7 +103,7 @@ function isNetwork(error: unknown, status?: number): boolean {
 
 function failure(error: SupabaseErrorLike, status?: number): DataError {
   if (isNetwork(error, status)) return new DataError('network');
-  if (error.code === 'P0001' && error.message === 'limit-reached') return new DataError('limit-reached');
+  if (error.code === 'P0001' && (error.message === 'limit-reached' || error.message === 'pharmacy-closed')) return new DataError(error.message);
   if (error.message === 'not-signed-in' || status === 401 || error.status === 401 ||
       hasErrorCode(error, 'session_not_found', 'PGRST301', 'PGRST303') || error.name === 'AuthSessionMissingError') {
     return new DataError('not-signed-in');
@@ -126,10 +127,26 @@ const ZERO_ADMIN: AdminSummary = {
   pendingPharmacies: 0, pendingDoctors: 0, activePharmacies: 0, activeDoctors: 0, openRequests: 0, medicines: 0,
 };
 const ACTIONS = ['ok', 'not-allowed'] as const;
-const APPROVALS = ['ok', 'not-allowed', 'needs-location'] as const;
+const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as const;
+const RESUBMISSIONS = ['ok', 'not-allowed', 'invalid-number'] as const;
+/** How long a link to a photo works. Short, because it also outlives a suspension or a removal by that much. */
+const PHOTO_LINK_SECONDS = 1200;
+const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license'] as const;
+const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
+
+/** The parameters of an auth link, from the query or after the "#". */
+function linkParams(url: string): Record<string, string | undefined> {
+  const params: Record<string, string> = {};
+  for (const pair of url.split(/[?#&]/).slice(1)) {
+    const at = pair.indexOf('=');
+    if (at > 0) params[pair.slice(0, at)] = decodeURIComponent(pair.slice(at + 1));
+  }
+  return params;
+}
 const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 
-export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSource {
+/** `loginScreen`: where the link in the confirmation email comes back to. The person then signs in there. */
+export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScreen?: () => string): DataSource {
   let location = locationParams(undefined, undefined);
   let accountRevision = 0;
   const observers = createSupabaseObservers(getClient, readProfile, () => {
@@ -188,6 +205,65 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     return choice;
   }
 
+  /** Puts the file in the signed-in person's own private folder. Gives its path, or null when that is not allowed. */
+  async function storeLicense(file: LicenseUpload): Promise<string | null> {
+    const activeSession = await session();
+    if (!activeSession) return null;
+    const safeName = file.name.trim().replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
+    const prefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    const path = `${activeSession.user.id}/${prefix}-${safeName}`;
+    const buffer = await call(() => fileBytes(file.data));
+    const { data, error } = await call(() => getClient().storage.from('licenses').upload(
+      path, buffer, { contentType: file.mimeType, upsert: false },
+    ));
+    if (error) {
+      const mapped = failure(error);
+      if (mapped.code === 'not-allowed' || mapped.code === 'not-signed-in') return null;
+      throw mapped;
+    }
+    if (data?.path !== path) throw new DataError('unknown');
+    return path;
+  }
+
+  /** Links to photos, kept while they still have half their time: the same photo is then not loaded again and again. */
+  const photoLinks = new Map<string, { url: string; until: number }>();
+
+  /** The server gives the path of the photo; a person needs a link. Without one the initials stay, nothing fails. */
+  async function withPhotos<T extends { photo?: unknown }>(doctors: T[]): Promise<T[]> {
+    const paths = [...new Set(doctors.map((d) => d.photo).filter((p): p is string => typeof p === 'string'))];
+    const missing = paths.filter((path) => (photoLinks.get(path)?.until ?? 0) <= Date.now());
+    if (missing.length) {
+      try {
+        const { data } = await call(() => getClient().storage.from('doctor-photos').createSignedUrls(missing, PHOTO_LINK_SECONDS));
+        for (const { path, signedUrl } of data ?? []) {
+          if (path && signedUrl) photoLinks.set(path, { url: signedUrl, until: Date.now() + PHOTO_LINK_SECONDS * 500 });
+        }
+      } catch {
+        // The list of doctors matters more than their photos.
+      }
+    }
+    return doctors.map((doctor) => {
+      const path = typeof doctor.photo === 'string' ? doctor.photo : '';
+      const link = photoLinks.get(path);
+      return { ...doctor, photo: link && link.until > Date.now() ? { id: path, url: link.url } : undefined };
+    });
+  }
+
+  /**
+   * Deletes the doctor's files, also ones an earlier try left behind. By now the server shows none of them to anybody
+   * else, so a failure here is not the person's problem: the next change of the photo tries again.
+   */
+  async function deletePhotoFiles(doctorId: string, except?: string): Promise<void> {
+    try {
+      const bucket = getClient().storage.from('doctor-photos');
+      const { data } = await call(() => bucket.list(doctorId));
+      const paths = (data ?? []).map((file) => `${doctorId}/${file.name}`).filter((path) => path !== except);
+      if (paths.length) await call(() => bucket.remove(paths));
+    } catch {
+      // See above.
+    }
+  }
+
   function action(name: string, params?: Params): Promise<ActionResult> {
     return writeChoice(name, params, ACTIONS);
   }
@@ -241,7 +317,9 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
 
   async function signUp(email: string, password: string, data: AccountMetadata): Promise<RegisterResult> {
     return observers.duringAuth(async () => {
-      const response = await call(() => getClient().auth.signUp({ email, password, options: { data } }));
+      const response = await call(() => getClient().auth.signUp({
+        email, password, options: { data, ...(loginScreen ? { emailRedirectTo: loginScreen() } : {}) },
+      }));
       if (response.error) {
         if (hasErrorCode(response.error, 'email_exists', 'user_already_exists') ||
           /user already registered|email (?:address )?already (?:in use|registered|exists)/i.test(response.error.message)) {
@@ -280,14 +358,16 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       location = next;
       observers.changed();
     },
-    async expireReservations() {
-      observers.changed();
-      return 0;
-    },
+    /** pg_cron does it on the server, and the changed rows arrive through Realtime like any other change. */
+    async expireReservations() { return 0; },
 
     async listMedicines() { return rows<Medicine>(await rpc('list_medicines')); },
     async getMedicine(id) { return optionalRow<Medicine>(await rpc('get_medicine', { p_id: id })); },
     async searchMedicines(query) { return rows<MedicineHit>(await rpc('search_medicines', { p_query: query })); },
+    async suggestMedicines(query) {
+      const names = await rpc('suggest_medicines', { p_query: query });
+      return Array.isArray(names) ? names.filter((name) => typeof name === 'string') : [];
+    },
     async pharmaciesWithMedicine(medId) {
       const value = await scopedRead('pharmacies_with_medicine', { p_med_id: medId, ...location });
       return rows<PharmacyAvailability>(value).map((item) =>
@@ -325,7 +405,7 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       // The server only hands a reservation over with its pickup code, so without one there is nothing to ask.
       const pickupCode = code.trim();
       if (!pickupCode) return 'not-allowed';
-      return action('hand_over_reservation', { p_id: id, p_code: pickupCode });
+      return writeChoice('hand_over_reservation', { p_id: id, p_code: pickupCode }, HANDOVERS);
     },
     async getReservation(id) {
       const row = optionalRow<ReservationDetail>(await privateRead('get_reservation', { p_id: id }));
@@ -340,9 +420,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       ).map(reservationDetail);
     },
     async findReservationByCode(pharmacyId, code) {
-      const row = optionalRow<ReservationDetail>(
+      const row = optionalRow<ReservationDetail & { reason?: string }>(
         await privateRead('find_reservation_by_code', { p_pharmacy_id: pharmacyId, p_code: code }),
       );
+      if (row?.reason === 'too-many-attempts') throw new DataError('too-many-attempts');
       return row ? reservationDetail(row) : null;
     },
 
@@ -394,18 +475,25 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return action('update_pharmacy_contact', { p_pharmacy_id: pharmacyId, p_phone: phone, p_hours: hours });
     },
 
-    async listDoctors() { return rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords); },
+    async listDoctors() {
+      return withPhotos(rows<DoctorListing>(await scopedRead('list_doctors', location)).map(withCoords));
+    },
     async getDoctor(id) {
       const doctor = optionalRow<Doctor>(await scopedRead('get_doctor', { p_id: id, ...location }));
-      return doctor ? withCoords(doctor) : null;
+      return doctor ? (await withPhotos([withCoords(doctor)]))[0] : null;
     },
     async listFreeSlots(doctorId, dayStart) {
       const value = await rpc('list_free_slots', { p_doctor_id: doctorId, p_day_start: dayStart });
       return Array.isArray(value) ? value.filter((slot): slot is number => typeof slot === 'number') : [];
     },
-    bookAppointment({ doctorId, start, reason }) {
-      return writeResult<BookResult>('book_appointment', { p_doctor_id: doctorId, p_start: start, p_reason: reason },
+    bookAppointment({ doctorId, start, reason, forName }) {
+      return writeResult<BookResult>('book_appointment',
+        { p_doctor_id: doctorId, p_start: start, p_reason: reason, ...(forName === undefined ? {} : { p_for_name: forName }) },
         'appointment', ['slot-taken']);
+    },
+    rescheduleAppointment(id, start) {
+      return writeResult<RescheduleResult>('reschedule_appointment', { p_id: id, p_start: start },
+        'appointment', ['slot-taken', 'not-allowed']);
     },
     async getWorkingHours(doctorId) {
       return optionalRow<WorkingHours>(await rpc('get_working_hours', { p_doctor_id: doctorId }));
@@ -415,17 +503,31 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return writeResult<SetHoursResult>('set_working_hours', { p_doctor_id: doctorId, p_hours: hours },
         'outsideHours', ['invalid', 'not-found']);
     },
+    // The server knows the patient from the session.
+    joinWaitlist(doctorId) { return action('join_waitlist', { p_doctor_id: doctorId }); },
+    leaveWaitlist(doctorId) { return action('leave_waitlist', { p_doctor_id: doctorId }); },
+    async isOnWaitlist(doctorId) {
+      return await privateRead('is_on_waitlist', { p_doctor_id: doctorId }) === true;
+    },
+    async countWaitlist(doctorId) {
+      const count = await privateRead('waitlist_count', { p_doctor_id: doctorId });
+      return typeof count === 'number' ? count : 0;
+    },
     cancelAppointment(id) { return action('cancel_appointment', { p_id: id }); },
+    cancelAppointmentByDoctor(id, reason) { return action('cancel_appointment_by_doctor', { p_id: id, p_reason: reason }); },
     setAppointmentStatus(id, status) { return action('set_appointment_status', { p_id: id, p_status: status }); },
     async listDoctorAppointments(doctorId, from, to) {
       return rows<Appointment>(
         await privateRead('list_doctor_appointments', { p_doctor_id: doctorId, p_from: from, p_to: to }),
       );
     },
+    async listEarlierVisits(appointmentId) {
+      return rows<Appointment>(await privateRead('list_earlier_visits', { p_appointment_id: appointmentId }));
+    },
     async listPatientAppointments() {
-      return rows<AppointmentDetail>(await privateRead('list_patient_appointments')).map((row) =>
-        ({ ...row, doctor: withCoords(requiredRow<Doctor>(row.doctor)) }),
-      );
+      const visits = rows<AppointmentDetail>(await privateRead('list_patient_appointments'));
+      const doctors = await withPhotos(visits.map((row) => withCoords(requiredRow<Doctor>(row.doctor))));
+      return visits.map((row, i) => ({ ...row, doctor: doctors[i] }));
     },
     addTimeOff(doctorId, start, end, note) {
       return writeResult<AddTimeOffResult>('add_time_off',
@@ -500,10 +602,10 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
         ...registrationCoords(input.latitude, input.longitude),
       });
     },
-    async requestPasswordReset(email) {
+    async requestPasswordReset(email, appScreen) {
       if (!looksLikeEmail(email)) return { ok: false, reason: 'invalid-email' };
       const client = getClient();
-      const redirectTo = process.env.EXPO_PUBLIC_PASSWORD_RESET_URL?.trim();
+      const redirectTo = process.env.EXPO_PUBLIC_PASSWORD_RESET_URL?.trim() || appScreen;
       try {
         const { error } = await call(() => client.auth.resetPasswordForEmail(
           normalizeEmail(email), redirectTo ? { redirectTo } : undefined,
@@ -514,12 +616,57 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       }
       return { ok: true };
     },
+    async openRecoveryLink(url) {
+      // PKCE: the code works once, for a few minutes, and only on the phone that asked for the link.
+      const { code } = linkParams(url);
+      if (!code) return { ok: false, reason: 'invalid' };
+      return observers.duringAuth(async () => {
+        const { data, error } = await call(() => getClient().auth.exchangeCodeForSession(code));
+        if (error) {
+          if (isNetwork(error)) throw new DataError('network');
+          return { ok: false, reason: 'invalid' };
+        }
+        if (!data.session) return { ok: false, reason: 'invalid' };
+        observers.leavePreviousAccount(data.session.user.id);
+        const user = await readProfile(data.session);
+        if (!user) {
+          await signOutLocally();
+          return { ok: false, reason: 'invalid' };
+        }
+        observers.publishSession(user);
+        return { ok: true, user };
+      });
+    },
+    async updateMyProfile({ name, phone }) {
+      const outcome = await writeChoice('update_my_profile', { p_name: name.trim(), p_phone: phone.trim() }, PROFILE_OUTCOMES);
+      if (outcome !== 'ok') return { ok: false, reason: outcome };
+      const activeSession = await session();
+      const user = activeSession && await readProfile(activeSession);
+      if (!user) throw new DataError('not-signed-in');
+      observers.publishSession(user);
+      return { ok: true, user };
+    },
+    async getLicenseFile(kind, id) {
+      const path = await privateRead('license_file', { p_kind: kind, p_id: id });
+      if (typeof path !== 'string' || !path) return null;
+      const { data, error } = await call(() => getClient().storage.from('licenses').createSignedUrl(path, 600));
+      if (error) throw failure(error);
+      if (!data?.signedUrl) throw new DataError('unknown');
+      return { url: data.signedUrl, mimeType: mimeOfName(path) };
+    },
     async attachLicense() { return { fileName: 'licenca-pa-ngarkuar' }; },
     signOut() { return observers.duringAuth(signOutLocally); },
     async getDemoAccount() { return { name: '', email: '', password: '' }; },
     async deleteAccount() {
       return observers.duringAuth(async () => {
-        if (!await session()) return 'not-allowed';
+        const active = await session();
+        if (!active) return 'not-allowed';
+        // The photo's file can only be deleted while the doctor still has an account.
+        const user = await readProfile(active);
+        if (user?.role === 'doctor' && user.linkedId) {
+          await action('remove_doctor_photo', { p_doctor_id: user.linkedId });
+          await deletePhotoFiles(user.linkedId);
+        }
         const outcome = await action('delete_my_account');
         if (outcome === 'ok') await signOutLocally();
         return outcome;
@@ -541,22 +688,35 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     },
     async uploadLicense(file) {
       if (!validLicenseFile(file)) return 'invalid-file';
-      const activeSession = await session();
-      if (!activeSession) return 'not-allowed';
-      const safeName = file.name.trim().replace(/[^a-zA-Z0-9._-]/g, '-').slice(-120);
-      const prefix = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-      const path = `${activeSession.user.id}/${prefix}-${safeName}`;
-      const buffer = await call(() => fileBytes(file.data));
-      const { data, error } = await call(() => getClient().storage.from('licenses').upload(
-        path, buffer, { contentType: file.mimeType, upsert: false },
+      const path = await storeLicense(file);
+      return path ? action('set_license_file', { p_path: path }) : 'not-allowed';
+    },
+    async setDoctorPhoto({ data }, consent) {
+      if (!consent) return 'needs-consent';
+      const file = cleanPhoto(data);
+      if (!file || file.data.byteLength > MAX_PHOTO_BYTES) return 'invalid-file';
+      // The server notes the consent and says where the file goes. It takes the file nowhere else.
+      const path = await write('agree_to_doctor_photo');
+      if (typeof path !== 'string') return 'not-allowed';
+      const { error } = await call(() => getClient().storage.from('doctor-photos').upload(
+        path, file.data, { contentType: file.mimeType, upsert: false },
       ));
-      if (error) {
-        const mapped = failure(error);
-        if (mapped.code === 'not-allowed' || mapped.code === 'not-signed-in') return 'not-allowed';
-        throw mapped;
-      }
-      if (data?.path !== path) throw new DataError('unknown');
-      return action('set_license_file', { p_path: path });
+      if (error) throw failure(error);
+      const outcome = await action('set_doctor_photo');
+      if (outcome === 'ok') await deletePhotoFiles(path.split('/')[0], path);
+      return outcome;
+    },
+    async removeDoctorPhoto(doctorId) {
+      const outcome = await action('remove_doctor_photo', { p_doctor_id: doctorId });
+      if (outcome === 'ok') await deletePhotoFiles(doctorId);
+      return outcome;
+    },
+    async resubmitLicense(number, file) {
+      // Checked before the upload: a file that is already in Storage can't be taken back from here.
+      if (!validLicenseNumber(number)) return 'invalid-number';
+      if (!validLicenseFile(file)) return 'invalid-file';
+      const path = await storeLicense(file);
+      return path ? writeChoice('resubmit_license', { p_number: number.trim(), p_path: path }, RESUBMISSIONS) : 'not-allowed';
     },
 
     async listVerifications(status = 'pending') {
@@ -574,6 +734,11 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       if (!reason.trim()) return 'not-allowed';
       return action('reject_verification', { p_kind: kind, p_id: id, p_reason: reason.trim() });
     },
+    async suspendProvider(kind, id, reason) {
+      if (!reason.trim()) return 'not-allowed';
+      return action('suspend_provider', { p_kind: kind, p_id: id, p_reason: reason.trim() });
+    },
+    restoreProvider(kind, id) { return action('restore_provider', { p_kind: kind, p_id: id }); },
     async setProfileLocation(kind, id, lat, lng) {
       if (!validCoordinates(lat, lng)) return 'not-allowed';
       const revision = accountRevision;
@@ -588,7 +753,8 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
       return writeResult<MedicineWrite>('add_medicine', medicineParams(input), 'medicine', ['missing-name', 'duplicate', 'not-found']);
     },
     updateMedicine(id, input) {
-      return writeResult<MedicineWrite>('update_medicine', { p_id: id, ...medicineParams(input) },
+      return writeResult<MedicineWrite>('update_medicine',
+        { p_id: id, ...medicineParams(input), ...(input.rxKnown ? { p_rx_known: true } : {}) },
         'medicine', ['missing-name', 'duplicate', 'not-found']);
     },
     removeMedicine(id) {
@@ -614,6 +780,38 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike): DataSour
     async setFavorite(kind, targetId, on) {
       if (!await session()) return guest.setFavorite(kind, targetId, on);
       return action('set_favorite', { p_kind: kind, p_target_id: targetId, p_on: on });
+    },
+    async listSavedMedicines() {
+      return await session() ? rows<SavedMedicine>(await rpc('list_saved_medicines')) : [];
+    },
+    async setSavedMedicine(medId, on) {
+      if (!await session()) return 'not-allowed';
+      return action('set_saved_medicine', { p_medicine_id: medId, p_on: on });
+    },
+    async setSavedNotify(medId, on) {
+      if (!await session()) return 'not-allowed';
+      return action('set_saved_notify', { p_medicine_id: medId, p_on: on });
+    },
+    async getMedicineAlerts() {
+      if (!await session()) return { ...DEFAULT_MEDICINE_ALERTS };
+      const row = optionalRow<Row>(await rpc('get_medicine_alerts'));
+      const radiusKm = Number(row?.radiusKm);
+      const settings: MedicineAlertSettings = {
+        enabled: row?.enabled === true,
+        radiusKm: ALERT_RADIUS_OPTIONS.includes(radiusKm) ? radiusKm : DEFAULT_MEDICINE_ALERTS.radiusKm,
+      };
+      if (typeof row?.latitude === 'number' && typeof row.longitude === 'number' && validCoordinates(row.latitude, row.longitude)) {
+        settings.latitude = row.latitude;
+        settings.longitude = row.longitude;
+      }
+      return settings;
+    },
+    async setMedicineAlerts(settings) {
+      if (!await session()) return 'not-allowed';
+      return action('set_medicine_alerts', {
+        p_enabled: settings.enabled, p_radius_km: settings.radiusKm,
+        p_lat: settings.latitude ?? null, p_lng: settings.longitude ?? null,
+      });
     },
     async listRecentSearches() {
       if (!await session()) return guest.listRecentSearches();

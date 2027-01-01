@@ -1,108 +1,84 @@
+// What the patient's way to a doctor shares: the free times, the favourites and the calendar file.
+import { createEventInCalendarAsync } from 'expo-calendar/legacy';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { useReducedMotion } from 'react-native-reanimated';
+import { Platform } from 'react-native';
 
-import { startOfDay } from '@/data/api';
-import { hhmm } from '@/lib/format';
+import { HeaderAction } from '@/components/ui';
+import { listFavorites, listFreeSlots, setFavorite, startOfDay, type Appointment, type Doctor } from '@/data/api';
+import { attempt } from '@/lib/errors';
 import { haptic } from '@/lib/haptics';
-import { makeStyles, radius, sys, touch, type, useColors } from '@/theme';
+import { useQuery } from '@/lib/useApi';
+import { bookingDays, dayPhrase, weekdayName } from './dates';
+import { endOf, stillFree } from './day';
 
-const weekdays = ['të dielën', 'të hënën', 'të martën', 'të mërkurën', 'të enjten', 'të premten', 'të shtunën'];
-const dayFormat = new Intl.DateTimeFormat('sq', { weekday: 'long', day: 'numeric', month: 'long' });
+export { bookingDays, dayPhrase, longDate as bookingDate } from './dates';
 
-export function bookingDays(today: number) {
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = new Date(today);
-    date.setDate(date.getDate() + offset);
-    return date.getTime();
-  });
+/** The appointment that is being moved, as route parameters: its id and the time it has now. */
+export type MoveParams = { move?: string; from?: string };
+
+/** Three free times as close as possible to one that was just taken: on the same day, else on the next day that has any. */
+export async function timesLike(doctorId: string, taken: number, today: number) {
+  const free = async (day: number) => stillFree(await listFreeSlots(doctorId, day), Date.now()).filter((t) => t !== taken);
+  const same = await free(startOfDay(taken));
+  if (same.length) return same.sort((a, b) => Math.abs(a - taken) - Math.abs(b - taken)).slice(0, 3).sort((a, b) => a - b);
+  for (const day of bookingDays(today)) {
+    const slots = await free(day);
+    if (slots.length) return slots.slice(0, 3);
+  }
+  return [];
 }
 
-export function dayPhrase(time: number, today = startOfDay()) {
-  const day = startOfDay(time);
-  const days = bookingDays(today);
-  if (day === days[0]) return 'sot';
-  if (day === days[1]) return 'nesër';
+/** The day before a row of times: "Sot", "Nesër", "E martë". */
+export const dayWord = (t: number, today: number) => {
+  const phrase = dayPhrase(t, today);
+  return phrase === 'sot' ? 'Sot' : phrase === 'nesër' ? 'Nesër' : weekdayName(t);
+};
 
-  const date = new Date(time);
-  const weekday = weekdays[date.getDay()];
-  return days.includes(day) ? weekday : `${weekday}, ${date.toLocaleDateString('sq')}`;
+/** "Mjeke familjare" → "mjeke familjare", but "ORL" stays. */
+export const inSentence = (words: string) => (/^\p{Lu}[\p{Ll} ]/u.test(words) ? words[0].toLowerCase() + words.slice(1) : words);
+
+/** "Vizita 15 €", or nothing when the doctor gave no price. */
+export const priceLabel = (doctor: Pick<Doctor, 'price'>) => (doctor.price > 0 ? `Vizita ${doctor.price}\u00a0€` : undefined);
+
+/** The ids of the doctors this person saved. */
+export function useFavoriteDoctors() {
+  const { data } = useQuery(async () => new Set((await listFavorites()).filter((f) => f.kind === 'doctor').map((f) => f.targetId)), []);
+  return data;
 }
 
-export function bookingDate(time: number) {
-  const label = dayFormat.format(time);
-  return label.charAt(0).toUpperCase() + label.slice(1);
-}
-
-export function bookingLabel(start: number) {
-  return `Cakto ${dayPhrase(start)}, ${hhmm(start)}`;
-}
-
-export function SlotGrid({
-  slots, selected, onSelect, doctorName,
-}: {
-  slots: number[];
-  selected?: number | null;
-  onSelect: (time: number) => void;
-  doctorName?: string;
-}) {
-  const st = useStyles();
-  const reducedMotion = useReducedMotion();
+/** The heart in the header of a doctor: one tap, no message. Saved doctors come first in "Mjekët". */
+export function FavoriteDoctor({ doctorId, name }: { doctorId: string; name: string }) {
+  const saved = useFavoriteDoctors()?.has(doctorId);
+  const [next, setNext] = useState<boolean>();
+  if (saved === undefined) return null;
+  const on = next ?? saved;
   return (
-    <View style={st.grid}>
-      {slots.map((time) => {
-        const active = time === selected;
-        const label = hhmm(time);
-        return (
-          <View key={time} style={st.column}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={selected === undefined ? undefined : { selected: active }}
-              accessibilityLabel={doctorName ? `${doctorName}, ${dayPhrase(time)}, ${label}` : `Ora ${label}`}
-              onPress={() => {
-                haptic.tick();
-                onSelect(time);
-              }}
-              style={({ pressed }) => [
-                st.slot, active && st.slotActive, pressed && st.pressed,
-                pressed && !reducedMotion && st.scaled,
-              ]}>
-              <Text style={[st.slotText, active && st.slotTextActive]} maxFontSizeMultiplier={1.4}>{label}</Text>
-            </Pressable>
-          </View>
-        );
-      })}
-    </View>
+    <HeaderAction icon={{ ios: on ? 'heart.fill' : 'heart', md: on ? 'heart_check' : 'favorite' }}
+      accessibilityLabel={on ? `Hiqe ${name} nga mjekët e tu` : `Ruaje ${name} te mjekët e tu`}
+      onPress={() => {
+        haptic.tick();
+        setNext(!on);
+        // When it is not saved the heart goes back by itself.
+        void attempt(() => setFavorite('doctor', doctorId, !on)).then(() => setNext(undefined));
+      }} />
   );
 }
 
-export function ReasonInput({ value, onChangeText, disabled }: {
-  value: string;
-  onChangeText: (value: string) => void;
-  disabled?: boolean;
-}) {
-  const c = useColors();
-  const st = useStyles();
-  const [focused, setFocused] = useState(false);
-  return (
-    <TextInput
-      accessibilityLabel="Arsyeja (opsionale)"
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      value={value}
-      onChangeText={onChangeText}
-      editable={!disabled}
-      placeholder="Arsyeja (opsionale)"
-      placeholderTextColor={c.muted}
-      style={[st.input, focused && { borderColor: c.blue }]}
-      maxLength={120}
-      multiline
-    />
-  );
+/** Opens the phone's calendar with the appointment filled in. Throws when it cannot be opened. */
+export async function addToCalendar(appointment: Appointment, doctor: Doctor) {
+  const event = {
+    title: `Vizitë: ${doctor.name}${appointment.bookedBy ? `, për ${appointment.patientName}` : ''}`,
+    location: `${doctor.clinic}, ${doctor.address}`,
+    startDate: new Date(appointment.start),
+    endDate: new Date(endOf(appointment)),
+    notes: appointment.reason || undefined,
+  };
+  if (Platform.OS === 'web') downloadCalendar({ id: appointment.id, ...event });
+  else await createEventInCalendarAsync(event);
 }
 
 /** Web only: there is no calendar app to open, so the appointment is handed over as a calendar file. */
-export function downloadCalendar(event: { id: string; title: string; startDate: Date; endDate: Date; location: string; notes?: string }) {
+function downloadCalendar(event: { id: string; title: string; startDate: Date; endDate: Date; location: string; notes?: string }) {
   const timestamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d{3}/g, '');
   const escape = (value: string) => value.replace(/\\/g, '\\\\').replace(/\r?\n|\r/g, '\\n').replace(/[;,]/g, '\\$&');
   const lines = [
@@ -123,23 +99,3 @@ export function downloadCalendar(event: { id: string; title: string; startDate: 
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-
-const useStyles = makeStyles((c) => StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, rowGap: 8 },
-  column: { width: '33.333%', minWidth: touch.min + 8, paddingHorizontal: 4 },
-  slot: {
-    flex: 1, minHeight: touch.min, borderWidth: 1.5, borderRadius: 12, borderCurve: 'continuous', borderColor: c.blue,
-    alignItems: 'center', justifyContent: 'center', padding: 4,
-  },
-  slotActive: { backgroundColor: c.blue },
-  slotText: { ...type.body, ...sys.bold, fontVariant: ['tabular-nums'], color: c.blueText },
-  slotTextActive: { color: c.onBlue },
-  pressed: { opacity: 0.8 },
-  scaled: { transform: [{ scale: 0.97 }] },
-  input: {
-    ...type.body, minHeight: touch.primary, textAlignVertical: 'center', paddingHorizontal: 14,
-    paddingVertical: 12, borderWidth: 2, borderRadius: radius.input, borderCurve: 'continuous', borderColor: c.field,
-    backgroundColor: c.card, color: c.ink,
-    ...(Platform.OS === 'web' ? { outlineWidth: 0 } : {}),
-  },
-}));

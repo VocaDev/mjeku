@@ -21,7 +21,7 @@ values
   ('00000000-0000-4000-8000-000000000106', 'Euthyrox', '50 mcg', '100 tableta', true, array['levotiroksinë', 'tiroide']),
   ('00000000-0000-4000-8000-000000000107', 'Concor', '5 mg', '30 tableta', true, array['bisoprolol', 'tension']),
   ('00000000-0000-4000-8000-000000000108', 'Aspirin', '100 mg', '30 tableta', false, array['acetilsalicilik']),
-  ('00000000-0000-4000-8000-000000000109', 'Omeprazol', '20 mg', '28 kapsula', false, array['stomak', 'acid']),
+  ('00000000-0000-4000-8000-000000000109', 'Omeprazol', '20 mg', '28 kapsula', true, array['stomak', 'acid']),
   ('00000000-0000-4000-8000-00000000010a', 'Insulinë Lantus', '100 IU/ml', 'stilolaps', true, array['glargin', 'diabet'])
 on conflict (id) do nothing;
 
@@ -80,7 +80,8 @@ from (values
 cross join generate_series(0, 6) as days(day)
 on conflict (pharmacy_id, weekday) do nothing;
 
--- These filenames represent demo documents. The seed creates no Storage objects.
+-- These filenames represent demo documents. The seed creates no Storage objects: to see one in the admin screen, upload
+-- a sample as licenses/demo/<file name> from the Dashboard. The path alone is enough to try an approval.
 insert into public.provider_licenses (id, kind, pharmacy_id, doctor_id, number, file_name, responsible, submitted_at)
 values
   ('00000000-0000-4000-8000-000000000901', 'pharmacy', '00000000-0000-4000-8000-000000000206', null, 'BL-0000-2023', 'licenca-ilirida.jpg', 'Mr. Ph. Arben Zeqiri', now() - interval '26 hours'),
@@ -89,6 +90,35 @@ values
   ('00000000-0000-4000-8000-000000000904', 'doctor', null, '00000000-0000-4000-8000-000000000306', 'OMK-04127', 'licenca-omk.jpg', 'Dr. Blerta Krasniqi', now() - interval '7 hours'),
   ('00000000-0000-4000-8000-000000000905', 'doctor', null, '00000000-0000-4000-8000-000000000307', 'OMK-03385', 'licenca-hoxha.pdf', 'Dr. Arben Hoxha', now() - interval '30 hours')
 on conflict (id) do nothing;
+
+update public.provider_licenses set object_path = 'demo/' || file_name
+where object_path is null and decided_at is null and id in ('00000000-0000-4000-8000-000000000901',
+  '00000000-0000-4000-8000-000000000902', '00000000-0000-4000-8000-000000000903',
+  '00000000-0000-4000-8000-000000000904', '00000000-0000-4000-8000-000000000905');
+
+-- The verified ones have an approved licence too, otherwise the admin does not find them under "Miratuar" and can't
+-- suspend them. An approval needs an admin, so without one nothing is added: link the admin, then run this file again.
+insert into public.provider_licenses (id, kind, pharmacy_id, doctor_id, number, file_name, responsible,
+  submitted_at, decided_at, decided_by, registry_checked, address_checked)
+select ('00000000-0000-4000-8000-000000000' || v.id)::uuid, v.kind::public.provider_kind, p.id, d.id, v.number, 'licenca.pdf',
+  coalesce(v.responsible, d.name), now() - interval '40 days', now() - interval '39 days', a.id, true, true
+from (values
+  ('911', 'pharmacy', '201', 'BL-0000-2011', 'Farm. Drita Morina'),
+  ('912', 'pharmacy', '202', 'BL-0000-2012', 'Mr. Ph. Agim Berisha'),
+  ('913', 'pharmacy', '203', 'BL-0000-2013', 'Mr. Ph. Valbona Krasniqi'),
+  ('914', 'pharmacy', '204', 'BL-0000-2014', 'Mr. Ph. Ilir Hoxha'),
+  ('915', 'pharmacy', '205', 'BL-0000-2015', 'Mr. Ph. Teuta Gashi'),
+  ('921', 'doctor', '301', 'OMK-02110', null),
+  ('922', 'doctor', '302', 'OMK-02147', null),
+  ('923', 'doctor', '303', 'OMK-02184', null),
+  ('924', 'doctor', '304', 'OMK-02221', null),
+  ('925', 'doctor', '305', 'OMK-02258', null)
+) as v(id, kind, provider, number, responsible)
+cross join (select r.id from public.profiles as r where r.role = 'admin' order by r.created_at limit 1) as a
+left join public.pharmacies as p on v.kind = 'pharmacy' and p.id = ('00000000-0000-4000-8000-000000000' || v.provider)::uuid
+left join public.doctors as d on v.kind = 'doctor' and d.id = ('00000000-0000-4000-8000-000000000' || v.provider)::uuid
+where coalesce(p.verification, d.verification) = 'verified'
+on conflict do nothing;
 
 insert into public.pharmacy_stock (id, pharmacy_id, medicine_id, qty, updated_at)
 values
@@ -213,5 +243,57 @@ select f.id, f.doctor_id, f.patient_name, f.starts_at,
 from fixtures as f
 where not exists (select 1 from public.appointments as current_row where current_row.id = f.id)
 on conflict do nothing;
+
+-- Facts for the info sheet, from official sources (same data as src/data/medicine-info.ts).
+update public.medicines set substances = array['paracetamol 500 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Paracetamoli lehtëson dhimbjen dhe ul temperaturën e lartë. Përdoret për dhimbje të lehta deri në mesatare, si dhimbja e kokës, e dhëmbëve dhe e menstruacioneve, dhe për ethe, ftohje e grip.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://assets.hpra.ie/products/Human/22017/7871bfd4-8dbb-41a3-aa04-117483654ca6.pdf'
+  where id = '00000000-0000-4000-8000-000000000101';
+update public.medicines set substances = array['ibuprofen 400 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Ibuprofeni lehtëson dhimbjen e lehtë deri mesatare, si dhimbja e kokës, migrena dhe dhimbjet e menstruacioneve, dhe ul ethen. Përdoret edhe për dhimbjen dhe inflamacionin në artrit dhe në lëndimet e indeve të buta.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/7020/pil'
+  where id = '00000000-0000-4000-8000-000000000102';
+update public.medicines set substances = array['amoksicilinë 500 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Amoksicilina është antibiotik nga grupi i penicilinave. Përdoret për infeksione të shkaktuara nga bakteret në pjesë të ndryshme të trupit.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/526/pil'
+  where id = '00000000-0000-4000-8000-000000000103';
+update public.medicines set substances = array['amoksicilinë', 'acid klavulanik']::text[], manufacturer = null, country = null,
+  purpose = 'Augmentin është antibiotik që vret bakteret që shkaktojnë infeksione, p.sh. të veshit të mesëm dhe të sinuseve, të rrugëve të frymëmarrjes, të rrugëve urinare, të lëkurës dhe të kockave. Nuk vepron kundër infeksioneve nga viruset.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://assets.hpra.ie/products/Human/24446/49501c5b-1143-4944-9662-d82bd5bb883c.pdf'
+  where id = '00000000-0000-4000-8000-000000000104';
+update public.medicines set substances = array['salbutamol 100 mikrogramë për dozë']::text[], manufacturer = 'Glaxo Wellcome UK Limited (GlaxoSmithKline)', country = 'Mbretëria e Bashkuar',
+  purpose = 'Ventolin përmban salbutamol, që i mban hapur rrugët e frymëmarrjes. Përdoret për të lehtësuar dhe parandaluar vështirësitë e frymëmarrjes te astma dhe gjendjet e ngjashme.',
+  storage = 'Ruaje nën 30 °C dhe mbroje nga ngrica dhe nga dielli i drejtpërdrejtë. Kanistra është nën presion: mos e ekspozo mbi 50 °C dhe mos e shpo e mos e djeg.',
+  leaflet_url = 'https://www.medicines.org.uk/emc/files/pil.850.pdf', source_url = 'https://www.medicines.org.uk/emc/files/pil.850.pdf'
+  where id = '00000000-0000-4000-8000-000000000105';
+update public.medicines set substances = array['levotiroksinë natrium 50 mikrogramë']::text[], manufacturer = 'Merck Healthcare KGaA', country = 'Gjermani',
+  purpose = 'Euthyrox zëvendëson hormonin e gjëndrës tiroide kur ajo nuk e prodhon mjaftueshëm. Përdoret edhe për gushën beninje dhe për ta parandaluar rikthimin e saj pas operacionit.',
+  storage = 'Ruaje jo mbi 25 °C. Mbaji blisterat në kutinë e jashtme, larg dritës.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Euthyrox-PIL_6.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Euthyrox-PIL_6.pdf'
+  where id = '00000000-0000-4000-8000-000000000106';
+update public.medicines set substances = array['bisoprolol fumarat 5 mg']::text[], manufacturer = 'Merck Healthcare KGaA', country = 'Gjermani',
+  purpose = 'Concor përmban bisoprolol, një beta-bllokues që e ndihmon zemrën të punojë më lehtë. Përdoret për trajtimin e tensionit të lartë të gjakut dhe të anginës pektoris.',
+  storage = 'Ruaje nën 30 °C.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Concor-filmom-oblozene-tablete-PIL.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Concor-filmom-oblozene-tablete-PIL.pdf'
+  where id = '00000000-0000-4000-8000-000000000107';
+update public.medicines set substances = array['acid acetilsalicilik 100 mg']::text[], manufacturer = 'Bayer Bitterfeld GmbH', country = 'Gjermani',
+  purpose = 'Aspirin 100 mg përmban acid acetilsalicilik në dozë të ulët. Përdoret për të parandaluar infarktin e zemrës dhe goditjen në tru te ata që i kanë pasur tashmë, dhe mpiksjen e gjakut pas disa operacioneve në enët e gjakut. Nuk është për dhimbje apo ethe.',
+  storage = 'Ruaje nën 25 °C.',
+  leaflet_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Aspirin-protect-100-mg-PIL.pdf', source_url = 'https://www.halmed.hr/upl/lijekovi/PIL/Aspirin-protect-100-mg-PIL.pdf'
+  where id = '00000000-0000-4000-8000-000000000108';
+update public.medicines set substances = array['omeprazol 20 mg']::text[], manufacturer = null, country = null,
+  purpose = 'Omeprazoli ul prodhimin e acidit në stomak. Përdoret për refluksin gastroezofagal, për ulcerat e stomakut dhe të pjesës së sipërme të zorrëve, dhe për gjendje me tepricë acidi.',
+  storage = null,
+  leaflet_url = null, source_url = 'https://www.medicines.org.uk/emc/product/15127/pil'
+  where id = '00000000-0000-4000-8000-000000000109';
+update public.medicines set substances = array['insulinë glargine 100 njësi/ml']::text[], manufacturer = 'Sanofi-Aventis Deutschland GmbH', country = 'Gjermani',
+  purpose = 'Lantus është insulinë me veprim të gjatë. Përdoret për trajtimin e diabetit mellitus te të rriturit, adoleshentët dhe fëmijët nga mosha 2 vjeç e lart.',
+  storage = 'Para hapjes: ruaje në frigorifer (2–8 °C), mos e ngri dhe mbaje në kutinë e jashtme, larg dritës. Pasi të fillosh ta përdorësh: mos e vër në frigorifer, ruaje jo mbi 30 °C dhe larg nxehtësisë e dritës, deri në 4 javë.',
+  leaflet_url = 'https://www.ema.europa.eu/en/documents/product-information/lantus-epar-product-information_en.pdf', source_url = 'https://www.ema.europa.eu/en/documents/product-information/lantus-epar-product-information_en.pdf'
+  where id = '00000000-0000-4000-8000-00000000010a';
 
 commit;

@@ -1,3 +1,4 @@
+import { onResume } from '../lib/online';
 import type { User } from './data-contract';
 import type { SupabaseChannelLike, SupabaseClientLike, SupabaseSessionLike } from './supabase-client';
 
@@ -33,6 +34,9 @@ export function createSupabaseObservers(
     }, CHANGE_DELAY_MS);
   }
 
+  // A locked phone keeps no connection. A second call within the delay is the same reload.
+  onResume(changed);
+
   function removeChannel() {
     if (!channel) return;
     const { client, subscription } = channel;
@@ -53,7 +57,14 @@ export function createSupabaseObservers(
       for (const table of TABLES) {
         subscription = subscription.on('postgres_changes', { event: '*', schema: 'public', table }, onChange);
       }
-      channel = { client, subscription: subscription.subscribe() };
+      let tried = false;
+      const onStatus = (status: string) => {
+        if (!channel || channelNumber !== topic) return;
+        // Realtime does not send again what changed while it was away, so everything is read again.
+        if (status === 'SUBSCRIBED' && tried) changed();
+        tried = true;
+      };
+      channel = { client, subscription: subscription.subscribe(onStatus) };
     } catch {
       // Query calls surface configuration errors. Subscribing must be safe during mount.
     }
@@ -80,7 +91,8 @@ export function createSupabaseObservers(
     currentUser = user;
     updateChannelUser(id);
     if (previous === undefined || previous?.id !== user?.id || previous?.role !== user?.role ||
-      previous?.linkedId !== user?.linkedId || previous?.name !== user?.name || previous?.email !== user?.email) {
+      previous?.linkedId !== user?.linkedId || previous?.name !== user?.name || previous?.email !== user?.email ||
+      previous?.phone !== user?.phone) {
       for (const listener of [...sessionListeners]) {
         if (sessionListeners.has(listener)) listener(user);
       }

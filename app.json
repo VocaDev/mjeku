@@ -27,11 +27,11 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F6F4EE",
+          "backgroundColor": "#F2F3F0",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "dark": {
-            "backgroundColor": "#0F1513",
+            "backgroundColor": "#0E1110",
             "image": "./assets/images/splash-icon-dark.png"
           }
         }
@@ -39,13 +39,38 @@
       [
         "expo-calendar",
         {
-          "calendarPermission": "Mjeku shton terminet te mjeku në kalendarin tënd."
+          "calendarPermission": "Aplikacioni shton terminet te mjeku në kalendarin tënd."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/android-icon-monochrome.png",
+          "color": "#0B7A4B",
+          "defaultChannel": "stock"
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Mjeku e përdor vendndodhjen tënde vetëm kur e ke hapur aplikacionin, për të të treguar barnatoret dhe mjekët më afër teje."
+          "locationWhenInUsePermission": "Aplikacioni e përdor vendndodhjen tënde vetëm kur e ke hapur, për të të treguar barnatoret dhe mjekët më afër teje."
+        }
+      ],
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Aplikacioni e përdor kamerën vetëm për të skanuar një kod ose barkod.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Aplikacioni i hap fotot vetëm që të zgjedhësh fotografinë e profilit.",
+          "cameraPermission": "Aplikacioni e përdor kamerën vetëm për të skanuar një kod ose barkod.",
+          "microphonePermission": false
         }
       ]
     ],

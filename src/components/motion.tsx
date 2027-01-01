@@ -7,7 +7,6 @@ import Animated, {
   useReducedMotion,
   useSharedValue,
   withDelay,
-  withRepeat,
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -33,18 +32,6 @@ function useEntrance(duration: number, delay = 0) {
   }, [delay, duration, progress, reduced]);
 
   return progress;
-}
-
-export function StampIn({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  const progress = useEntrance(420);
-  const entry = useAnimatedStyle(() => {
-    const remaining = 1 - progress.get();
-    return {
-      opacity: 1 - remaining,
-      transform: [{ translateY: -12 * remaining }, { scale: 1 + 0.8 * remaining }, { rotate: `${6 * remaining}deg` }],
-    };
-  });
-  return <Animated.View style={[styles.stamp, style, entry]}>{children}</Animated.View>;
 }
 
 export function TickNumber({ value, style }: { value: number; style?: StyleProp<TextStyle> }) {
@@ -81,33 +68,43 @@ function RollingNumber({ value, previous, style }: {
   );
 }
 
-export function RiseDigits({ text, style, delay = 0 }: {
+/** The pickup code, digit by digit, once. */
+export function RiseDigits({ text, style, delay = 0, maxFontSizeMultiplier }: {
   text: string;
   style?: StyleProp<TextStyle>;
   delay?: number;
+  maxFontSizeMultiplier?: number;
 }) {
   const reduced = useReducedMotion();
   const c = useColors();
   const textStyle = [type.bigNumber, { color: c.ink }, style];
-  if (reduced) return <Text style={textStyle}>{text}</Text>;
+  if (reduced) return <Text style={textStyle} maxFontSizeMultiplier={maxFontSizeMultiplier}>{text}</Text>;
   return (
     <View accessible accessibilityLabel={text} style={styles.digits}>
       {Array.from(text, (digit, i) => (
-        <RisingDigit key={i} digit={digit} delay={delay + i * 40} style={textStyle} />
+        <RisingDigit key={i} digit={digit} delay={delay + i * 40} style={textStyle} maxFontSizeMultiplier={maxFontSizeMultiplier} />
       ))}
     </View>
   );
 }
 
-function RisingDigit({ digit, delay, style }: { digit: string; delay: number; style: StyleProp<TextStyle> }) {
+function RisingDigit({ digit, delay, style, maxFontSizeMultiplier }: {
+  digit: string;
+  delay: number;
+  style: StyleProp<TextStyle>;
+  maxFontSizeMultiplier?: number;
+}) {
   const progress = useEntrance(320, delay);
   const entry = useAnimatedStyle(() => ({
     opacity: progress.get(),
     transform: [{ translateY: 12 * (1 - progress.get()) }],
   }));
-  return <Animated.Text aria-hidden style={[style, entry]}>{digit}</Animated.Text>;
+  return <Animated.Text aria-hidden style={[style, entry]} maxFontSizeMultiplier={maxFontSizeMultiplier}>{digit}</Animated.Text>;
 }
 
+const PULSE_CYCLES = 3;
+
+/** Slow rings while something is awaited. They stop after three cycles, or as soon as `active` ends: nothing loops for ever. */
 export function PulseRings({ color, size, active, children }: {
   color: string;
   size: number;
@@ -119,7 +116,7 @@ export function PulseRings({ color, size, active, children }: {
   useLayoutEffect(() => {
     if (!active || reduced) return;
     progress.set(0);
-    progress.set(withRepeat(withTiming(1, { duration: 2400, easing: Easing.linear }), -1));
+    progress.set(withTiming(PULSE_CYCLES, { duration: 2400 * PULSE_CYCLES, easing: Easing.linear }));
     return () => cancelAnimation(progress);
   }, [active, progress, reduced]);
   return (
@@ -140,7 +137,7 @@ function PulseRing({ progress, phase, color, size }: {
 }) {
   const ring = useAnimatedStyle(() => {
     const position = (progress.get() + phase) % 1;
-    return { opacity: 0.32 * (1 - position), transform: [{ scale: 1 + 0.75 * position }] };
+    return { opacity: progress.get() >= PULSE_CYCLES ? 0 : 0.32 * (1 - position), transform: [{ scale: 1 + 0.75 * position }] };
   });
   return (
     <View pointerEvents="none" aria-hidden style={[StyleSheet.absoluteFill, styles.pulse]}>
@@ -220,6 +217,7 @@ export function SlideIn({ children, style, from = 'right', duration = 300 }: {
   return <Animated.View style={[style, entry]}>{children}</Animated.View>;
 }
 
+/** Flashes once when `value` changes: green, or red when a number went down. */
 export function FlashRow({ value, children, style }: {
   value: string | number;
   children: ReactNode;
@@ -229,22 +227,25 @@ export function FlashRow({ value, children, style }: {
   const reduced = useReducedMotion();
   const previous = useRef(value);
   const opacity = useSharedValue(0);
+  const fell = useSharedValue(0);
   useLayoutEffect(() => {
     if (Object.is(previous.current, value)) return;
+    fell.set(typeof value === 'number' && value < Number(previous.current) ? 1 : 0);
     previous.current = value;
     if (reduced) return;
     opacity.set(1);
-    opacity.set(withTiming(0, { duration: 700, easing: easeOut }));
+    opacity.set(withTiming(0, { duration: 600, easing: easeOut }));
     return () => cancelAnimation(opacity);
-  }, [opacity, reduced, value]);
-  const flash = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  }, [fell, opacity, reduced, value]);
+  const { greenSoft, redSoft } = c;
+  const flash = useAnimatedStyle(() => ({ opacity: opacity.get(), backgroundColor: fell.get() ? redSoft : greenSoft }));
   return (
     <View style={style}>
       {!reduced && (
         <Animated.View
           pointerEvents="none"
           aria-hidden
-          style={[StyleSheet.absoluteFill, { backgroundColor: c.greenSoft, borderRadius: StyleSheet.flatten(style)?.borderRadius, borderCurve: 'continuous' }, flash]}
+          style={[StyleSheet.absoluteFill, { borderRadius: StyleSheet.flatten(style)?.borderRadius, borderCurve: 'continuous' }, flash]}
         />
       )}
       {children}
@@ -253,10 +254,9 @@ export function FlashRow({ value, children, style }: {
 }
 
 const styles = StyleSheet.create({
-  stamp: { alignSelf: 'flex-start', maxWidth: '100%' },
   clip: { overflow: 'hidden' },
   previous: { position: 'absolute', top: 0, left: 0, right: 0 },
-  digits: { flexDirection: 'row', flexWrap: 'wrap' },
+  digits: { flexDirection: 'row' },
   pulse: { alignItems: 'center', justifyContent: 'center' },
   measured: { flexShrink: 0 },
 });

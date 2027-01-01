@@ -1,7 +1,9 @@
+import { router } from 'expo-router';
+
 import { useUser } from '@/auth/AuthContext';
 import { ProfileScreen } from '@/components/ProfileScreen';
 import { VerificationBanner } from '@/components/VerificationBanner';
-import { Card, Empty, ErrorState, Muted, SectionTitle, Skeleton } from '@/components/ui';
+import { EmptyState, ErrorState, Group, LoadingRows, OfflineNote, Row, Section, ValueRow } from '@/components/ui';
 import { getDoctor, getWorkingHours } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 
@@ -10,28 +12,34 @@ export default function DoctorProfile() {
   const docId = user.linkedId ?? 'd1';
   const { data, error, refresh } = useQuery(() => Promise.all([getDoctor(docId), getWorkingHours(docId)]), [docId]);
   const [doctor, hours] = data ?? [];
+  const days = hours?.days.filter(Boolean).length;
 
   return (
-    <ProfileScreen>
+    <ProfileScreen photo={doctor?.photo} rows={doctor ? (
+      <Row title="Fotografia" chevron onPress={() => router.push('/doctor/photo')}
+        meta={!doctor.photo ? 'Nuk ke vendosur' : doctor.verification === 'verified' ? 'E shohin pacientët' : 'Nuk shfaqet për momentin'} />
+    ) : null}>
       {!data ? (
-        error ? <ErrorState actionVariant="blue" text="Të dhënat e praktikës nuk u ngarkuan." onRetry={() => void refresh()} />
-          : <Skeleton lines={3} />
+        error ? <ErrorState text="Të dhënat e praktikës nuk u ngarkuan." onRetry={() => void refresh()} />
+          : <LoadingRows count={3} />
       ) : doctor ? (
         <>
-          <VerificationBanner status={doctor.verification} note={doctor.license?.note} who="doctor" />
-          <SectionTitle>Praktika</SectionTitle>
-          <Card>
-            <Muted>{doctor.specialty} · {doctor.clinic}</Muted>
-            <Muted>{doctor.address}</Muted>
-            <Muted>
-              Vizita {doctor.price} €{doctor.rating ? ' · Vlerësimi ' + doctor.rating.toFixed(1).replace('.', ',') : ''}
-            </Muted>
-            {hours ? <Muted>{hours.days.filter(Boolean).length} ditë pune në javë · termine {hours.slotMinutes} min</Muted> : null}
-          </Card>
+          {error ? <OfflineNote onRetry={() => void refresh()} /> : null}
+          <VerificationBanner status={doctor.verification} license={doctor.license} refresh={refresh} who="doctor" />
+          <Section title="Praktika">
+            <Group>
+              <ValueRow label="Specializimi" value={doctor.specialty} />
+              <ValueRow label="Vendi" value={doctor.clinic} />
+              <ValueRow label="Adresa" value={doctor.address} />
+              <ValueRow label="Vizita" value={`${doctor.price} €`} />
+              {doctor.rating ? <ValueRow label="Vlerësimi" value={doctor.rating.toFixed(1).replace('.', ',')} /> : null}
+              {days !== undefined ? <ValueRow label="Ditë pune në javë" value={String(days)} /> : null}
+              {hours ? <ValueRow label="Një termin" value={`${hours.slotMinutes} min`} /> : null}
+            </Group>
+          </Section>
         </>
       ) : (
-        <Empty actionVariant="blue" title="Praktika nuk u gjet" text="Rifresko për të kontrolluar nëse të dhënat janë shtuar."
-          actionLabel="Rifresko" onAction={() => void refresh()} />
+        <EmptyState tone="blue" title="Praktika nuk u gjet" actionLabel="Provo përsëri" onAction={() => void refresh()} />
       )}
     </ProfileScreen>
   );

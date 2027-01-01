@@ -1,23 +1,28 @@
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 import { verificationKey } from '@/components/admin/keys';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { listVerifications } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
-import { radius, touch, type, useColors } from '@/theme';
+import { useKeyboardShown } from '@/lib/useKeyboardShown';
+import { useTabLabel } from '@/lib/useTabLabel';
+import { touch, type, useColors } from '@/theme';
 
 const TABS = [
   { name: '(home)', title: 'Paneli', sf: 'square.grid.2x2', md: 'dashboard' },
-  { name: 'verify', title: 'Verifiko', sf: 'checkmark.seal', md: 'verified' },
+  { name: 'verify', title: 'Verifikimet', sf: 'checkmark.seal', md: 'verified' },
   { name: 'catalogue', title: 'Barnat', sf: 'books.vertical', md: 'library_books' },
   { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
 ] as const;
+const NAMES = TABS.map((tab) => tab.title);
 
 export default function AdminTabs() {
   const c = useColors();
+  const tabLabel = useTabLabel(NAMES);
+  const typing = useKeyboardShown();
   const pending = usePendingKeys();
   const { data } = useQuery(() => listVerifications('pending'), []);
   // A request that is being approved or refused no longer waits, even before the write is done.
@@ -39,12 +44,8 @@ export default function AdminTabs() {
           <Tabs.Screen key={name} name={name} options={{
             title,
             tabBarBadge: name === 'verify' && waiting ? waiting : undefined,
-            tabBarAccessibilityLabel: name === 'verify' && waiting ? `Verifiko, ${waiting} në pritje` : title,
-            tabBarIcon: ({ focused }) => (
-              <View style={[styles.icon, focused && { backgroundColor: c.amberSoft }]}>
-                <Icon ios={sf} md={md} color={focused ? c.amberText : c.muted} />
-              </View>
-            ),
+            tabBarAccessibilityLabel: name === 'verify' && waiting ? `Verifikimet, ${waiting} në pritje` : title,
+            tabBarIcon: ({ focused }) => <Icon ios={sf} md={md} color={focused ? c.greenText : c.muted} />,
           }} />
         ))}
       </Tabs>
@@ -53,11 +54,14 @@ export default function AdminTabs() {
 
   return (
     <NativeTabs
-      tintColor={c.amberText}
-      iconColor={{ default: c.muted, selected: c.amberText }}
-      labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
+      tintColor={c.greenText}
+      iconColor={{ default: c.muted, selected: c.greenText }}
+      // Android shows only the chosen tab's name unless it is told to show them all.
+      labelVisibilityMode="labeled"
+      labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
-      indicatorColor={c.amberSoft}
+      hidden={typing}
+      disableIndicator
       badgeBackgroundColor={c.red}
       badgeTextColor={c.onRed}
       minimizeBehavior="never">
@@ -74,5 +78,4 @@ export default function AdminTabs() {
 
 const styles = StyleSheet.create({
   item: { minHeight: touch.min, minWidth: touch.min },
-  icon: { width: 56, height: 32, borderRadius: radius.pill, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
 });

@@ -1,4 +1,6 @@
 // Public data API. Expo inlines the direct environment access at bundle time.
+import { emailLink } from '@/lib/appLinks';
+
 import { demoApi } from './demo-api';
 import { createSupabaseApi } from './supabase-api';
 import { getSupabaseClient } from './supabase-client';
@@ -6,13 +8,14 @@ import type { DataSource } from './data-contract';
 
 export const DATA_SOURCE = process.env.EXPO_PUBLIC_DATA_SOURCE === 'supabase' ? 'supabase' : 'demo';
 
-const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient) : demoApi;
+const source: DataSource = DATA_SOURCE === 'supabase' ? createSupabaseApi(getSupabaseClient, () => emailLink('login')) : demoApi;
 
 export const {
   onDataChange,
   listMedicines,
   getMedicine,
   searchMedicines,
+  suggestMedicines,
   pharmaciesWithMedicine,
   listOnDutyPharmacies,
   getPharmacy,
@@ -39,11 +42,18 @@ export const {
   getDoctor,
   listFreeSlots,
   bookAppointment,
+  rescheduleAppointment,
   getWorkingHours,
   setWorkingHours,
   cancelAppointment,
+  cancelAppointmentByDoctor,
   setAppointmentStatus,
+  joinWaitlist,
+  leaveWaitlist,
+  isOnWaitlist,
+  countWaitlist,
   listDoctorAppointments,
+  listEarlierVisits,
   listPatientAppointments,
   signIn,
   register,
@@ -57,6 +67,8 @@ export const {
   getVerification,
   approveVerification,
   rejectVerification,
+  suspendProvider,
+  restoreProvider,
   getAdminSummary,
   addMedicine,
   updateMedicine,
@@ -75,6 +87,11 @@ export const {
   addMedicineBarcode,
   listFavorites,
   setFavorite,
+  listSavedMedicines,
+  setSavedMedicine,
+  setSavedNotify,
+  getMedicineAlerts,
+  setMedicineAlerts,
   listRecentSearches,
   addRecentSearch,
   clearRecentSearches,
@@ -86,7 +103,13 @@ export const {
   deleteAccount,
   updatePassword,
   uploadLicense,
+  resubmitLicense,
+  setDoctorPhoto,
+  removeDoctorPhoto,
   setProfileLocation,
+  openRecoveryLink,
+  updateMyProfile,
+  getLicenseFile,
   restoreSession,
   onSessionChange,
 } = source;
@@ -95,8 +118,10 @@ export type {
   Appointment,
   AppointmentStatus,
   BookResult,
+  RescheduleResult,
   ConfirmResult,
   Doctor,
+  DoctorPhoto,
   License,
   MedRequest,
   Medicine,
@@ -116,6 +141,7 @@ export type {
   Reservation,
   ReservationStatus,
   ActionResult,
+  HandOverResult,
   ApproveResult,
   MedicineHit,
   PharmacyAvailability,
@@ -146,6 +172,9 @@ export type {
   PharmacyMedicineAvailability,
   PharmacyContact,
   FavoriteKind,
+  SavedMedicine,
+  MedicineAlertSettings,
+  MedicineInfo,
   Favorite,
   TimeOff,
   AddTimeOffResult,
@@ -153,10 +182,18 @@ export type {
   UpdatePasswordResult,
   LicenseUpload,
   UploadLicenseResult,
+  PhotoUpload,
+  SetPhotoResult,
+  ResubmitLicenseResult,
+  RecoveryResult,
+  ProfileInput,
+  ProfileProblem,
+  UpdateProfileResult,
+  LicenseFile,
   DataErrorCode,
   DataSource,
 } from './data-contract';
-export { DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, startOfDay, validCoordinates } from './data-contract';
+export { ALERT_RADIUS_OPTIONS, DEFAULT_ALERT_RADIUS_KM, DEFAULT_MEDICINE_ALERTS, DataError, HOLD_MS, MIN_PASSWORD_LENGTH, SLOT_OPTIONS, isOpenReservation, parsePickupQr, pickupQrPayload, recipientOf, roundCoordinate, startOfDay, validCoordinates, validPhone, barcodeProblem, wholeBarcode, validLicenseFile, validLicenseNumber, mimeOfName, ANSWER_MS, RESCHEDULE_NOTICE_MS, rxStatus } from './data-contract';
 export { ROLE_LABEL, looksLikeEmail, type Role } from '../config/test-users';
 export { NEWS_SOURCES, SCOPE_LABEL, type NewsItem, type NewsScope } from './news';
 export { useNews } from './useNews';

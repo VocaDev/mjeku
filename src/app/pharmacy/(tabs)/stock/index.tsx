@@ -1,211 +1,128 @@
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState, type ComponentRef } from 'react';
-import { FlatList, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { FlatList, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TopTitle } from '@/components/nav';
-import { FlashRow, TickNumber } from '@/components/motion';
-import { PharmacyLabel, usePharmacyWork } from '@/components/PharmacyActions';
-import { Button, Chip, Empty, ErrorState, Icon, LOW_STOCK_MAX, Muted, Notice, SectionTitle, Skeleton } from '@/components/ui';
-import type { StockLine } from '@/data/api';
-import { haptic } from '@/lib/haptics';
+import { stockKey, together } from '@/components/pharmacy/logic';
+import { openStockOf } from '@/components/pharmacy/rows';
+import { medicineTitle, usePharmacyWork } from '@/components/PharmacyActions';
+import { Scanner } from '@/components/Scanner';
+import {
+  AboveKeyboard, EmptyState, ErrorState, FilterTabs, FormIcon, formLabel, HeaderAction, LoadingRows, LOW_STOCK_MAX, Notice, OfflineNote, Row,
+  SearchField, StatusText, Stepper,
+} from '@/components/ui';
+import { getStock, type StockLine } from '@/data/api';
+import { useOnline, useQuery } from '@/lib/useApi';
 import { useRefresh } from '@/lib/useRefresh';
-import { radius, sys, touch, type, useColors } from '@/theme';
+import { space, useColors } from '@/theme';
 
-const filters = [
-  { label: 'Të gjitha', empty: 'Katalogu është bosh', match: (_line: StockLine) => true },
-  { label: 'Pak', empty: 'Asnjë bar me pak kuti', match: ({ qty }: StockLine) => qty >= 1 && qty <= LOW_STOCK_MAX },
-  { label: 'Pa stok', empty: 'Asnjë bar pa stok', match: ({ qty }: StockLine) => qty === 0 },
-  { label: 'Kërkohen', empty: 'Asnjë bar që kërkohet tani', match: ({ demand }: StockLine) => demand > 0 },
-];
+const FILTERS = [
+  { key: 'all', label: 'Të gjitha', empty: 'Stoku është bosh', match: (_line: StockLine) => true },
+  { key: 'low', label: 'Pak', empty: 'Asnjë bar me pak kuti', match: ({ qty }: StockLine) => qty >= 1 && qty <= LOW_STOCK_MAX },
+  { key: 'out', label: 'Pa stok', empty: 'Asnjë bar pa stok', match: ({ qty }: StockLine) => qty === 0 },
+  { key: 'asked', label: 'Kërkohen', empty: 'Askush nuk pyet për barna tani', match: ({ demand }: StockLine) => demand > 0 },
+] as const;
+type FilterKey = (typeof FILTERS)[number]['key'];
 
-const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const receive = () => router.push('/pharmacy/receive');
 
 export default function PharmacyStock() {
   const c = useColors();
-  const { stock: { data, error, refresh }, changeStock, receipts, setReceipts } = usePharmacyWork();
-  const { refreshing, onRefresh } = useRefresh(refresh);
+  const { filter } = useLocalSearchParams<{ filter?: string }>();
+  // The address holds the filter, so "Pa stok" on "Sot" opens the right list every time.
+  const chosen = FILTERS.find(({ key }) => key === filter) ?? FILTERS[0];
+  const select = (key: FilterKey) => router.setParams({ filter: key });
+  const { phId, stock: { data, error, refresh }, drafts, findBarcode } = usePharmacyWork();
+  const online = useOnline();
   const [query, setQuery] = useState('');
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [filter, setFilter] = useState(0);
-  const [receiving, setReceiving] = useState(false);
-  const [actionError, setActionError] = useState<{ medId: string; message: string } | null>(null);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const [scanning, setScanning] = useState(false);
+  const term = query.trim();
+  // The search reads the whole catalogue from the server, so it waits until the typing stops.
+  const [asked, setAsked] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setAsked(term), 250);
+    return () => clearTimeout(timer);
+  }, [term]);
+  const search = useQuery(async () => ({ term: asked, lines: asked ? await getStock(phId, asked) : [] }), [phId, asked]);
+  const { refreshing, onRefresh } = useRefresh(() => Promise.all([refresh(), search.refresh()]));
 
-  useFocusEffect(useCallback(() => {
-    if (!receiving) return;
-    const frame = requestAnimationFrame(() => input.current?.focus());
-    return () => cancelAnimationFrame(frame);
-  }, [receiving]));
-
-  const term = fold(query.trim());
   const all = data ?? [];
-  const matching = all.filter(({ medicine }) =>
-    !term || [medicine.name, ...medicine.aliases].some((name) => fold(name).includes(term)));
-  const list = receiving ? (term ? matching : []) : matching.filter(filters[filter].match);
-  const setReceivingMode = (next: boolean) => {
-    setReceipts([]);
-    setQuery('');
-    setFilter(0);
-    setReceiving(next);
-  };
-  const edit = (line: StockLine) => {
-    input.current?.blur();
-    if (receiving) setQuery('');
-    router.push({ pathname: '/pharmacy/stock-keypad', params: { medId: line.medicine.id, ...(receiving ? { mode: 'add' } : {}) } });
-  };
-  const step = async (line: StockLine, delta: number) => {
-    setActionError(null);
-    const result = await changeStock(line, { mode: 'step', amount: delta });
-    if ('error' in result) {
-      haptic.error();
-      setActionError({ medId: line.medicine.id, message: result.error });
-    }
+  // Results of an earlier word are never shown under the new one, and the pharmacy's own line is the fresher one.
+  const results = search.data?.term === term ? search.data.lines : undefined;
+  const list = term ? (results ?? []).map((line) => all.find((own) => own.medicine.id === line.medicine.id) ?? line) : all.filter(chosen.match);
+
+  const onScan = async (barcode: string) => {
+    const medicine = await findBarcode(barcode);
+    if (!medicine) return 'Ky barkod nuk është në katalog. Kërkoje barin me emër.';
+    setScanning(false);
+    setQuery(`${medicine.name} ${medicine.strength}`.trim());
   };
 
   const header = (
-    <View style={{ gap: 12 }}>
-      <TopTitle
-        title={receiving ? 'Pranim malli' : 'Stoku'}
-        right={!receiving ? (
-          <Pressable accessibilityLabel="Historiku i stokut" accessibilityRole="button"
-            style={({ pressed }) => [styles.target, pressed && { backgroundColor: c.line }]}
-            onPress={() => router.push('/pharmacy/stock-history')}>
-            <Icon ios="clock.arrow.circlepath" md="history" size={24} />
-          </Pressable>
-        ) : undefined}
-      />
-      {actionError && !list.some(({ medicine }) => medicine.id === actionError.medId) && (
-        <Notice tone="error" text={actionError.message} onClose={() => setActionError(null)} />
+    <View style={styles.header}>
+      <TopTitle title="Stoku" right={(
+        <View style={styles.actions}>
+          <HeaderAction icon={{ ios: 'barcode.viewfinder', md: 'barcode_scanner' }} label="Pranim" accessibilityLabel="Pranim malli" onPress={receive} />
+          <HeaderAction icon={{ ios: 'clock.arrow.circlepath', md: 'history' }} accessibilityLabel="Historiku i stokut"
+            onPress={() => router.push('/pharmacy/stock-history')} />
+        </View>
+      )} />
+      <SearchField value={query} onChangeText={setQuery} label="Kërko barin" autoCapitalize="none" onScan={() => setScanning(true)} />
+      {term ? null : (
+        <FilterTabs accessibilityLabel="Stoku" selected={chosen.key} onSelect={select}
+          tabs={FILTERS.map(({ key, label, match }) => ({ key, label, count: data && key !== 'all' ? all.filter(match).length : undefined }))} />
       )}
-      <View style={[
-        styles.search,
-        { backgroundColor: c.card, borderColor: c.field },
-        Platform.OS === 'web' && searchFocused && { borderColor: c.greenText, borderWidth: 2 },
-      ]}>
-        <Icon ios="magnifyingglass" md="search" size={20} color={c.muted} />
-        <TextInput ref={input} value={query} onChangeText={setQuery} placeholder="Kërko barin" placeholderTextColor={c.muted}
-          accessibilityLabel="Kërko barin" returnKeyType="search"
-          onFocus={() => setSearchFocused(true)} onBlur={() => setSearchFocused(false)}
-          style={[styles.input, { color: c.ink }, Platform.OS === 'web' && styles.webInput]} />
-      </View>
-      {receiving ? (
-        <>
-          <Button label="Përfundo" variant="green" onPress={() => setReceivingMode(false)} />
-          {receipts.length > 0 && (
-            <View style={{ gap: 8 }}>
-              <SectionTitle>Pranuar tani</SectionTitle>
-              {receipts.map(({ id, name, added, total }) => (
-                <Muted key={id}>{name} · +{added} · {total} kuti gjithsej</Muted>
-              ))}
-            </View>
-          )}
-        </>
-      ) : (
-        <>
-          <Button label="Pranim malli" onPress={() => setReceivingMode(true)}
-            icon={<Icon ios="truck.box" md="local_shipping" size={22} color={c.paper} />} />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-            {filters.map(({ label, match }, index) => (
-              <Chip key={label} label={index ? label + ' (' + all.filter(match).length + ')' : label}
-                active={filter === index} onPress={() => setFilter(index)} />
-            ))}
-          </View>
-        </>
-      )}
+      {data && (error || !online) ? <OfflineNote onRetry={onRefresh} /> : null}
     </View>
   );
 
-  const empty = !data ? (error ? <ErrorState onRetry={onRefresh} /> : <><Skeleton /><Skeleton /></>)
-    : receiving && !term ? <Empty title="Kërko barin që more" text="Zgjidhe nga rezultatet për të shtuar kutitë."
-      actionLabel="Kërko barin" onAction={() => input.current?.focus()} />
-      : term && !matching.length ? <Empty title={'Nuk e gjetëm "' + query.trim() + '"'}
-        text="Provo emrin e barit ose pastro kërkimin." actionLabel="Pastro kërkimin" onAction={() => { setQuery(''); input.current?.focus(); }} />
-        : <Empty title={filters[filter].empty} text="Ndrysho filtrin për të parë barnat e tjera."
-          actionLabel="Shih të gjitha" onAction={() => { setFilter(0); setQuery(''); }} />;
+  const failed = term ? search.error && asked === term : error;
+  const waiting = term ? !results : !data;
+  // One element, not a fragment: FlatList gives its empty component an onLayout.
+  const empty = waiting ? (failed ? <ErrorState onRetry={onRefresh} busy={refreshing} /> : <LoadingRows leading="thumb" />)
+    : term ? <EmptyState title={`"${term}" nuk u gjet`} text="Provo vetëm fillimin e emrit." actionLabel="Pastro kërkimin" onAction={() => setQuery('')} />
+      : !all.length ? <EmptyState title="Stoku është bosh" text="Shto barnat që ke në raft, që pacientët t'i gjejnë." actionLabel="Fillo pranimin" onAction={receive} />
+        : <EmptyState title={chosen.empty} actionLabel="Shih të gjitha" onAction={() => select('all')} />;
 
   return (
     // On iOS the native large title sits above the list, so no top inset of our own.
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.paper }} edges={Platform.OS === 'ios' ? [] : ['top']}>
-      <FlatList data={list} keyExtractor={(line) => line.medicine.id}
-        contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" contentInsetAdjustmentBehavior="automatic"
-        refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
-        renderItem={({ item }) => (
-          <View style={{ gap: 8 }}>
-            <StockRow line={item} receiving={receiving} onEdit={() => edit(item)} onStep={(delta) => void step(item, delta)} />
-            {actionError?.medId === item.medicine.id && (
-              <Notice tone="error" text={actionError.message} onClose={() => setActionError(null)} />
-            )}
-          </View>
-        )}
-      />
-    </SafeAreaView>
+    <AboveKeyboard>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.page }} edges={Platform.OS === 'ios' ? [] : ['top']}>
+        {scanning ? <Scanner mode="barcode" onScan={onScan} onClose={() => setScanning(false)} /> : null}
+        <FlatList data={list} keyExtractor={(line) => line.medicine.id} extraData={drafts}
+          contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}
+          refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
+          renderItem={({ item }) => <StockRow line={item} />} />
+      </SafeAreaView>
+    </AboveKeyboard>
   );
 }
 
-function StockRow({ line, receiving, onEdit, onStep }: {
-  line: StockLine; receiving: boolean; onEdit: () => void; onStep: (delta: number) => void;
-}) {
-  const c = useColors();
-  const { medicine, qty, held, demand } = line;
-  const status = qty === 0 ? 'Pa stok' : qty <= LOW_STOCK_MAX ? 'Pak' : null;
-  const tone = qty === 0 ? c.red : qty <= LOW_STOCK_MAX ? c.amberText : c.muted;
-  const stripe = qty === 0 ? c.red : qty <= LOW_STOCK_MAX ? c.amber : c.green;
-  const history = () => router.push({ pathname: '/pharmacy/stock-history', params: { medId: medicine.id } });
+function StockRow({ line }: { line: StockLine }) {
+  const { drafts, problems, stepStock } = usePharmacyWork();
+  const { medicine, held, demand } = line;
+  const qty = drafts[medicine.id] ?? line.qty;
+  const name = medicineTitle(medicine);
+  const problem = problems[stockKey(medicine.id)];
+  const asked = demand ? `${demand} e ${demand === 1 ? 'kërkon' : 'kërkojnë'}` : undefined;
+  const label = [qty === 0 ? 'Pa stok' : qty <= LOW_STOCK_MAX ? 'Pak' : undefined, asked].filter(Boolean).join(', ');
   return (
-    <PharmacyLabel stripe={stripe}>
-      <FlashRow value={qty} style={{ borderRadius: radius.button, borderCurve: 'continuous' }}>
-        <View style={[styles.between, { flexWrap: 'wrap', gap: 6 }]}>
-          <Pressable accessibilityRole="button"
-            accessibilityLabel={receiving ? 'Shto kuti për ' + medicine.name : 'Historiku për ' + medicine.name}
-            onPress={receiving ? onEdit : history}
-            style={({ pressed }) => [styles.medicineTarget, pressed && { backgroundColor: c.card2 }]}>
-            <Text maxFontSizeMultiplier={1.4} style={[type.medName, { fontSize: 18, color: c.ink }]}>{medicine.name}</Text>
-            <Muted>{medicine.strength}{status && <Text style={{ color: tone }}> · {status}</Text>}</Muted>
-          </Pressable>
-          {receiving ? (
-            <Button label="Shto kuti" small variant="ghost" onPress={onEdit} />
-          ) : (
-            <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-              <StockStep label={'Pakëso sasinë për ' + medicine.name} symbol="−" disabled={qty <= held} onPress={() => onStep(-1)} />
-              <Pressable accessibilityRole="button" accessibilityLabel={'Vendos sasinë për ' + medicine.name + ', tani ' + qty}
-                onPress={onEdit} style={({ pressed }) => [
-                  styles.target, { minWidth: 48, paddingHorizontal: 3, borderBottomWidth: 2, borderStyle: 'dashed',
-                    borderColor: c.field, backgroundColor: pressed ? c.card2 : 'transparent' },
-                ]}>
-                <TickNumber value={qty} style={{ fontSize: 26, textAlign: 'center' }} />
-              </Pressable>
-              <StockStep label={'Shto sasinë për ' + medicine.name} symbol="+" disabled={false} onPress={() => onStep(1)} />
-            </View>
-          )}
-        </View>
-        {held > 0 && <Muted>{held === 1 ? '1 kuti e mbajtur' : held + ' kuti të mbajtura'}{qty <= held ? ' · Sasia nuk mund të ulet.' : ''}</Muted>}
-        {demand > 0 && <Muted style={{ color: c.amberText }}>{demand === 1 ? '1 pacient po e kërkon' : demand + ' pacientë po e kërkojnë'}</Muted>}
-      </FlashRow>
-    </PharmacyLabel>
-  );
-}
-
-function StockStep({ label, symbol, disabled, onPress }: {
-  label: string; symbol: string; disabled: boolean; onPress: () => void;
-}) {
-  const c = useColors();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled}
-      onPress={onPress} style={({ pressed }) => [
-        styles.target, { borderWidth: 1, borderColor: c.field, backgroundColor: pressed ? c.line : c.card, opacity: disabled ? 0.45 : 1 },
-      ]}>
-      <Text style={{ ...sys.bold, fontSize: 24, color: c.ink }} maxFontSizeMultiplier={1.4}>{symbol}</Text>
-    </Pressable>
+    <Row dense leading={<FormIcon form={medicine.form} size={38} />} title={medicine.name}
+      meta={[together([medicine.strength, formLabel(medicine.form).toLowerCase()].filter(Boolean).join(', ')), held ? `${held} për rezervime` : undefined]}
+      status={label ? <StatusText tone={qty === 0 ? 'out' : 'low'} label={label} icon={null} /> : undefined}
+      onPress={() => router.push({ pathname: '/pharmacy/stock-history', params: { medId: medicine.id } })} accessibilityHint="Hap historikun"
+      action={(
+        <Stepper value={qty} min={held} of={`sasinë për ${name}`} onChange={(_next, delta) => stepStock(line, delta)}
+          onPressValue={() => openStockOf(medicine.id)} />
+      )}
+      footer={problem ? <Notice tone="error" text={problem} /> : undefined} />
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingTop: 20, paddingBottom: 40, gap: 10 },
-  between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  target: { minWidth: touch.min, minHeight: touch.min, borderRadius: radius.button, borderCurve: 'continuous', alignItems: 'center', justifyContent: 'center' },
-  search: { minHeight: touch.primary, borderWidth: 1.5, borderRadius: radius.input, borderCurve: 'continuous', paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  input: { ...type.body, flex: 1, minHeight: touch.primary - 3, paddingVertical: 8 },
-  webInput: { outlineWidth: 0 },
-  medicineTarget: { flexGrow: 1, flexShrink: 1, flexBasis: 112, minHeight: touch.min, minWidth: touch.min, justifyContent: 'center', borderRadius: 8, borderCurve: 'continuous' },
+  content: { flexGrow: 1, padding: space[20], paddingBottom: space[40] },
+  header: { gap: 10, marginBottom: space[4] },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space[8], marginRight: -space[8] },
 });

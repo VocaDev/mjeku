@@ -29,7 +29,11 @@ Merr: id e barit. Kthen: barin ose `null`.
 
 **`searchMedicines(query)`** · MVP 2
 Merr: tekstin e kërkimit. Kthen: barnat që përputhen, secili me `pharmacyCount` (sa barnatore e kanë të lirë).
-Rregulla: kërkon te emri tregtar, emri gjenerik dhe fjalët e njohura ("temperaturë"), pa dallim shkronjash e theksesh (`ë` = `e`); kërkim bosh kthen listë bosh.
+Rregulla: kërkon te emri tregtar, emri gjenerik dhe fjalët e njohura ("temperaturë"), pa dallim shkronjash e theksesh (`ë` = `e`); kërkim bosh kthen listë bosh. Emri dhe fortësia gjejnë barin në çfarëdo renditjeje, me ose pa hapësirë para njësisë: "aspirin 100", "100mg aspirin". Fortësia e saktë del para të tjerave. E njëjta vlen për kërkimin te stoku.
+
+**`suggestMedicines(query)`**
+Merr: tekstin e një kërkimi që s'gjeti asgjë. Kthen: deri në 3 emra ose substanca që i ngjajnë, më i afërti i pari ("Mos deshe Paracetamol?"). Bosh kur s'ka asgjë të afërt ose teksti ka më pak se 4 shkronja.
+Rregulla: ngjashmëria e `pg_trgm`, nga 0,35 e lart, njësoj në demo (`src/data/suggest.ts`) dhe në server. Edhe për vizitorin.
 
 **`pharmaciesWithMedicine(medId)`** · MVP 2, 3
 Merr: id e barit. Kthen: barnatoret që e kanë, secila me `qty` të lirë, më e afërta e para.
@@ -44,15 +48,18 @@ Merr: id e barnatores. Kthen: emrin, adresën, orarin, telefonin, distancën, `o
 
 ## Rezervimi i barit
 
-Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `expired`. Rregullat 1–6 te seksioni 3 i PROPOZIMI-001.
+Gjendjet: `pending` → `confirmed` → `picked`; ose `rejected`, `cancelled`, `expired`, `unanswered`. Rregullat 1–6 te seksioni 3 i PROPOZIMI-001.
 
 **`reserve(input)`** · MVP 3
 Merr: `medId`, `pharmacyId`, `forWhom` (`self` / `other`), plus pacienti (nga sesioni). Kthen: rezervimin e ri (`id`, `code`, `status: 'pending'`, `createdAt`).
 Rregulla: nis si `pending` dhe **nuk mban asnjë copë**. Kodi i marrjes është 4 shifra dhe nuk përsëritet te e njëjta barnatore për rezervime të hapura. Pacienti e sheh kodin vetëm pasi rezervimi bëhet `confirmed`. Barnatorja nuk e merr kurrë kodin nga serveri: te çdo rezervim i saj `code` vjen bosh (`''`). Kodin ia tregon pacienti në banak.
+**Jashtë orarit nuk rezervohet (#22):** kur barnatorja është e mbyllur, hedh `DataError('pharmacy-closed')`. Orari lexohet nga teksti `hours`, me kohën e Kosovës dhe me rregullin e `openStatus` (`08:00–20:00` ose `24 orë`). Teksti në formë tjetër nuk bllokon asgjë. Barnatorja kujdestare (`onDuty`) llogaritet e hapur në çdo orë. Rezervimi që është tashmë i hapur kthehet si më parë.
+
+**Pas "E kemi" (#20):** nëse kjo barnatore iu përgjigj "E kemi" kërkesës së hapur të pacientit brenda 60 minutave të fundit dhe ka kuti të lirë, rezervimi kthehet menjëherë `confirmed`. Përndryshe nis si `pending`. Rezervimi e mbyll kërkesën e pacientit për atë bar, te cilado barnatore.
 
 **`confirmReservation(id)`** · MVP 3, 11
 Merr: id e rezervimit. Kthen: `'ok'`, `'no-stock'` ose `'not-pending'`.
-Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`. **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`.
+Rregulla: vetëm barnatorja e pronarit, vetëm nga `pending`. Në një transaksion: nëse copat e lira (stoku minus të mbajturat) janë më pak se 1, kthen `'no-stock'` dhe nuk ndryshon asgjë. Përndryshe `confirmed`, `confirmedAt = tani`, `expiresAt = tani + 2 orë`, ose ora e mbylljes nëse vjen më herët (kujdestarja, "24 orë" dhe barnatorja që e konfirmon pas mbylljes: 2 orë). **Dy konfirmime njëkohësh për copën e fundit: vetëm njëri kalon** (kyçje e rreshtit të stokut), tjetri merr `'no-stock'`. Rezervimi më i vjetër se 60 minuta kthen `'not-pending'` dhe mbyllet si `unanswered`.
 
 **`rejectReservation(id)`** · MVP 11
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
@@ -63,12 +70,13 @@ Merr: id dhe `by` (`'patient'` ose `'pharmacy'`, parazgjedhje `'patient'`; aplik
 Rregulla: nga `pending` ose `confirmed`, nga pacienti i vet (ose barnatorja). Bëhet `cancelled`. Nëse ishte `confirmed`, copa mbajtur lirohet. Nuk anulohet pasi është `picked`, `rejected` ose `expired`.
 
 **`handOverReservation(id, code)`** · MVP 11
-Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja. Kthen: `'ok'` ose `'not-allowed'`.
+Merr: id e rezervimit dhe kodin 4-shifror që ka futur barnatorja, ose `code` nga `parsePickupQr`. Kthen: `'ok'`, `'not-allowed'`, `'too-many-attempts'` ose `'code-blocked'`.
 Rregulla: vetëm barnatorja e pronarit, vetëm nga `confirmed` dhe para skadimit. Në një transaksion: rezervimi bëhet `picked` dhe stoku zbret 1 (vetëm tani del copa nga stoku), me një rresht te historiku i stokut. **Kodi kërkohet gjithmonë, edhe në demo:** kod që mungon, është bosh, ka formë të gabuar ose nuk përputhet me rezervimin kthen `'not-allowed'` dhe nuk ndryshon asgjë. Ekrani i dorëzimit e kërkon kodin nga farmacisti kur nuk ka ardhur nga fusha "Dorëzo me kod".
+**Kufijtë e provave (#21):** pas 10 kodeve të gabuara në 15 minuta, barnatorja merr `'too-many-attempts'` për 15 minuta, edhe te `findReservationByCode`. Pas 5 kodeve të gabuara për të njëjtin rezervim, ai kthen `'code-blocked'` dhe pacienti njoftohet një herë. Numërohen vetëm kodet me 4 shifra që nuk përputhen. Kodi i pestë dhe i dhjetë i gabuar e thonë vetë që u bllokua. QR-ja nuk bllokohet.
 
 **`expireReservations(now?)`** · MVP 3 (rregulli 6)
 Merr: asgjë (`now` është vetëm për teste). Kthen: sa rezervime skaduan.
-Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Në backend e bën `pg_cron` çdo minutë; aplikacioni e thërret çdo 30 sekonda vetëm për të rifreskuar.
+Rregulla: çdo rezervim `confirmed` me `expiresAt` e kaluar bëhet `expired`, `closedAt = expiresAt`; copa lirohet, stoku nuk ndryshon. Çdo rezervim `pending` më i vjetër se 60 minuta bëhet `unanswered`, `closedAt = createdAt + 60 minuta`, dhe të dyja palët njoftohen. Në backend e bën `pg_cron` çdo minutë; ndryshimi mbërrin me Realtime, dhe thirrja e aplikacionit çdo 30 sekonda nuk bën asgjë.
 
 **`getReservation(id)`** · MVP 3, 8
 Merr: id. Kthen: rezervimin me barin, barnatoren dhe `freeUnits` (copat e lira tani te ajo barnatore), ose `null`.
@@ -89,11 +97,11 @@ Rregulla: një pacient ka vetëm një kërkesë të hapur për të njëjtin bar;
 
 **`answerRequest(requestId, pharmacyId, answer)`** · MVP 4, 10
 Merr: kërkesën, barnatoren (nga sesioni), `'has'` ose `'no'`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). Në demo, "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë; Hata vendos nëse e duam këtë edhe në backend.
+Rregulla: vetëm për kërkesa të hapura dhe vetëm për barnatoret brenda rrezes. Një përgjigje për barnatore (rishkrimi lejohet). "E kemi" vendos edhe 1 copë në stok nëse ishte 0, që pacienti të mund ta rezervojë. "Nuk e kemi" e heq atë copë vetëm kur e njëjta kërkesë kishte marrë "E kemi", copa nuk po mbahet për askënd, stoku nuk është ndryshuar me dorë dhe barnatorja nuk i ka thënë "E kemi" një kërkese tjetër të hapur për të njëjtin bar. Kur copa hiqet, rezervimet `pending` për të (nga pacientë që nuk kishin pyetur) bëhen `rejected` dhe pacienti merr arsyen. Kur të gjitha barnatoret e verifikuara që e morën kërkesën thonë "Nuk e kemi", pacienti merr një herë njoftimin "Asnjëra s'e ka"; kërkesa mbetet e hapur.
 
 **`closeRequest(requestId)`** · MVP 4
 Merr: kërkesën. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm pacienti i vet, vetëm nga e hapur; pas mbylljes barnatoret nuk e shohin më.
+Rregulla: vetëm pacienti i vet, vetëm nga e hapur; pas mbylljes barnatoret nuk e shohin më. Mbyllet edhe vetë: kur pacienti e rezervon barin, ose pas 24 orëve (`REQUEST_MS`), me njoftim.
 
 **`listPatientRequests(patientId)`** · MVP 4, 8
 Merr: pacientin. Kthen: kërkesat e hapura me barin dhe `haveIt`, barnatoret që thanë "E kemi".
@@ -108,13 +116,13 @@ Rregulla: Realtime, që kërkesa e re shfaqet menjëherë.
 Kthen: `activeReservations` (`pending` + `confirmed`), `readyReservations` (`confirmed`), `replies` (përgjigjet "E kemi" te kërkesat e hapura). Mjafton një thirrje e lehtë, jo lista e plotë.
 
 **`getPharmacySummary(pharmacyId)`** · MVP 10, 11, 12
-Kthen: `newRequests` (kërkesa të hapura pa përgjigje nga ajo), `toConfirm` (rezervime `pending`), `outOfStock` (barna me stok 0).
+Kthen: `newRequests` (kërkesa të hapura pa përgjigje nga ajo), `toConfirm` (rezervime `pending`), `outOfStock` (barna të stokut të vet me 0 copë).
 
 ## Stoku
 
 **`getStock(pharmacyId, query?)`** · MVP 12
-Merr: barnatoren dhe, nëse do, tekst kërkimi. Kthen: një rresht për çdo bar: `qty` (në raft), `held` (e mbajtur për rezervime `confirmed`) dhe `demand` (kërkesa të hapura për atë bar).
-Rregulla: vetëm barnatorja e vet. Barnat pa rresht stoku shfaqen me `qty` 0.
+Merr: barnatoren dhe, nëse do, tekst kërkimi. Kthen: pa tekst, stokun e barnatores (barnat që i ka shtuar, edhe kur kanë mbaruar, dhe ato që pacientët po ia kërkojnë tani); me tekst, deri në 50 barna nga i gjithë katalogu, që të shtohet një bar i ri. Çdo rresht ka `qty` (në raft), `held` (e mbajtur për rezervime `confirmed`) dhe `demand` (kërkesa të hapura për atë bar).
+Rregulla: vetëm barnatorja e vet. Bari që nuk është shtuar ende del vetëm te kërkimi, me `qty` 0. Rezervimi i një pacienti nuk e shton barin në stok.
 
 **`setStock(pharmacyId, medId, qty)`** · MVP 12
 Merr: barnatoren, barin, sasinë e re. Kthen: sasinë që u ruajt.
@@ -131,7 +139,7 @@ Merr: asgjë. Kthen: mjekët me specializim, klinikë, adresë, çmim, vlerësim
 Rregulla: vetëm mjekët e verifikuar nga admini (MVP 14); një mjek `pending` ose `rejected` nuk shfaqet.
 
 **`getDoctor(id)`** · MVP 6
-Merr: id. Kthen: mjekun ose `null`.
+Merr: id. Kthen: mjekun ose `null`. Mjeku ka edhe `photo` = `{ id, url }` kur ka vendosur fotografi (edhe te `listDoctors` dhe `listPatientAppointments`), dhe vetëm për vete `photoConsentAt`. `url` është lidhje e përkohshme, `id` mbetet e njëjta sa kohë fotografia nuk ndryshon. Pa `photo` shfaqen shkronjat e para të emrit.
 
 **`listFreeSlots(doctorId, dayStart)`** · MVP 7, 13
 Merr: mjekun dhe fillimin e ditës (mesnata vendore). Kthen: fillimet e orëve të lira.
@@ -146,23 +154,39 @@ Merr: mjekun (nga sesioni) dhe `hours` në formën e mësipërme. Kthen: `{ ok: 
 Rregulla: vetëm mjeku i vet. E vlefshme: gjatësia është një nga 15/20/30/45/60, çdo ditë pune fillon para se të mbarojë, në hapa 5 minutash, dhe nxë të paktën një termin. **Terminet që janë caktuar tashmë nuk preken**, edhe nëse bien jashtë orarit të ri; `outsideHours` tregon sa terminet e ardhshme (`booked`/`arrived`) janë jashtë orarit, që mjeku t'i trajtojë vetë. Çdo termin ruan gjatësinë e vet kur caktohet, kështu që ndryshimi i gjatësisë nuk e prish të vjetrin. Një orë është e lirë vetëm nëse nuk përputhet me asnjë termin tjetër (jo vetëm fillim i njëjtë).
 
 **`bookAppointment(input)`** · MVP 7
-Merr: `doctorId`, `start`, `reason` (deri 120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
-Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut.
+Merr: `doctorId`, `start`, `reason` (deri 120 shenja) dhe, kur vjen dikush tjetër, `forName` (1–120 shenja), plus pacienti nga sesioni. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason: 'slot-taken' }`.
+Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: e garanton databaza (exclusion constraint me `tstzrange` + `btree_gist`), jo vetëm aplikacioni. Orari duhet të jetë i lirë sipas `listFreeSlots`; përndryshe kthen `'slot-taken'`, edhe kur ora është jashtë orarit të mjekut. Një pacient ka deri në 5 termine të ardhshme dhe cakton deri në 10 në orë, edhe nëse i anulon; pastaj `'limit-reached'`. Me `forName`, `patientName` te termini është ai që vjen, dhe `bookedBy` është emri i llogarisë; pa të, `bookedBy` mungon. Emri bosh ose tepër i gjatë është gabim.
+
+**`rescheduleAppointment(id, start)`** · issue #26
+Merr: id dhe orën e re. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason }` me `'slot-taken'` ose `'not-allowed'`.
+Rregulla: vetëm pacienti i vet, vetëm nga `booked`, deri 2 orë para fillimit (`RESCHEDULE_NOTICE_MS`). Ora e re duhet të jetë e lirë sipas `listFreeSlots` të të njëjtit mjek. Ndryshohet i njëjti termin në një transaksion: nëse ora e re është zënë, e vjetra mbetet.
 
 **`cancelAppointment(id)`** · MVP 7
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm pacienti i vet, vetëm nga `booked`. Orari lirohet.
 
+**`cancelAppointmentByDoctor(id, reason)`** · issue #27
+Merr: id dhe arsyen, 1–120 shenja. Kthen: `'ok'` ose `'not-allowed'`; arsyeja e pavlefshme është gabim.
+Rregulla: vetëm mjeku i vet, vetëm nga `booked` dhe para se të nisë termini. Orari lirohet dhe pacienti e merr arsyen: në njoftim dhe te termini i anuluar. Arsyeja fshihet bashkë me llogarinë e pacientit.
+
+**`joinWaitlist(doctorId)`, `leaveWaitlist(doctorId)`, `isOnWaitlist(doctorId)`, `countWaitlist(doctorId)`** · issue #25
+Merr: mjekun, plus pacienti nga sesioni. Kthen: `'ok'` ose `'not-allowed'` për dy të parat, pastaj po/jo dhe numrin.
+Rregulla: në listë hyn vetëm pacienti dhe vetëm te mjeku i verifikuar, një herë për mjek. Hyrja vlen 30 ditë; hyrja e dytë e zgjat. Kur lirohet një orë që mund të caktohet (anulim nga cilado palë, zhvendosje ose fshirje llogarie), njoftohen të gjithë në listë, një herë për orë, përveç pacientit që e liroi. Orën e merr ai që e cakton i pari, dhe caktimi e heq nga lista. Lista njoftohet edhe kur mjeku s'kishte asnjë orë të lirë në 7 ditët që tregon aplikacioni dhe tani ka: orar i ri, kohë e mbyllur që hiqet, ose një ditë e re. Këtë e kontrollon një punë çdo 5 minuta, nga ora 8:00 deri në 20:59, një herë për çdo hapje. Ora që e anulon vetë mjeku nuk ofrohet. Mjeku sheh vetëm numrin, jo emrat.
+
 **`setAppointmentStatus(id, status)`** · MVP 13
 Merr: id dhe `'arrived'`, `'noshow'` ose `'done'`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`. Asnjë kalim tjetër.
+Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` → `done`; `noshow` → `arrived` vetëm ditën e vizitës, për pacientin që vonohet. Asnjë kalim tjetër.
 
 **`listDoctorAppointments(doctorId, from, to)`** · MVP 13
 Merr: mjekun (nga sesioni) dhe intervalin [`from`, `to`). Kthen: terminet, më të hershmit të parët, pa të anuluarat.
 Rregulla: mjeku sheh vetëm terminet e veta. Emri i pacientit dhe arsyeja shfaqen vetëm te mjeku i atij termini.
 
+**`listEarlierVisits(appointmentId)`** · MVP 13
+Merr: id e një termini. Kthen: vizitat `done` të të njëjtit person te i njëjti mjek, në vitin para atij termini, më të rejat të parat.
+Rregulla: vetëm mjeku i atij termini; të tjerët marrin listë bosh. ID-ja e llogarisë nuk i jepet mjekut. Një llogari mund të caktojë për disa persona, prandaj vizitat e saj dhe të secilit person nuk përzihen: personi tjetër gjendet me emër, pa dalluar shkronjat e mëdha. Emri i shkruar ndryshe tregon më pak, kurrë vizitat e dikujt tjetër.
+
 **`listPatientAppointments(patientId)`** · MVP 7, 8
-Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët, pa të anuluarat.
+Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët. I anuluari ka `cancelledBy` (`patient`, `doctor`, `profile` kur mjeku u pezullua ose u largua; mungon kur nuk dihet) dhe, kur e anuloi mjeku, `cancelReason`. Te “Të miat” qëndron derisa të kalojë dita, pastaj te historiku.
 
 ## Llogaria
 
@@ -200,19 +224,27 @@ Rregulla: njësoj; mjeku nuk del te `listDoctors` derisa të miratohet.
 Merr: `'pharmacy'` ose `'doctor'`. Kthen: `{ fileName }`. Demo: nuk ngarkon asgjë, kthen një emër skedari sikur personi të kishte zgjedhur foto. Me Supabase: ngarkon skedarin e zgjedhur në një bucket Storage **privat** dhe kthen rrugën e tij; vetëm admini dhe pronari e lexojnë.
 
 **`listVerifications(status?)`** · MVP 14
-Merr: `'pending'` (parazgjedhje), `'verified'` ose `'rejected'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
+Merr: `'pending'` (parazgjedhje), `'verified'`, `'rejected'` ose `'suspended'`. Kthen: regjistrimet (`kind`, `id`, emri, adresa ose specializimi, numri i licencës, skedari, përgjegjësi, kur u dorëzua, kur u vendos, arsyeja e refuzimit, dhe `suspendedBefore` = `{ name, reason, at }` kur licenca me të njëjtin numër është pezulluar te një profil tjetër, dhe `refusedBefore` = `{ reason, at }` kur licenca në pritje është ridërguar pas një refuzimi). Në pritje: më të vjetrat të parat. Të vendosura: vendimi i fundit i pari.
 Rregulla: vetëm admini.
 
 **`getVerification(kind, id)`** · MVP 14
 Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
 
 **`approveVerification(kind, id, checks)`** · MVP 14
-Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'` ose `'needs-location'`.
-Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'`, `'needs-location'` ose `'needs-license'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Skedari i licencës duhet të jetë ngarkuar; ndryshe kthen `'needs-license'`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
 
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.
 Rregulla: vetëm admini, vetëm nga `pending`. Profili bëhet `rejected`; arsyen e sheh pronari te profili i vet. Pronari njoftohet.
+
+**`suspendProvider(kind, id, reason)`**
+Merr: llojin, id dhe arsyen (e detyrueshme, deri 500 shenja). Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `verified`. Profili bëhet `suspended` dhe nuk shfaqet, nuk rezervohet dhe nuk caktohet më. Rezervimet `pending`/`confirmed` dhe terminet e ardhshme anulohen dhe pacientët njoftohen, pa arsyen. Pronari hyn ende dhe e sheh arsyen (`license.note`). Shënohet te `audit_logs`. Pacientët nuk pezullohen: admini nuk ka listë pacientësh.
+
+**`restoreProvider(kind, id)`**
+Merr: llojin dhe id. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: vetëm admini, vetëm nga `suspended`. Profili bëhet përsëri `verified`; çka u anulua mbetet e anuluar. Pronari njoftohet.
 
 **`getAdminSummary()`** · MVP 14
 Kthen: `pendingPharmacies`, `pendingDoctors`, `activePharmacies`, `activeDoctors`, `openRequests`, `medicines`. Numra të thjeshtë, pa të dhëna pacientësh.
@@ -265,9 +297,17 @@ Kthen marrësin e një llogarie (shih më sipër). Del kur të bëhet login-i i 
 | `broadcastRequest` | çdo barnatore e verifikuar afër | "Kërkesë e re" |
 | `answerRequest` "E kemi" (herën e parë) | pacienti | "E kemi!" |
 | `bookAppointment` | mjeku dhe pacienti | "Termin i ri" / "Termini u caktua" |
+| `rescheduleAppointment` | mjeku | "Termini u zhvendos", me orën e vjetër dhe të re |
 | `cancelAppointment` | mjeku | "Termini u anulua" |
+| `cancelAppointmentByDoctor` | pacienti | "Mjeku e anuloi terminin", me orën dhe arsyen; hap mjekun për të zgjedhur orë tjetër |
+| lirohet një orë | të gjithë në listën e pritjes së mjekut, përveç atij që e liroi | "U lirua një orë", me ditën dhe orën |
+| mjeku hap orë pasi s'kishte asnjë | të gjithë në listën e pritjes së mjekut | "Ka orë të lira", me orën e parë; së paku 6 orë pas njoftimit të fundit për atë mjek |
 | `registerPharmacy` / `registerDoctor` | admini | "Verifikim i ri" |
+| `resubmitLicense` | admini | "Verifikim i ri", me emrin e profilit |
 | `approveVerification` / `rejectVerification` | pronari i profilit | "Profili u miratua" / "Verifikimi u refuzua", me arsyen |
+| `suspendProvider` | pronari i profilit dhe pacientët me rezervim ose termin | "Profili u pezullua", me arsyen / "Rezervimi u anulua" ose "Termini u anulua" |
+| `restoreProvider` | pronari i profilit | "Profili u rikthye" |
+| `removeDoctorPhoto` nga admini | mjeku | "Fotografia u hoq" |
 
 ## Vendndodhja
 
@@ -285,7 +325,7 @@ Me backend-in kjo kalon te serveri:
 
 Këto janë te `api.ts` që ekranet të importojnë nga një vend, por nuk lexojnë asnjë të dhënë nga databaza:
 
-- **`HOLD_MS`**: 2 orë, sa mbahet një rezervim i konfirmuar. Duhet të përputhet me backend-in.
+- **`HOLD_MS`**: 2 orë, më së shumti sa mbahet një rezervim i konfirmuar. Duhet të përputhet me backend-in.
 - **`SLOT_OPTIONS`**: gjatësitë e terminit që mjeku mund t'i zgjedhë (15, 20, 30, 45, 60 minuta). Duhet të përputhet me kontrollin në `setWorkingHours`.
 - **`startOfDay(t?)`**: mesnata vendore e një ore.
 - **`isOpenReservation(r)`**: `pending` ose `confirmed`.
@@ -331,15 +371,15 @@ Rregulla: Vetëm farmacisti pronar. Telefoni deri 40 shenja dhe orari deri 120.
 
 **`findReservationByCode(pharmacyId, code)`**
 Merr: barnatoren dhe kodin 4-shifror. Kthen: rezervimin ose `null`.
-Rregulla: Vetëm barnatorja pronare dhe e verifikuar, për rezervim të konfirmuar që ende s’ka skaduar.
+Rregulla: Vetëm barnatorja pronare dhe e verifikuar, për rezervim të konfirmuar që ende s’ka skaduar. Pas 10 kodeve të gabuara në 15 minuta hedh `DataError('too-many-attempts')`.
 
 **`pickupQrPayload(reservation)`**
-Merr: `id` dhe `code`. Kthen: tekstin `mjeku:pickup:<id>:<code>`.
-Rregulla: Ekrani duhet ta shfaqë vetëm për rezervim të konfirmuar.
+Merr: `id` dhe `pickupToken`. Kthen: tekstin `mjeku:pickup:<id>:<pickupToken>`, ose `null` kur mungon.
+Rregulla: `pickupToken` e merr vetëm pacienti, pas konfirmimit. QR-ja nuk e mban kodin 4-shifror, sepse serveri s’do ta dallonte skanimin nga shkrimi dhe kufiri i provave do të anashkalohej.
 
 **`parsePickupQr(text)`**
 Merr: tekstin e skanuar. Kthen: `{ id, code }` ose `null`.
-Rregulla: Kontrollon formatin dhe 4 shifrat. Dorëzimin e autorizon serveri.
+Rregulla: Kontrollon formatin. `code` është çelësi i gjatë i QR-së: dërgoje te `handOverReservation(id, code)`, jo te `findReservationByCode`. Dorëzimin e autorizon serveri.
 
 **`findMedicineByBarcode(barcode)`**
 Merr: barkodin si tekst. Kthen: barin përkatës ose `null`.
@@ -383,7 +423,7 @@ Rregulla: Vetëm mjeku i vet.
 
 **`registerPushToken(token, platform)`**
 Merr: token-in dhe `ios`, `android` ose `web`. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: Kërkon sesion dhe mban deri 10 token-ët më të rinj për llogari. Regjistrimi nuk dërgon push.
+Rregulla: Kërkon sesion dhe mban deri 10 token-ët më të rinj për llogari. Njoftimet e reja u dërgohen vetëm token-ëve të Expo-s (`ExponentPushToken[…]`) në `ios` dhe `android`.
 
 **`unregisterPushToken(token)`**
 Merr: token-in e pajisjes. Kthen: `'ok'` ose `'not-allowed'`.
@@ -391,7 +431,7 @@ Rregulla: Vepron për llogarinë e kyçur.
 
 **`deleteAccount()`**
 Merr: asgjë. Kthen: `'ok'` ose `'not-allowed'`.
-Rregulla: Llogaria fshin veten dhe sesioni mbyllet. Skedarët e licencës hiqen manualisht. Historiku i stokut ruan emrin e farmacistit.
+Rregulla: Llogaria fshin veten dhe sesioni mbyllet. Skedarët e licencës hiqen manualisht. Historiku i stokut ruan emrin e farmacistit. Kur profili është i pezulluar, numri i licencës, emri i profilit, data dhe arsyeja ruhen 2 vjet, vetëm për adminin: ai i sheh kur dikush regjistrohet me të njëjtën licencë.
 
 **`updatePassword(newPassword)`**
 Merr: fjalëkalimin e ri. Kthen: `'ok'`, `'weak-password'` ose `'not-allowed'`.
@@ -399,7 +439,19 @@ Rregulla: Kërkon sesion, përfshi sesionin e rikuperimit. Minimumi i aplikacion
 
 **`uploadLicense(file)`**
 Merr: emrin, tipin MIME dhe përmbajtjen. Kthen: `'ok'`, `'invalid-file'` ose `'not-allowed'`.
-Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën në pritje. Ofruesi i refuzuar s’mund të ridorëzojë.
+Rregulla: JPEG, PNG ose PDF, deri në 5 MiB. Lidh skedarin privat me licencën në pritje. I refuzuari përdor `resubmitLicense`.
+
+**`resubmitLicense(number, file)`**
+Merr: numrin e licencës (1 deri 100 shenja) dhe skedarin, si te `uploadLicense`. Kthen: `'ok'`, `'invalid-number'`, `'invalid-file'` ose `'not-allowed'`.
+Rregulla: vetëm barnatorja ose mjeku i kyçur, dhe vetëm kur profili është `rejected`. Numri dhe skedari ndryshojnë bashkë, profili kthehet në `pending` dhe hyn në fund të radhës. Admini njoftohet. I pezulluari nuk e përdor dot. Skedari që u refuzua nuk pranohet përsëri. `'not-allowed'` vjen edhe kur licenca është dërguar tashmë (p.sh. prekja e dytë, ose përgjigjja e parë humbi): ngarkoje profilin përsëri para se të tregosh gabim.
+
+**`setDoctorPhoto(photo, consent)`**
+Merr: fotografinë e vogël katrore (`data`, `uri`; e përgatit `pickPhoto`) dhe pëlqimin. Kthen: `'ok'`, `'needs-consent'`, `'invalid-file'` ose `'not-allowed'`.
+Rregulla: vetëm mjeku i miratuar, vetëm për vete. **Pa pëlqim nuk dërgohet asgjë**: serveri e shënon kohën e pëlqimit dhe vetëm atëherë jep vendin ku mund të ngarkohet skedari. JPEG ose PNG, deri në 512 KiB. Para dërgimit, `cleanPhoto` heq vendndodhjen (EXIF) dhe çdo gjë tjetër përveç vetë figurës. E reja zë vendin e së vjetrës, dhe skedari i vjetër fshihet. E shohin pacientët dhe mysafirët, vetëm derisa profili është `verified`.
+
+**`removeDoctorPhoto(doctorId)`**
+Merr: mjekun. Kthen: `'ok'` ose `'not-allowed'`.
+Rregulla: mjeku e heq të vetën, edhe i pezulluar; admini heq një të papërshtatshme dhe mjeku njoftohet. Bashkë me fotografinë hiqet pëlqimi. Të njëjtën gjë bën `deleteAccount`.
 
 **`setProfileLocation(kind, id, lat, lng)`**
 Merr: llojin, id e ofruesit dhe koordinatat. Kthen: `'ok'` ose `'not-allowed'`.
@@ -419,8 +471,8 @@ Rregulla: Kështu njoftimet e ofruesve lidhen me barnatoren ose mjekun.
 
 **`DATA_SOURCE`** është `'demo'` ose `'supabase'`. Demo mbetet parazgjedhja.
 
-**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `not-signed-in`, `not-allowed`, `network`, `unknown` ose `confirm-email`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
+**`DataError`** përmban një `DataErrorCode`: `limit-reached`, `too-many-attempts`, `code-blocked`, `not-signed-in`, `not-allowed`, `network`, `unknown`, `confirm-email` ose `pharmacy-closed`. Kufiri është 10 rezervime të reja dhe 10 kërkesa të reja për pacient në orë. Ekranet që shkruajnë ende nuk i kapin këto gabime kudo.
 
 ### Tipat e kontratës
 
-Tipat e tjerë që eksporton `api.ts` për hyrjet, rezultatet dhe listat janë `Appointment`, `AppointmentStatus`, `BookResult`, `ConfirmResult`, `License`, `MedRequest`, `Medicine`, `DayHours`, `MedicineInput`, `MedicineWrite`, `RemoveMedicineResult`, `SetHoursResult`, `StockMovement`, `StockReason`, `AppNotification`, `NotificationKind`, `VerificationKind`, `WorkingHours`, `Reservation`, `ReservationStatus`, `ActionResult`, `MedicineHit`, `PharmacyAvailability`, `ReserveInput`, `ReservationDetail`, `BroadcastInput`, `PatientRequest`, `PharmacyRequest`, `PatientSummary`, `PharmacySummary`, `StockLine`, `StockMovementDetail`, `DoctorListing`, `AppointmentDetail`, `BookInput`, `Credentials`, `SignInResult`, `RegisterInput`, `RegisterResult`, `RegisterProviderResult`, `RegisterPharmacyInput`, `RegisterDoctorInput`, `PasswordResetResult`, `VerificationItem`, `VerificationChecks`, `AdminSummary`, `PharmacyMedicineAvailability`, `PharmacyContact`, `FavoriteKind`, `Favorite`, `TimeOff`, `AddTimeOffResult`, `PushPlatform`, `UpdatePasswordResult`, `LicenseUpload`, `UploadLicenseResult`, `DataSource`, `Role`, `NewsItem`, `NewsScope`.
+Tipat e tjerë që eksporton `api.ts` për hyrjet, rezultatet dhe listat janë `Appointment`, `AppointmentStatus`, `BookResult`, `ConfirmResult`, `License`, `MedRequest`, `Medicine`, `DayHours`, `MedicineInput`, `MedicineWrite`, `RemoveMedicineResult`, `SetHoursResult`, `StockMovement`, `StockReason`, `AppNotification`, `NotificationKind`, `VerificationKind`, `WorkingHours`, `Reservation`, `ReservationStatus`, `ActionResult`, `HandOverResult`, `MedicineHit`, `PharmacyAvailability`, `ReserveInput`, `ReservationDetail`, `BroadcastInput`, `PatientRequest`, `PharmacyRequest`, `PatientSummary`, `PharmacySummary`, `StockLine`, `StockMovementDetail`, `DoctorListing`, `AppointmentDetail`, `BookInput`, `Credentials`, `SignInResult`, `RegisterInput`, `RegisterResult`, `RegisterProviderResult`, `RegisterPharmacyInput`, `RegisterDoctorInput`, `PasswordResetResult`, `VerificationItem`, `VerificationChecks`, `AdminSummary`, `PharmacyMedicineAvailability`, `PharmacyContact`, `FavoriteKind`, `Favorite`, `TimeOff`, `AddTimeOffResult`, `PushPlatform`, `UpdatePasswordResult`, `LicenseUpload`, `UploadLicenseResult`, `DataSource`, `Role`, `NewsItem`, `NewsScope`.

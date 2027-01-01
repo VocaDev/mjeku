@@ -1,9 +1,10 @@
-import { useLayoutEffect, useState, useSyncExternalStore } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, AppState, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SlideIn } from '@/components/motion';
-import { cardShadow, radius, space, sys, touch, type, useColors } from '@/theme';
+import { floatShadow, radius, space, sys, touch, type, useColors } from '@/theme';
+import { Pressable } from '@/components/ui/press';
 
 type ToastAction = () => void | string | Promise<void | string>;
 
@@ -86,7 +87,8 @@ function replaceToast(options?: ToastOptions, undone = false) {
 function showNextError() {
   if (!snapshot.host || snapshot.toast) return;
   const message = errors.shift();
-  if (message) showToast({ message });
+  // Something was not saved: it stays long enough to be read by someone who is also serving a customer.
+  if (message) showToast({ message, duration: 8000 });
 }
 
 async function runAction(action: ToastAction, commitId?: number) {
@@ -120,6 +122,11 @@ export function flushToasts() {
   if (snapshot.toast) settleToast(snapshot.toast);
 }
 
+/** The app is being left, and may never come back: an action still waiting out its "Zhbëj" is written now. */
+function saveWaiting() {
+  if (snapshot.toast?.commit) flushToasts();
+}
+
 function mountHost(host: symbol) {
   hosts.push(host);
   publish(host, snapshot.toast);
@@ -133,7 +140,7 @@ function mountHost(host: symbol) {
 }
 
 /** Mount beside the screen content. Set bottomOffset to the height of any overlapping tab bar. */
-export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.primary }: {
+export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.button }: {
   bottomOffset?: number;
 }) {
   const [host] = useState(() => Symbol('ToastHost'));
@@ -141,6 +148,14 @@ export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.pri
   const insets = useSafeAreaInsets();
   const c = useColors();
   useLayoutEffect(() => mountHost(host), [host]);
+  useEffect(() => {
+    const state = AppState.addEventListener('change', (next) => { if (next !== 'active') saveWaiting(); });
+    if (Platform.OS === 'web') window.addEventListener('pagehide', saveWaiting);
+    return () => {
+      state.remove();
+      if (Platform.OS === 'web') window.removeEventListener('pagehide', saveWaiting);
+    };
+  }, []);
   const toast = current.host === host ? current.toast : undefined;
   useLayoutEffect(() => {
     if (Platform.OS === 'ios' && toast) AccessibilityInfo.announceForAccessibility(toast.message);
@@ -150,12 +165,12 @@ export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.pri
   return (
     <View pointerEvents="box-none" style={[styles.host, { bottom: insets.bottom + bottomOffset + space[12] }]}>
       <SlideIn key={toast.id} from="bottom" duration={240}
-        style={[styles.snackbar, cardShadow(c), { backgroundColor: c.ink }]}>
+        style={[styles.snackbar, floatShadow(c), { backgroundColor: c.ink }]}>
         <Text
           accessibilityRole="alert"
           accessibilityLiveRegion="polite"
           aria-live="polite"
-          style={[styles.message, { color: c.paper }]}>
+          style={[styles.message, { color: c.page }]}>
           {toast.message}
         </Text>
         {toast.undo || toast.commit ? (
@@ -163,7 +178,7 @@ export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.pri
             accessibilityRole="button"
             onPress={() => settleToast(toast, true)}
             style={({ pressed }) => [styles.undo, pressed && { opacity: 0.75 }]}>
-            <Text style={[styles.undoLabel, { color: c.paper }]} maxFontSizeMultiplier={1.4}>Zhbëj</Text>
+            <Text style={[styles.undoLabel, { color: c.page }]} maxFontSizeMultiplier={1.4}>Zhbëj</Text>
           </Pressable>
         ) : null}
       </SlideIn>
@@ -172,12 +187,12 @@ export function ToastHost({ bottomOffset = Platform.OS === 'web' ? 0 : touch.pri
 }
 
 const styles = StyleSheet.create({
-  host: { position: 'absolute', left: 14, right: 14, zIndex: 10 },
+  host: { position: 'absolute', left: space[12], right: space[12], zIndex: 10 },
   snackbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.button, borderCurve: 'continuous',
-    minHeight: touch.primary,
+    borderRadius: radius.control, borderCurve: 'continuous',
+    minHeight: touch.button,
     paddingVertical: 6,
     paddingStart: space[16],
     paddingEnd: space[8],
@@ -185,12 +200,12 @@ const styles = StyleSheet.create({
   },
   message: { ...type.body, flex: 1 },
   undo: {
-    minWidth: touch.min,
-    minHeight: touch.min,
+    minWidth: touch.hit,
+    minHeight: touch.hit,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: space[12],
-    borderRadius: 10, borderCurve: 'continuous',
+    borderRadius: radius.rowButton, borderCurve: 'continuous',
   },
   undoLabel: { ...type.body, ...sys.bold, textDecorationLine: 'underline' },
 });

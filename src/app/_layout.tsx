@@ -1,29 +1,36 @@
-import { ArchivoNarrow_700Bold } from '@expo-google-fonts/archivo-narrow';
-import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AuthProvider, useAuth } from '@/auth/AuthContext';
+import { ConfigProblem } from '@/components/ConfigProblem';
+import { DoubleTapGuard } from '@/components/DoubleTapGuard';
 import { useStackOptions } from '@/components/nav';
+import { useAppFonts } from '@/components/ui/fonts';
+import { DATA_SOURCE } from '@/data/api';
+import { supabaseConfigProblem } from '@/data/supabase-client';
+import { PushNotifications } from '@/lib/pushDevice';
 import { useReservationExpiry } from '@/lib/useApi';
+import { ReminderBridge } from '@/lib/useReminders';
 import { useColors, useIsDark } from '@/theme';
 import '@/web.css';
 
 SplashScreen.preventAutoHideAsync();
 
+// Supabase mode without its variables: say so instead of starting an app that can't load anything.
+const configProblem = DATA_SOURCE === 'supabase' ? supabaseConfigProblem() : null;
+
 export default function RootLayout() {
-  // Only the display face (medicine names and pickup codes) is loaded; every other text uses the system font.
-  const [loaded, error] = useFonts({ ArchivoNarrow_700Bold });
+  const fontsReady = useAppFonts();
   const dark = useIsDark();
   const c = useColors();
 
   useEffect(() => {
-    if (loaded || error) SplashScreen.hideAsync();
-  }, [loaded, error]);
+    if (fontsReady) SplashScreen.hideAsync();
+  }, [fontsReady]);
 
-  if (!loaded && !error) return null;
+  if (!fontsReady) return null;
 
   // The navigation theme matches our palette, so there is no white flash between screens.
   const base = dark ? DarkTheme : DefaultTheme;
@@ -32,12 +39,16 @@ export default function RootLayout() {
     colors: { ...base.colors, background: c.paper, card: c.paper, text: c.ink, border: c.line, primary: c.green },
   };
 
+  if (configProblem) return <ConfigProblem text={configProblem} />;
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <ThemeProvider value={theme}>
         <AuthProvider>
           <StatusBar style="auto" />
-          <RootStack />
+          <DoubleTapGuard>
+            <RootStack />
+          </DoubleTapGuard>
         </AuthProvider>
       </ThemeProvider>
     </GestureHandlerRootView>
@@ -56,24 +67,30 @@ function RootStack() {
   const options = useStackOptions(false);
 
   return (
-    <Stack screenOptions={{ ...options, headerShown: false }}>
-      <Stack.Screen name="index" />
-      <Stack.Protected guard={!user || role === 'patient'}>
-        <Stack.Screen name="patient" />
-        <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
-        <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'pharmacy'}>
-        <Stack.Screen name="pharmacy" />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'doctor'}>
-        <Stack.Screen name="doctor" />
-      </Stack.Protected>
-      <Stack.Protected guard={role === 'admin'}>
-        <Stack.Screen name="admin" />
-      </Stack.Protected>
-    </Stack>
+    <>
+      <PushNotifications user={user} />
+      <ReminderBridge />
+      <Stack screenOptions={{ ...options, headerShown: false }}>
+        <Stack.Screen name="index" />
+        {/* Open to every role: it ends the session and still shows that the account is gone. */}
+        <Stack.Screen name="delete-account" options={{ headerShown: true, title: '' }} />
+        <Stack.Protected guard={!user || role === 'patient'}>
+          <Stack.Screen name="patient" />
+          <Stack.Screen name="staff" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="login" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="register" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="forgot" options={{ headerShown: true, title: '' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'pharmacy'}>
+          <Stack.Screen name="pharmacy" />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'doctor'}>
+          <Stack.Screen name="doctor" />
+        </Stack.Protected>
+        <Stack.Protected guard={role === 'admin'}>
+          <Stack.Screen name="admin" />
+        </Stack.Protected>
+      </Stack>
+    </>
   );
 }

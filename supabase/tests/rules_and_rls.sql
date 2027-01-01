@@ -82,6 +82,10 @@ insert into auth.users (id, email, raw_user_meta_data) values
 update auth.users set raw_user_meta_data = '{"account_type":"admin","name":"Forged name"}'
   where id = '10000000-0000-4000-8000-000000000001';
 
+-- Reservations are refused outside opening hours; these checks must pass at any time of day.
+update public.pharmacies set hours = '24 orë' where owner_id in (
+  '10000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000012');
+
 select set_config('mjeku_test.ph_a', p.id::text, true) from public.pharmacies as p
   where p.owner_id = '10000000-0000-4000-8000-000000000011';
 select set_config('mjeku_test.ph_b', p.id::text, true) from public.pharmacies as p
@@ -94,6 +98,8 @@ select set_config('mjeku_test.doc_b', d.id::text, true) from public.doctors as d
   where d.owner_id = '10000000-0000-4000-8000-000000000022';
 select set_config('mjeku_test.doc_pending', d.id::text, true) from public.doctors as d
   where d.owner_id = '10000000-0000-4000-8000-000000000023';
+-- An approval needs a licence file; these fixtures have none in Storage.
+update public.provider_licenses set object_path = 'prove/' || file_name where object_path is null;
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000031","role":"authenticated"}';
@@ -601,12 +607,15 @@ declare
 begin
   for v_attempt in 1..10 loop
     v_request := (public.broadcast_request(v_med)->>'id')::uuid;
+    if v_attempt = 10 and (public.broadcast_request(v_med)->>'id')::uuid is distinct from v_request then
+      raise exception 'hourly limit blocked an idempotent retry';
+    end if;
+    -- Reserving closes the request.
     v_reservation := (public.reserve(v_med, v_ph, 'self')->>'id')::uuid;
-    if v_attempt = 10 and (
-      (public.broadcast_request(v_med)->>'id')::uuid is distinct from v_request
-      or (public.reserve(v_med, v_ph, 'self')->>'id')::uuid is distinct from v_reservation
-    ) then raise exception 'hourly limit blocked an idempotent retry'; end if;
-    if public.close_request(v_request) is distinct from 'ok'
+    if v_attempt = 10 and (public.reserve(v_med, v_ph, 'self')->>'id')::uuid is distinct from v_reservation then
+      raise exception 'hourly limit blocked an idempotent retry';
+    end if;
+    if public.close_request(v_request) is distinct from 'not-allowed'
       or public.cancel_reservation(v_reservation) is distinct from 'ok' then
       raise exception 'could not close the hourly limit fixtures';
     end if;
