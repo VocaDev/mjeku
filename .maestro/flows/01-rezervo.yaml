@@ -1,0 +1,144 @@
+# A guest searches, looks at the medicine and the map, reserves, signs in on the way and gets the ticket.
+appId: com.mjeku.sim
+name: 01-rezervo
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-ballina"
+- tapOn: "Emri i barit.*"
+- inputText: "parac"
+- extendedWaitUntil:
+    visible: ".*Paracetamol 500 mg.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-kerkimi-tastiera"
+- tapOn: ".*Paracetamol 500 mg.*"
+- extendedWaitUntil:
+    visible: "Rezervo te .*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-bari"
+- tapOn: "Harta"
+- waitForAnimationToEnd:
+    timeout: 12000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-harta"
+- tapOn:
+    text: "Barnatorja Ibri.*"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-harta-tjeter"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- extendedWaitUntil:
+    visible: "Rreth barit"
+    timeout: 15000
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-bari-poshte"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn:
+    text: "Rezervo te Barnatorja Qendra"
+    index: 0
+- extendedWaitUntil:
+    visible: "Hyr me email"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-porta"
+- tapOn: "Hyr me email"
+- extendedWaitUntil:
+    visible: "Fjalëkalimi"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-hyrja"
+- scrollUntilVisible:
+    element: "Plotëso llogarinë test"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Plotëso llogarinë test"
+- scrollUntilVisible:
+    element: "Hyr"
+    direction: UP
+    centerElement: true
+    timeout: 15000
+- tapOn: "Hyr"
+- runFlow:
+    when:
+      visible: "Not Now"
+    commands:
+      - takeScreenshot: 08b-ruaj-fjalekalimin
+      - tapOn: "Not Now"
+- extendedWaitUntil:
+    visible: "Ta rezervojmë\\?"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-fleta-pas-hyrjes"
+- assertVisible: "Dërgo rezervimin"
+- assertVisible: "Jo tani"
+- tapOn:
+    text: "Për dikë tjetër"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-fleta-per-dike"
+- tapOn: "Dërgo rezervimin"
+- extendedWaitUntil:
+    visible: "Po e konfirmon barnatorja"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-bileta"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "12-bileta-poshte"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn: "Mbyll"
+- extendedWaitUntil:
+    visible: "Rezervimi yt"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "13-ballina-me-rezervim"
+- tapOn: "Të miat"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "14-te-miat"

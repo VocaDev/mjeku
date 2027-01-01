@@ -1,0 +1,17 @@
+# From a guest's first screen into a role with the demo's one-tap entry. ROLE: barnatore, mjek, admin or pacient.
+appId: com.mjeku.sim
+---
+- tapOn: "Profili"
+- scrollUntilVisible:
+    element: "Jam barnatore, mjek ose admin.*"
+    centerElement: true
+- tapOn: "Jam barnatore, mjek ose admin.*"
+- extendedWaitUntil:
+    visible: "Hyrja për stafin"
+    timeout: 15000
+- tapOn: "Hyr si ${ROLE}"
+- extendedWaitUntil:
+    notVisible: "Hyrja për stafin"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 4000

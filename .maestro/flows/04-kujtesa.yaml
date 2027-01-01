@@ -1,0 +1,106 @@
+# The patient saves a medicine and sets a reminder; the phone asks for notifications.
+appId: com.mjeku.sim
+name: 04-kujtesa
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- tapOn: "Emri i barit.*|Cilin bar.*"
+- inputText: "parac"
+- extendedWaitUntil:
+    visible: ".*Paracetamol 500 mg.*"
+    timeout: 15000
+- tapOn: ".*Paracetamol 500 mg.*"
+- extendedWaitUntil:
+    visible: "Rezervo te .*"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Ruaje barin.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Ruaje barin.*"
+- extendedWaitUntil:
+    visible: "Bari yt"
+    timeout: 15000
+- scrollUntilVisible:
+    element: "Më kujto ta marr.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-bari-yt"
+- tapOn: "Më kujto ta marr.*"
+- extendedWaitUntil:
+    visible: "Në cilat orë\\?"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-kujtesa"
+- tapOn: "Shto një orë"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-dy-ore"
+- scrollUntilVisible:
+    element: "Çdo ditë"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "Çdo ditë"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-ditet"
+- scrollUntilVisible:
+    element: "Shënimi yt.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Shënimi yt.*"
+- inputText: "pas mengjesit"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-tastiera"
+- scrollUntilVisible:
+    element: "Ruaje kujtesën"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-ruaje"
+- tapOn: "Ruaje kujtesën"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 07-leja
+- tapOn:
+    text: "Allow|Lejo"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-pas-lejes"
+- tapOn:
+    text: "Të miat"
+    optional: true
+- scrollUntilVisible:
+    element: "Kujtesat"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-te-miat"

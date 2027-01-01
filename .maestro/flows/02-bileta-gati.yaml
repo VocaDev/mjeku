@@ -1,0 +1,97 @@
+# The same reservation seen by both: the patient reserves, the pharmacy confirms, the patient gets the code.
+appId: com.mjeku.sim
+name: 02-bileta-gati
+tags: [full]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- tapOn: "Emri i barit.*|Cilin bar.*"
+- inputText: "parac"
+- extendedWaitUntil:
+    visible: ".*Paracetamol 500 mg.*"
+    timeout: 15000
+- tapOn: ".*Paracetamol 500 mg.*"
+- extendedWaitUntil:
+    visible: "Rezervo te .*"
+    timeout: 15000
+- tapOn:
+    text: "Rezervo te Barnatorja Qendra"
+    index: 0
+- extendedWaitUntil:
+    visible: "Dërgo rezervimin"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-fleta"
+- tapOn: "Dërgo rezervimin"
+- extendedWaitUntil:
+    visible: "Po e konfirmon barnatorja"
+    timeout: 15000
+- tapOn: "Mbyll"
+- runFlow: ../common/dil.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "barnatore"
+- tapOn: "Rezervimet"
+- extendedWaitUntil:
+    visible: ".*Arbër.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-rezervimet"
+- scrollUntilVisible:
+    element: "Konfirmo Paracetamol 500 mg"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Konfirmo Paracetamol 500 mg"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-konfirmuar"
+- runFlow: ../common/dil.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- extendedWaitUntil:
+    visible: "Trego kodin"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-ballina-gati"
+- tapOn: "Trego kodin"
+- extendedWaitUntil:
+    visible: "Kodi .*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-bileta-gati"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-bileta-gati-poshte"
+- scrollUntilVisible:
+    element: "Anulo rezervimin"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: "Anulo rezervimin"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-anulo"

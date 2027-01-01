@@ -1,0 +1,6 @@
+# Waits until the screen is still, then takes the picture NAME.
+appId: com.mjeku.sim
+---
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${NAME}

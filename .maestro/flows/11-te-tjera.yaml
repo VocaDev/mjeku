@@ -1,0 +1,127 @@
+# The screens the other flows pass by: a pharmacy, asking the pharmacies, the place, news, notifications, legal, deleting the account.
+appId: com.mjeku.sim
+name: 11-te-tjera
+tags: [full]
+---
+- runFlow: ../common/nis.yaml
+- tapOn: "Distancat maten.*"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-vendi"
+- tapOn: "Lejo vendndodhjen"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 02-leja-vendndodhja
+- tapOn:
+    text: "Allow While Using App|Lejo.*"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-pas-lejes"
+- scrollUntilVisible:
+    element: "Nga lajmet"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-lajmet"
+- tapOn:
+    text: "Të gjitha lajmet"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-te-gjitha-lajmet"
+- launchApp
+- extendedWaitUntil:
+    visible: "Çfarë bari po kërkon\\?"
+    timeout: 15000
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- scrollUntilVisible:
+    element: "Barnatorja Qendra.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "Barnatorja Qendra.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-barnatorja"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn: "Emri i barit.*|Cilin bar.*"
+- inputText: "lantus"
+- extendedWaitUntil:
+    visible: ".*Lantus.*"
+    timeout: 15000
+- tapOn:
+    text: ".*Insulinë Lantus.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Pyet barnatoret"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-askush-se-ka"
+- tapOn: "Pyet barnatoret"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-pyetja"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- tapOn: "Mjekët"
+- tapOn: "Të miat"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-te-miat"
+- tapOn:
+    text: "Njoftimet.*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-njoftimet"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- tapOn: "Profili"
+- scrollUntilVisible:
+    element: "Fshije llogarinë"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Fshije llogarinë"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-fshirja"

@@ -1,0 +1,126 @@
+# The keyboard over every form around the account.
+appId: com.mjeku.sim
+name: 09-tastiera-hyrja
+tags: [full]
+---
+- runFlow: ../common/nis.yaml
+- tapOn: "Profili"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-profili"
+- tapOn: "Hyr me email"
+- extendedWaitUntil:
+    visible: "Fjalëkalimi"
+    timeout: 15000
+- tapOn:
+    text: "Email"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-hyrja-email"
+- inputText: "pacienti@mjeku.test"
+- tapOn:
+    text: "Fjalëkalimi"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-hyrja-fjalekalimi"
+- scrollUntilVisible:
+    element: "Kam harruar fjalëkalimin"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Kam harruar fjalëkalimin"
+- extendedWaitUntil:
+    visible: "Dërgo lidhjen"
+    timeout: 15000
+- tapOn:
+    text: "Email"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-harruar"
+- tapOn:
+    text: "Dërgo lidhjen"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-harruar-derguar"
+- launchApp:
+    permissions:
+      all: unset
+- tapOn: "Profili"
+- tapOn: "Krijo llogari"
+- extendedWaitUntil:
+    visible: "Emri dhe mbiemri"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-regjistrimi"
+- tapOn:
+    text: "Emri dhe mbiemri"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-regjistrimi-emri"
+- inputText: "Agim Demo"
+- scrollUntilVisible:
+    element: "Fjalëkalimi .të paktën.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "Fjalëkalimi .të paktën.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-regjistrimi-fjalekalimi"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-regjistrimi-poshte"
+- launchApp:
+    permissions:
+      all: unset
+- tapOn: "Profili"
+- scrollUntilVisible:
+    element: "Jam barnatore, mjek ose admin.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Jam barnatore, mjek ose admin.*"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-stafi"
+- scrollUntilVisible:
+    element: "Regjistro barnatore ose ordinancë"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Regjistro barnatore ose ordinancë"
+- extendedWaitUntil:
+    visible: "Email"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-regjistrimi-barnatore"
+- tapOn:
+    text: "Email"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "12-regjistrimi-barnatore-tastiera"

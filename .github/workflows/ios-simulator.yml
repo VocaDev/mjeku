@@ -1,0 +1,176 @@
+# Mjeku on an iPhone, without a Mac: builds the app for the iOS simulator on a GitHub macOS runner and drives it with Maestro.
+# The pictures, the videos and the reports are the artifacts of the run. No secrets and no signing, demo data only.
+# It runs on pushes to claude/ios-simulator and by hand. Standard runners are free for public repositories.
+name: iOS simulator
+
+on:
+  push:
+    branches: [claude/ios-simulator]
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: 'Only these flows, by number, e.g. "01 05". Empty: all.'
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Expo SDK 58 needs Xcode 26.4 or newer.
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  EXPO_PUBLIC_DATA_SOURCE: demo
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  build:
+    name: Build
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+
+      # The app depends only on these files: a change to a flow does not build it again.
+      - id: cache
+        uses: actions/cache@v6
+        with:
+          path: Mjeku.app.tar
+          key: ios-app-v1-xcode26.6-${{ hashFiles('package-lock.json', 'app.json', 'tsconfig.json', 'src/**', 'assets/**') }}
+
+      - uses: actions/setup-node@v7
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npm ci
+
+      # app.json has no iOS identifier yet, and prebuild needs one. Only here, never committed.
+      - name: Prebuild
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const app = JSON.parse(fs.readFileSync("app.json", "utf8"));
+            app.expo.ios = { ...app.expo.ios, bundleIdentifier: "com.mjeku.sim" };
+            fs.writeFileSync("app.json", JSON.stringify(app, null, 2));
+          '
+          npx expo prebuild --platform ios
+
+      - name: Release build for the simulator
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/Mjeku.xcworkspace -scheme Mjeku -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO \
+            > xcodebuild.log 2>&1 || { grep -nE 'error:|BUILD FAILED' xcodebuild.log | head -40; tail -60 xcodebuild.log; exit 1; }
+          tail -3 xcodebuild.log
+          app=build/ios/Build/Products/Release-iphonesimulator/Mjeku.app
+          ls -la "$app/main.jsbundle"
+          plutil -p "$app/Info.plist"
+          tar -cf Mjeku.app.tar -C "$(dirname "$app")" Mjeku.app
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app
+          path: Mjeku.app.tar
+          retention-days: 1
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: build-log
+          path: xcodebuild.log
+          retention-days: 3
+
+  flows:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: iphone-17, device: iPhone 17, tag: full, appearance: light, text: large }
+          - { name: iphone-se, device: iPhone SE (3rd generation), tag: main, appearance: light, text: large }
+          - { name: dark, device: iPhone 17, tag: main, appearance: dark, text: large }
+          - { name: large-text, device: iPhone 17, tag: main, appearance: light, text: accessibility-large }
+    env:
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: 'true'
+      MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED: 'true'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: app
+
+      - name: Maestro
+        run: |
+          curl -fsSL -o maestro.zip "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  maestro.zip" | shasum -a 256 -c -
+          unzip -q maestro.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          tar -xf Mjeku.app.tar
+
+      # The pharmacies and the doctor of the demo have real opening hours, so the phone's clock must say morning: the
+      # runner gets the time zone in which it is ten now.
+      - name: Ten in the morning
+        run: |
+          shift=$(( 10 - 10#$(date -u +%H) ))
+          if [ $shift -lt -12 ]; then shift=$(( shift + 24 )); fi
+          if [ $shift -ge 0 ]; then zone="Etc/GMT-$shift"; else zone="Etc/GMT+$(( -shift ))"; fi
+          sudo ln -sf "/usr/share/zoneinfo/$zone" /etc/localtime
+          date
+
+      - name: Boot ${{ matrix.device }}
+        run: |
+          xcrun simctl list runtimes
+          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform == "iOS" and .isAvailable)] | last | .identifier')
+          udid=$(xcrun simctl create Mjeku "${{ matrix.device }}" "$runtime")
+          echo "$udid on $runtime"
+          # The phone's own keyboard has to come up, as in a hand.
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl spawn "$udid" defaults write -g AppleLanguages -array sq-XK en
+          xcrun simctl spawn "$udid" defaults write -g AppleLocale -string sq_XK
+          xcrun simctl shutdown "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b > /dev/null
+          xcrun simctl ui "$udid" appearance ${{ matrix.appearance }}
+          xcrun simctl ui "$udid" content_size ${{ matrix.text }}
+          xcrun simctl status_bar "$udid" override --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
+
+      - name: Flows
+        id: flows
+        continue-on-error: true
+        timeout-minutes: 48
+        env:
+          FLOWS: ${{ inputs.flows }}
+        run: bash .maestro/run.sh Mjeku.app ${{ matrix.tag }} out
+
+      - name: Summary
+        if: always()
+        run: |
+          { echo "### ${{ matrix.name }}"; cat out/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+          cat out/summary.md
+          mkdir -p out/crashes
+          cp ~/Library/Logs/DiagnosticReports/Mjeku* out/crashes/ 2>/dev/null || true
+          ls out/crashes
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: out
+          retention-days: 7

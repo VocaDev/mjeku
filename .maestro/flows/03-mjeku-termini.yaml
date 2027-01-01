@@ -1,0 +1,93 @@
+# The patient finds a doctor, books the first free time and sees the visit.
+appId: com.mjeku.sim
+name: 03-mjeku-termini
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- tapOn: "Mjekët"
+- extendedWaitUntil:
+    visible: "Dr. Arta Krasniqi.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-mjeket"
+- tapOn:
+    text: "Dr. Arta Krasniqi.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Cakto këtë termin"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-mjekja"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-oret"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn: "Cakto këtë termin"
+- extendedWaitUntil:
+    visible: "Cakto terminin"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-fleta"
+- tapOn: "Arsyeja.*"
+- inputText: "Kontroll i tensionit"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-tastiera-arsyeja"
+- tapOn: "Për dikë tjetër"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-per-dike"
+- tapOn: "Kush vjen te mjeku\\?"
+- inputText: "Agim Demo"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-tastiera-emri"
+- tapOn:
+    text: ".*Termini.*|E .*, .*|Nesër.*|Sot.*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-para-dergimit"
+- tapOn: "Cakto terminin"
+- extendedWaitUntil:
+    visible: "Termini u caktua"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-u-caktua"
+- tapOn: "Terminet e mia"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-te-miat"
+- tapOn:
+    text: ".*Dr. Arta Krasniqi.*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-termini"

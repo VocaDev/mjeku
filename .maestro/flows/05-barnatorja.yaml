@@ -1,0 +1,119 @@
+# The pharmacy: today, the reservations, confirming one and handing one over with the typed code.
+appId: com.mjeku.sim
+name: 05-barnatorja
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "barnatore"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-sot"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-sot-poshte"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn:
+    text: "Nuk e kemi .*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-pergjigja"
+- tapOn: "Rezervimet"
+- extendedWaitUntil:
+    visible: "Konfirmo Ibuprofen 400 mg"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-te-reja"
+- tapOn: "Konfirmo Ibuprofen 400 mg"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-konfirmuar"
+- tapOn: "Gati.*"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-gati"
+- tapOn: "Skano QR-në e pacientit"
+- waitForAnimationToEnd:
+    timeout: 4000
+- takeScreenshot: 07-skano
+- tapOn:
+    text: "OK|Allow|Lejo"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-kamera"
+- tapOn:
+    text: "Shkruaj kodin"
+    optional: true
+- extendedWaitUntil:
+    visible: "Shkruaj 4 shifrat.*|Kodi ka katër shifra"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-dorezimi"
+- tapOn:
+    text: "1"
+    index: 0
+- tapOn:
+    text: "2"
+    index: 0
+- tapOn:
+    text: "3"
+    index: 0
+- tapOn:
+    text: "9"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-kod-i-gabuar"
+- tapOn:
+    text: "6"
+    index: 0
+- tapOn:
+    text: "6"
+    index: 0
+- tapOn:
+    text: "0"
+    index: 0
+- tapOn:
+    text: "2"
+    index: 0
+- extendedWaitUntil:
+    visible: "Dorëzo Concor.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-kodi"
+- tapOn: "Dorëzo Concor.*"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "12-u-dorezua"
+- tapOn:
+    text: "Të marra"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "13-te-marra"

@@ -1,0 +1,96 @@
+# The keyboard over the other fields: doctors, name and phone, the contact of the pharmacy, a new medicine.
+appId: com.mjeku.sim
+name: 10-tastiera-te-tjera
+tags: [full]
+---
+- runFlow: ../common/nis.yaml
+- tapOn: "Mjekët"
+- tapOn: "Emri ose specializimi|Kërko mjek"
+- inputText: "kardio"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-mjeket"
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "pacient"
+- tapOn: "Profili"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-profili-pacient"
+- tapOn: "Emri dhe telefoni"
+- tapOn:
+    text: "Telefoni .opsional.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-telefoni"
+- scrollUntilVisible:
+    element: "Ruaj"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-telefoni-ruaj"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- runFlow: ../common/dil.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "barnatore"
+- tapOn: "Profili"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-profili-barnatore"
+- tapOn:
+    text: "Telefoni.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Telefoni dhe orari"
+    timeout: 15000
+- tapOn:
+    text: "Telefoni"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-kontakti"
+- runFlow:
+    when:
+      visible: "Kthehu"
+    commands:
+      - tapOn: "Kthehu"
+- runFlow: ../common/dil.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "admin"
+- tapOn: "Barnat"
+- tapOn: "Shto bar"
+- extendedWaitUntil:
+    visible: "Emri tregtar"
+    timeout: 15000
+- tapOn:
+    text: "Emri tregtar"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-bar-i-ri"
+- tapOn:
+    text: "Emra të tjerë, me presje"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-bar-i-ri-poshte"

@@ -1,0 +1,11 @@
+# A fresh start: the demo data is in memory, so every flow begins with the same state. Nothing is allowed beforehand.
+appId: com.mjeku.sim
+---
+- launchApp:
+    permissions:
+      all: unset
+- extendedWaitUntil:
+    visible: "Çfarë bari po kërkon\\?"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 4000

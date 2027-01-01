@@ -1,0 +1,138 @@
+# The doctor: the day, the visit of this moment, the week, the hours and closing time.
+appId: com.mjeku.sim
+name: 07-mjeku
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "mjek"
+- extendedWaitUntil:
+    visible: "Teuta H.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-dita"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-dita-poshte"
+- swipe:
+    start: 50%, 25%
+    end: 50%, 90%
+    duration: 150
+- tapOn: "Teuta H. erdhi"
+- extendedWaitUntil:
+    visible: "Përfundo vizitën.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-erdhi"
+- tapOn:
+    text: "Përfundo vizitën.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-u-krye"
+- tapOn:
+    text: ".*Zgjidh ditën"
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-ditet"
+- scrollUntilVisible:
+    element: "Blloko .*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: "Blloko .*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-blloko"
+- tapOn: "Java"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-java"
+- swipe:
+    start: 50%, 75%
+    end: 50%, 30%
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-java-poshte"
+- tapOn: "Orari"
+- extendedWaitUntil:
+    visible: "E hënë.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-orari"
+- tapOn:
+    text: "E hënë.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-e-hena"
+- scrollUntilVisible:
+    element: "Mbyll ditë ose orë.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-koha-e-mbyllur"
+- tapOn: "Mbyll ditë ose orë.*"
+- extendedWaitUntil:
+    visible: "Muaji tjetër"
+    timeout: 15000
+- tapOn: "Muaji tjetër"
+- tapOn:
+    text: ".* 15 .*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "12-dita-e-zgjedhur"
+- scrollUntilVisible:
+    element: "Shënim.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Shënim.*"
+- inputText: "pushim"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "13-tastiera-shenim"
+- scrollUntilVisible:
+    element: "Mbylle këtë kohë"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Mbylle këtë kohë"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "14-u-mbyll"
+- tapOn: "Profili"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "15-profili"

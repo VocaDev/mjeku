@@ -1,0 +1,9 @@
+appId: com.mjeku.sim
+---
+- tapOn: "Profili"
+- scrollUntilVisible:
+    element: "Dil nga llogaria"
+    centerElement: true
+- tapOn: "Dil nga llogaria"
+- waitForAnimationToEnd:
+    timeout: 4000

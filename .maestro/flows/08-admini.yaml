@@ -1,0 +1,102 @@
+# The admin checks and approves a pharmacy, and opens the catalogue.
+appId: com.mjeku.sim
+name: 08-admini
+tags: [full, main]
+---
+- runFlow: ../common/nis.yaml
+- runFlow:
+    file: ../common/hyr.yaml
+    env:
+      ROLE: "admin"
+- extendedWaitUntil:
+    visible: "Shqyrto .*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "01-paneli"
+- tapOn: "Verifikimet"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "02-verifikimet"
+- tapOn:
+    text: ".*Barnatorja Ura.*"
+    index: 0
+- extendedWaitUntil:
+    visible: "Numri i licencës.*"
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "03-kerkesa"
+- scrollUntilVisible:
+    element: "Emri përputhet me regjistrin.*"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "Emri përputhet me regjistrin.*"
+    index: 0
+- tapOn:
+    text: "Adresa u kontrollua në hartë.*"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "04-kontrolli"
+- scrollUntilVisible:
+    element: "Gjerësia dhe gjatësia"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn:
+    text: "Gjerësia dhe gjatësia"
+    index: 0
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "05-tastiera-vendndodhja"
+- scrollUntilVisible:
+    element: "Konfirmo vendndodhjen"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- tapOn: "Konfirmo vendndodhjen"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "06-vendndodhja"
+- scrollUntilVisible:
+    element: "Mirato dhe publiko"
+    direction: DOWN
+    centerElement: true
+    timeout: 15000
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "07-mirato"
+- tapOn: "Mirato dhe publiko"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "08-u-miratua"
+- tapOn: "Barnat"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "09-katalogu"
+- tapOn: "Kërko në katalog"
+- inputText: "euth"
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "10-katalogu-tastiera"
+- tapOn:
+    text: ".*Euthyrox.*"
+    index: 0
+    optional: true
+- runFlow:
+    file: ../common/foto.yaml
+    env:
+      NAME: "11-bari"
