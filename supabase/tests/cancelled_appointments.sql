@@ -40,7 +40,7 @@ set local role authenticated;
 select pg_temp.act_as('01');
 do $$
 begin
-  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true) is distinct from 'ok' then
+  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true, public.license_file('doctor', pg_temp.id_of('doc'))) is distinct from 'ok' then
     raise exception 'fixture: approve';
   end if;
 end;

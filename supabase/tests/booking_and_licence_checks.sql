@@ -82,7 +82,7 @@ begin
   if public.license_file('doctor', pg_temp.id_of('doc')) is distinct from '74000000-0000-4000-8000-000000000011/licenca.pdf' then
     raise exception 'the admin does not see the new file';
   end if;
-  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true) is distinct from 'ok' then
+  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true, public.license_file('doctor', pg_temp.id_of('doc'))) is distinct from 'ok' then
     raise exception 'the approval with a file failed';
   end if;
   -- Refusing needs no file.

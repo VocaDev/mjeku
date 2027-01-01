@@ -340,6 +340,41 @@ test('"Nuk e kemi" takes back only the box that "E kemi" put in stock', () => {
   assert.equal(stock(same.med), 1);
 });
 
+test('a patient moves visits at most 10 times in an hour', () => {
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified');
+  const DAY = 24 * 60 * MIN;
+  const from = new Date().setHours(12, 0, 0, 0) + 15 * DAY;
+  const slots = Array.from({ length: 10 }, (_, i) => demo.freeSlots(demo.getState(), doctor.id, new Date(from + i * DAY).setHours(0, 0, 0, 0))).flat();
+  const book = (patientId, start) => demo.bookAppointment({ doctorId: doctor.id, patientId, patientName: 'Pacient', start, reason: '' }).appointment;
+  const visit = book('t-moves', slots[0]);
+  const other = book('t-moves-2', slots[1]);
+  const now = Date.now();
+  // A try that moves nothing is not counted.
+  for (let i = 0; i < 12; i++) assert.deepEqual(demo.rescheduleAppointment(visit.id, slots[1], now), { ok: false, reason: 'slot-taken' });
+  for (let i = 0; i < 10; i++) assert.ok(demo.rescheduleAppointment(visit.id, slots[2 + i], now).ok, `move ${i + 1}`);
+  assert.throws(() => demo.rescheduleAppointment(visit.id, slots[13], now), { code: 'limit-reached' });
+  assert.equal(demo.getState().appointments.find((a) => a.id === visit.id).start, slots[11]);
+  assert.ok(demo.rescheduleAppointment(other.id, slots[14], now).ok);
+  assert.ok(demo.rescheduleAppointment(visit.id, slots[13], now + 61 * MIN).ok);
+});
+
+test('a suspended doctor does not read the visits until the profile is restored', async () => {
+  const { demoApi } = await import('../src/data/demo-api.ts');
+  const doctor = demo.getState().doctors.find((d) => d.verification === 'verified' && demo.getState().appointments.some((a) => a.doctorId === d.id && a.status === 'done'));
+  const done = demo.getState().appointments.find((a) => a.doctorId === doctor.id && a.status === 'done');
+  const person = { doctorId: doctor.id, patientId: 't-suspended', patientName: 'Pacient', reason: 'Kollë', status: 'done', minutes: 30 };
+  demo.getState().appointments.push({ id: 's-1', ...person, start: done.start - 2 * 24 * 60 * MIN }, { id: 's-2', ...person, start: done.start });
+  const reads = async () => [
+    (await demoApi.listDoctorAppointments(doctor.id, 0, Number.MAX_SAFE_INTEGER)).some((a) => a.id === 's-2'),
+    demo.earlierVisits('s-2', doctor.id).length,
+  ];
+  assert.deepEqual(await reads(), [true, 1]);
+  assert.ok(demo.suspendProvider('doctor', doctor.id, 'Licenca skadoi'));
+  assert.deepEqual(await reads(), [false, 0]);
+  assert.ok(demo.restoreProvider('doctor', doctor.id, Date.now() - 1000));
+  assert.deepEqual(await reads(), [true, 1]);
+});
+
 test('every approved sample profile can be suspended and restored by the admin', () => {
   const { pharmacies, doctors } = demo.getState();
   for (const [kind, list] of [['pharmacy', pharmacies], ['doctor', doctors]]) {

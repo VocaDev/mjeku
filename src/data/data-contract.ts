@@ -461,9 +461,10 @@ export type VerificationChecks = { registry: boolean; address: boolean };
 
 /**
  * `needs-location`: the admin must confirm the map location (setProfileLocation) before approving. `needs-license`: the
- * owner has not uploaded the licence yet.
+ * owner has not uploaded the licence yet. `license-changed`: the owner replaced the file after `getLicenseFile`
+ * first gave it, or it was never read. The admin opens the request again and looks at the new one.
  */
-export type ApproveResult = ActionResult | 'needs-location' | 'needs-license';
+export type ApproveResult = ActionResult | 'needs-location' | 'needs-license' | 'license-changed';
 
 export type AdminSummary = {
   pendingPharmacies: number;
@@ -663,6 +664,7 @@ export interface DataSource {
   getDoctor(id: string): Promise<Doctor | null>;
   listFreeSlots(doctorId: string, dayStart: number): Promise<number[]>;
   bookAppointment(input: BookInput): Promise<BookResult>;
+  /** Throws DataError 'limit-reached' after 10 moves in an hour. */
   rescheduleAppointment(id: string, start: number): Promise<RescheduleResult>;
   getWorkingHours(doctorId: string): Promise<WorkingHours | null>;
   setWorkingHours(doctorId: string, hours: WorkingHours): Promise<SetHoursResult>;

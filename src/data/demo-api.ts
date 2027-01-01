@@ -408,8 +408,9 @@ async function setAppointmentStatus(
   return result(demo.setAppointmentStatus(id, status));
 }
 
-/** A doctor's appointments that start in [from, to), earliest first, without the cancelled ones. */
+/** A doctor's appointments that start in [from, to), earliest first, without the cancelled ones. None while suspended. */
 async function listDoctorAppointments(doctorId: string, from: number, to: number): Promise<Appointment[]> {
+  if (!demo.treats(doctorId)) return [];
   return demo
     .getState()
     .appointments.filter((a) => a.doctorId === doctorId && a.start >= from && a.start < to && a.status !== 'cancelled')
