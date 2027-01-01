@@ -4,6 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SlideIn } from '@/components/motion';
+import { AboveKeyboard } from '@/components/ui/keyboard';
 import { makeStyles, palettes } from '@/theme';
 
 /** The second half of a double tap on the button that opened the sheet must not close it. */
@@ -21,7 +22,7 @@ export function SheetFrame({ children }: { children: ReactNode }) {
   const [openedAt] = useState(() => Date.now());
   if (Platform.OS === 'ios') return <ScrollView keyboardShouldPersistTaps="handled" style={st.native}>{children}</ScrollView>;
   return (
-    <View style={[st.backdrop, { paddingTop: top }]}>
+    <AboveKeyboard style={[st.backdrop, { paddingTop: top }]}>
       {/* As on every Android sheet. Not for the screen reader: each sheet has a button that closes it. */}
       {Platform.OS === 'android' ? (
         <Pressable style={StyleSheet.absoluteFill} accessible={false} importantForAccessibility="no"
@@ -31,7 +32,7 @@ export function SheetFrame({ children }: { children: ReactNode }) {
         {Platform.OS === 'web' ? <View style={st.grabber} aria-hidden /> : null}
         <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </SlideIn>
-    </View>
+    </AboveKeyboard>
   );
 }
 

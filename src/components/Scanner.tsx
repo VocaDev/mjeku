@@ -9,7 +9,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Field } from '@/components/Field';
-import { Body, Button, ButtonPair, Ground, Notice, StatusText, Title } from '@/components/ui';
+import { AboveKeyboard, Body, Button, ButtonPair, Ground, Notice, StatusText, Title } from '@/components/ui';
 import { barcodeProblem, wholeBarcode } from '@/data/api';
 import { haptic } from '@/lib/haptics';
 import { palettes, radius, space, touch, type, useColors } from '@/theme';
@@ -190,20 +190,22 @@ function Typed({ mode, note, message, busy, onSubmit, onCamera, onClose }: {
     else onSubmit(text);
   };
   return (
-    <ScrollView style={{ backgroundColor: c.page }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
-      contentContainerStyle={[styles.typed, { paddingTop: insets.top + space[8], paddingBottom: insets.bottom + space[20] }]}>
-      <View style={styles.start}>
-        <Button label="Mbyll" variant="text" size="small" icon={{ ios: 'xmark', md: 'close' }} onPress={onClose} />
-      </View>
-      <Title>{copy.type}</Title>
-      {note ? <Body style={{ color: c.secondary }}>{note}</Body> : null}
-      <Field label={copy.label} value={text} autoFocus inputMode="numeric" keyboardType="number-pad" returnKeyType="search"
-        maxLength={copy.max} autoComplete="off" error={wrong} onSubmitEditing={send}
-        onChangeText={(next) => { setText(next.replace(/\D/g, '')); setWrong(undefined); }} style={type.number} />
-      {message ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.body, { color: c.red }]}>{message}</Text> : null}
-      <Button label={copy.submit} variant="green" busy={busy} onPress={send} />
-      {onCamera ? <Button label="Përdor kamerën" variant="tonal" icon={{ ios: 'camera', md: 'photo_camera' }} onPress={onCamera} /> : null}
-    </ScrollView>
+    <AboveKeyboard inModal>
+      <ScrollView style={{ backgroundColor: c.page }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets
+        contentContainerStyle={[styles.typed, { paddingTop: insets.top + space[8], paddingBottom: insets.bottom + space[20] }]}>
+        <View style={styles.start}>
+          <Button label="Mbyll" variant="text" size="small" icon={{ ios: 'xmark', md: 'close' }} onPress={onClose} />
+        </View>
+        <Title>{copy.type}</Title>
+        {note ? <Body style={{ color: c.secondary }}>{note}</Body> : null}
+        <Field label={copy.label} value={text} autoFocus inputMode="numeric" keyboardType="number-pad" returnKeyType="search"
+          maxLength={copy.max} autoComplete="off" error={wrong} onSubmitEditing={send}
+          onChangeText={(next) => { setText(next.replace(/\D/g, '')); setWrong(undefined); }} style={type.number} />
+        {message ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[type.body, { color: c.red }]}>{message}</Text> : null}
+        <Button label={copy.submit} variant="green" busy={busy} onPress={send} />
+        {onCamera ? <Button label="Përdor kamerën" variant="tonal" icon={{ ios: 'camera', md: 'photo_camera' }} onPress={onCamera} /> : null}
+      </ScrollView>
+    </AboveKeyboard>
   );
 }
 

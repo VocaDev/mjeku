@@ -7,6 +7,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { space, useColors } from '@/theme';
 import { BlockEdgeContext } from './block';
 import { SurfaceContext } from './group';
+import { AboveKeyboard } from './keyboard';
 import { SCREEN_GAP } from './text';
 
 type ScreenProps = {
@@ -17,7 +18,7 @@ type ScreenProps = {
   large?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
-  /** iOS: keeps a text field on this screen above the keyboard. Android resizes the window itself. */
+  /** iOS: keeps a text field on this screen above the keyboard. On Android every screen does (`AboveKeyboard`). */
   avoidKeyboard?: boolean;
 };
 
@@ -67,12 +68,14 @@ export function Screen({ children, header = true, large, refreshing, onRefresh, 
       {children}
     </ScrollView>
   );
-  if (edge) return <EdgeFrame color={block ? (tone === 'blue' ? c.blockDoctor : c.block) : undefined}>{scroll}</EdgeFrame>;
-  if (header) return scroll;
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }} edges={['top']}>
-      {scroll}
-    </SafeAreaView>
+    <AboveKeyboard>
+      {edge ? (
+        <EdgeFrame color={block ? (tone === 'blue' ? c.blockDoctor : c.block) : undefined}>{scroll}</EdgeFrame>
+      ) : header ? scroll : (
+        <SafeAreaView style={{ flex: 1, backgroundColor: c.page }} edges={['top']}>{scroll}</SafeAreaView>
+      )}
+    </AboveKeyboard>
   );
 }
 

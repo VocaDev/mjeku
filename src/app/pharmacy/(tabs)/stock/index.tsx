@@ -9,8 +9,8 @@ import { openStockOf } from '@/components/pharmacy/rows';
 import { medicineTitle, usePharmacyWork } from '@/components/PharmacyActions';
 import { Scanner } from '@/components/Scanner';
 import {
-  EmptyState, ErrorState, FilterTabs, FormIcon, formLabel, HeaderAction, LoadingRows, LOW_STOCK_MAX, Notice, OfflineNote, Row, SearchField,
-  StatusText, Stepper,
+  AboveKeyboard, EmptyState, ErrorState, FilterTabs, FormIcon, formLabel, HeaderAction, LoadingRows, LOW_STOCK_MAX, Notice, OfflineNote, Row,
+  SearchField, StatusText, Stepper,
 } from '@/components/ui';
 import { getStock, type StockLine } from '@/data/api';
 import { useOnline, useQuery } from '@/lib/useApi';
@@ -87,14 +87,16 @@ export default function PharmacyStock() {
 
   return (
     // On iOS the native large title sits above the list, so no top inset of our own.
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.page }} edges={Platform.OS === 'ios' ? [] : ['top']}>
-      {scanning ? <Scanner mode="barcode" onScan={onScan} onClose={() => setScanning(false)} /> : null}
-      <FlatList data={list} keyExtractor={(line) => line.medicine.id} extraData={drafts}
-        contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-        contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}
-        refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
-        renderItem={({ item }) => <StockRow line={item} />} />
-    </SafeAreaView>
+    <AboveKeyboard>
+      <SafeAreaView style={{ flex: 1, backgroundColor: c.page }} edges={Platform.OS === 'ios' ? [] : ['top']}>
+        {scanning ? <Scanner mode="barcode" onScan={onScan} onClose={() => setScanning(false)} /> : null}
+        <FlatList data={list} keyExtractor={(line) => line.medicine.id} extraData={drafts}
+          contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+          contentInsetAdjustmentBehavior="automatic" showsVerticalScrollIndicator={false}
+          refreshing={refreshing} onRefresh={onRefresh} ListHeaderComponent={header} ListEmptyComponent={empty}
+          renderItem={({ item }) => <StockRow line={item} />} />
+      </SafeAreaView>
+    </AboveKeyboard>
   );
 }
 

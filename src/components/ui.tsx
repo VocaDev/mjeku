@@ -1,6 +1,7 @@
 // The component kit. Screens import everything from here: `import { Group, Row } from '@/components/ui'`.
 // What each component is for, its props and an example: docs/KOMPONENTET.md.
 export { BrandMark, Icon, type IconName } from './ui/icon';
+export { AboveKeyboard } from './ui/keyboard';
 export { Screen, SheetBody } from './ui/layout';
 export { Body, Footnote, Meta, SectionTitle, Title, TITLE } from './ui/text';
 export { useWordFit } from './ui/fit';
