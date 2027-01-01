@@ -7,14 +7,15 @@ values ('doctor-photos', 'doctor-photos', false, 524288, array['image/jpeg','ima
 on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
--- One row per doctor who agreed, with the time. Taking the photo or the consent back deletes the row.
+-- One row per doctor who agreed. Taking the photo or the consent back deletes the row.
 create table app_private.doctor_photos (
   doctor_id uuid primary key references public.doctors(id) on delete cascade,
-  consent_at timestamptz not null,
-  -- The photo people see.
+  -- The photo people see, and when the doctor agreed to this one. Always both or neither.
   path text unique,
+  consent_at timestamptz,
   -- Where the next file may go. Without a consent there is no such place, so nothing can be uploaded.
-  upload_path text unique
+  upload_path text unique,
+  check ((path is null) = (consent_at is null))
 );
 alter table app_private.doctor_photos enable row level security;
 revoke all on app_private.doctor_photos from public, anon, authenticated;
@@ -65,8 +66,8 @@ create policy mjeku_photo_anon_delete on storage.objects as restrictive for dele
 create policy mjeku_photo_delete_scope on storage.objects as restrictive for delete to authenticated
   using (bucket_id <> 'doctor-photos' or app_private.owns_photo(name) or (select app_private.has_role('admin')));
 
--- Records the consent and gives the only place where the file may go, or null when this person may not have a photo.
--- A photo that is already there stays until set_doctor_photo.
+-- The doctor agrees to a new photo and gets the only place where its file may go, or null when this person may not have a
+-- photo. A photo that is already there stays until set_doctor_photo, with the time of its own consent: the upload can fail.
 create function public.agree_to_doctor_photo() returns text
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -78,22 +79,22 @@ begin
   select d.id into v_doctor from public.doctors as d
     where d.owner_id = v_actor.id and d.verification = 'verified' and d.retired_at is null for no key update;
   if v_doctor is null then return null; end if;
-  insert into app_private.doctor_photos as ph (doctor_id, consent_at, upload_path)
-    values (v_doctor, clock_timestamp(), v_doctor || '/' || gen_random_uuid())
-    on conflict (doctor_id) do update set consent_at = excluded.consent_at, upload_path = excluded.upload_path
+  insert into app_private.doctor_photos as ph (doctor_id, upload_path)
+    values (v_doctor, v_doctor || '/' || gen_random_uuid())
+    on conflict (doctor_id) do update set upload_path = excluded.upload_path
     returning ph.upload_path into v_path;
   return v_path;
 end;
 $$;
 
--- The uploaded file becomes the photo people see. The app deletes the old file.
+-- The uploaded file becomes the photo people see, with the time of its consent. The app deletes the old file.
 create function public.set_doctor_photo() returns text
 language plpgsql security definer set search_path = '' as $$
 declare
   v_actor public.profiles := app_private.actor();
 begin
   if v_actor.role <> 'doctor' then return 'not-allowed'; end if;
-  update app_private.doctor_photos as ph set path = ph.upload_path, upload_path = null
+  update app_private.doctor_photos as ph set path = ph.upload_path, consent_at = clock_timestamp(), upload_path = null
     from public.doctors as d
     where d.id = ph.doctor_id and d.owner_id = v_actor.id and d.verification = 'verified' and d.retired_at is null
       and exists (select 1 from storage.objects as o where o.bucket_id = 'doctor-photos' and o.name = ph.upload_path);

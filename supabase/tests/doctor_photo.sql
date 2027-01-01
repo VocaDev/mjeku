@@ -126,12 +126,20 @@ declare
   v_first constant text := current_setting('t.first');
   v_path text;
   v_visit jsonb;
+  v_consent bigint;
 begin
   -- Another photo: the first stays until the second is set, then only the second is seen.
+  -- The time of the consent belongs to the photo that is seen: an upload that fails does not change it.
   perform pg_temp.act(2);
+  v_consent := (public.get_doctor(v_a::uuid)->>'photoConsentAt')::bigint;
+  perform pg_sleep(0.01);
   v_path := public.agree_to_doctor_photo();
+  if (public.get_doctor(v_a::uuid)->>'photoConsentAt')::bigint is distinct from v_consent or public.set_doctor_photo() <> 'not-allowed'
+    or (public.get_doctor(v_a::uuid)->>'photoConsentAt')::bigint is distinct from v_consent then
+    raise exception 'the old photo got the time of a new consent'; end if;
   if v_path = v_first or pg_temp.photo('a') is distinct from v_first then raise exception 'the first photo went too early'; end if;
   if not pg_temp.upload(v_path) or public.set_doctor_photo() <> 'ok' then raise exception 'the photo was not replaced'; end if;
+  if (public.get_doctor(v_a::uuid)->>'photoConsentAt')::bigint <= v_consent then raise exception 'the new photo kept the old time'; end if;
   perform pg_temp.act(4);
   if pg_temp.photo('a') is distinct from v_path or pg_temp.sees(v_first) then raise exception 'the first photo is still seen'; end if;
   perform pg_temp.act(2);
