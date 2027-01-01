@@ -14,16 +14,33 @@ language sql immutable strict set search_path = '' as $$
     '(^| )([0-9_]+) ?(mcg|mg|ml|iu|ui|g|l|%|mc|m|i)(?= |$)', '\1\2~\3', 'g'))
 $$;
 
--- The name and the strength of each medicine in that form, stored once: a search never works it out again.
+-- The same text with every g and mcg written in mg, because the official list writes both "1 g" and "1000 mg": "1~g" is
+-- "1000~mg", "0_5~g" is "500~mg", "100~mcg" is "0_1~mg". "1,000 mg" is a thousand: nobody writes three zeros after a comma
+-- for one. ml, IU, % and a number without a unit stay as they are.
+create function app_private.dose_in_mg(p_text text) returns text
+language plpgsql immutable strict set search_path = '' as $$
+begin
+  return coalesce((
+    select string_agg(case when d.part is null then w.word else
+        replace(trim_scale((case when d.part[2] = '000' and d.part[1] ~ '[1-9]' then d.part[1] || '000'
+          else d.part[1] || '.' || coalesce(d.part[2], '0') end)::numeric
+          * case d.part[3] when 'g' then 1000 when 'mcg' then 0.001 else 1 end)::text, '.', '_') || '~mg' end, ' ' order by w.n)
+    from unnest(string_to_array(p_text, ' ')) with ordinality as w(word, n)
+    cross join lateral (select regexp_match(w.word, '^([0-9]+)(?:_([0-9]+))?~(mcg|mg|g)$') as part) as d), '');
+end;
+$$;
+
+-- The name and the strength of each medicine in both forms, stored once: a search never works them out again.
 alter table public.medicines
-  add column dose_words text generated always as (app_private.dose_text(name || ' ' || strength)) stored;
+  add column dose_words text generated always as (app_private.dose_text(name || ' ' || strength)) stored,
+  add column dose_mg text generated always as (app_private.dose_in_mg(app_private.dose_text(name || ' ' || strength))) stored;
 
 create function app_private.is_unit(p_word text) returns boolean
 language sql immutable set search_path = '' as $$
   select p_word in ('mcg', 'mg', 'g', 'ml', 'l', 'iu', 'ui', '%')
 $$;
 
--- phrase: as typed. whole: the same in the form above. words: what has to be in the name, a substance, another name or
+-- phrase: as typed. whole: the same in the form above, in mg. words: what has to be in the name, a substance, another name or
 -- the strength. doses: the numbers, with their unit when it was typed. name: what the order of the results goes by, the
 -- words without the numbers and the units. Everybody can search, also without an account: a repeated word counts once,
 -- and only the first 5 words and 5 numbers count, so that a long text costs no more than a short one.
@@ -34,7 +51,7 @@ declare
   v_parts text[];
 begin
   phrase := coalesce(app_private.fold(app_private.clean(left(p_query, 160), 160, false)), '');
-  whole := app_private.dose_text(phrase);
+  whole := app_private.dose_in_mg(app_private.dose_text(phrase));
   v_parts := string_to_array(whole, ' ');
   words := array(select part from unnest(v_parts) with ordinality as p(part, n)
     where part <> '' and part !~ '^[0-9]' group by part order by min(n) limit 5);
@@ -47,7 +64,8 @@ begin
 end;
 $$;
 
--- What patients and pharmacies find, with what the two orders need. A number is found from its start, so "10" already
+-- What patients and pharmacies find, with what the two orders need. A strength with its unit is looked for in mg, and a
+-- number without one, or with half a unit, also as the pack has it. A number is found from its start, so "10" already
 -- shows 100 mg while somebody types; exact puts the real 10 first. A strength alone finds nothing: at least one word
 -- that is not a unit has to be in the name, a substance or another name. The whole name and strength always find their
 -- medicine.
@@ -70,7 +88,7 @@ begin
   v_doses := array(select '% ' || regexp_replace(d.dose, '([%_])', '\\\1', 'g') || '%' from unnest(v.doses) as d(dose));
   v_exact := array(select '% ' || regexp_replace(replace(d.dose, '~', ' '), '([%_])', '\\\1', 'g') || ' %' from unnest(v.doses) as d(dose));
   return query
-    select m.id, m.dose_words = v.whole,
+    select m.id, m.dose_mg = v.whole,
       (case
         when starts_with(m.name_fold, v.name) then 0
         when strpos(m.search_words, E'\n' || v.name) > 0 then 1
@@ -78,12 +96,12 @@ begin
         else 3
       end)::smallint,
       m.name_fold = v.name,
-      ' ' || replace(m.dose_words, '~', ' ') || ' ' like all (v_exact)
+      ' ' || replace(m.dose_mg || ' ' || m.dose_words, '~', ' ') || ' ' like all (v_exact)
     from public.medicines as m
-    where strpos(m.name_fold, v.phrase) > 0 or strpos(m.search_words, v.phrase) > 0 or m.dose_words = v.whole
+    where strpos(m.name_fold, v.phrase) > 0 or strpos(m.search_words, v.phrase) > 0 or m.dose_mg = v.whole
       or (m.name_fold || m.search_words like any (v_named)
         and m.name_fold || m.search_words || E'\n' || m.dose_words like all (v_words)
-        and ' ' || m.dose_words like all (v_doses));
+        and ' ' || m.dose_mg || ' ' || m.dose_words like all (v_doses));
 end;
 $$;
 
@@ -148,5 +166,5 @@ end;
 $$;
 
 drop function app_private.matches(public.medicines, text);
-revoke all on function app_private.dose_text(text), app_private.is_unit(text), app_private.search_terms(text), app_private.find_medicines(text)
+revoke all on function app_private.dose_text(text), app_private.dose_in_mg(text), app_private.is_unit(text), app_private.search_terms(text), app_private.find_medicines(text)
   from public, anon, authenticated;

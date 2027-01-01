@@ -13,7 +13,10 @@ insert into public.medicines (name, strength, form, rx, substances, aliases) val
   ('Zqdoza', '2,5 mg', 'tableta', false, '{}', '{}'),
   ('Zqdoza', '100 mcg', 'inhalator', false, '{}', array['zqastma']),
   ('Zqdoza', '250 mg/5 ml', 'shurup', false, '{}', '{}'),
-  ('Zq-Doza Plus', '500 µg', 'tableta', false, '{}', '{}');
+  ('Zq-Doza Plus', '500 µg', 'tableta', false, '{}', '{}'),
+  ('Zqnjesi A', '1 g', 'tableta', false, '{}', '{}'), ('Zqnjesi B', '1000 mg', 'tableta', false, '{}', '{}'),
+  ('Zqnjesi C', '1,000 mg', 'tableta', false, '{}', '{}'), ('Zqnjesi D', '1000 IU', 'tableta', false, '{}', '{}'),
+  ('Zqnjesi E', '2000 ml', 'tretësirë', false, '{}', '{}'), ('Zqnjesi F', '0,1%', 'krem', false, '{}', '{}');
 
 create function pg_temp.found(p_query text) returns text language sql volatile as $$
   select coalesce(string_agg(m.value->>'strength', ' | ' order by m.pos), '')
@@ -38,6 +41,13 @@ begin
     ['zqsubstance 50 mg', '50 mg'], ['doza zq 500mcg', '500 µg'],
     -- The whole strength, as on the pack, also with the words around the numbers.
     ['Zqdoza 250 mg/5 ml', '250 mg/5 ml'], ['zqdoza ml', '250 mg/5 ml'],
+    -- g, mg and mcg are one unit, also with a comma; ml, IU and % are not weights and stay as they are.
+    ['zqdoza 0.1 mg', '100 mcg'], ['zqdoza 0,1mg', '100 mcg'], ['zqdoza 0.05 g', '50 mg'], ['zqdoza 0,0025 g', '2,5 mg'],
+    ['zqdoza 2500 mcg', '2,5 mg'], ['doza zq plus 0,5 mg', '500 µg'], ['zqdoza 0,25g/5ml', '250 mg/5 ml'],
+    ['zqnjesi 1g', '1 g | 1000 mg | 1,000 mg'], ['zqnjesi 1000 mg', '1 g | 1000 mg | 1,000 mg'],
+    ['zqnjesi 1.000mg', '1 g | 1000 mg | 1,000 mg'], ['zqnjesi 1000', '1 g | 1000 mg | 1,000 mg | 1000 IU'],
+    ['zqnjesi 1000 iu', '1000 IU'], ['zqnjesi 1 mg', ''], ['zqnjesi 1 iu', ''], ['zqnjesi 2 l', ''], ['zqnjesi 2000 ml', '2000 ml'],
+    ['zqnjesi 0,1%', '0,1%'], ['zqnjesi 100 mcg', ''],
     -- A word or a number that is repeated counts once, and only the first five count.
     ['zqdoza zqdoza 100 100 100', '100 mcg'], ['zqdoza 100 1 10 100m 100mc 999', '100 mcg'],
     -- The number as typed comes before the ones that only start with it.

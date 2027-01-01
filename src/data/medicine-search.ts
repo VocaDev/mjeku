@@ -16,10 +16,28 @@ export const doseText = (text: string) => fold(text)
   .replace(/(^| )([0-9_]+) ?(mcg|mg|ml|iu|ui|g|l|%|mc|m|i)(?= |$)/g, '$1$2~$3')
   .trim();
 
+const SHIFT = { g: 3, mg: 0, mcg: -3 };
+
+/**
+ * The same text with every g and mcg written in mg, because the official list writes both "1 g" and "1000 mg": "1~g" is
+ * "1000~mg", "0_5~g" is "500~mg", "100~mcg" is "0_1~mg". "1,000 mg" is a thousand: nobody writes three zeros after a comma
+ * for one. ml, IU, % and a number without a unit stay as they are. The comma moves in the text, so nothing is rounded.
+ */
+export const doseInMg = (text: string) => text.split(' ').map((word) => {
+  const [, int, frac = '', unit] = /^([0-9]+)(?:_([0-9]+))?~(mcg|mg|g)$/.exec(word) ?? [];
+  if (!unit) return word;
+  const thousands = frac === '000' && /[1-9]/.test(int);
+  const digits = `000${int}${frac}000`;
+  const comma = 3 + int.length + (thousands ? 3 : 0) + SHIFT[unit as keyof typeof SHIFT];
+  const whole = digits.slice(0, comma).replace(/^0+(?=.)/, '') || '0';
+  const rest = digits.slice(comma).replace(/0+$/, '');
+  return `${whole}${rest ? `_${rest}` : ''}~mg`;
+}).join(' ');
+
 export type SearchTerms = {
   /** As typed. */
   phrase: string;
-  /** The same as `doseText` writes it. */
+  /** The same as `doseText` writes it, in mg. */
   whole: string;
   /** What has to be in the name, a substance, another name or the strength. */
   words: string[];
@@ -35,7 +53,7 @@ const MOST = 5;
 
 export function searchTerms(query: string): SearchTerms {
   const phrase = fold(query.slice(0, 160).trim());
-  const whole = doseText(phrase);
+  const whole = doseInMg(doseText(phrase));
   const parts = [...new Set(whole.split(' ').filter(Boolean))];
   const words = parts.filter((part) => !/^[0-9]/.test(part)).slice(0, MOST);
   const doses = parts.filter((part) => /^[0-9]/.test(part)).slice(0, MOST);
@@ -43,23 +61,27 @@ export function searchTerms(query: string): SearchTerms {
   return { phrase, whole, words, doses, name: name || phrase };
 }
 
-type Prepared = { name: string; others: string[]; dose: string };
+/** `whole`: the name and the strength, in mg. `dose`: the same, and also as the pack has it. */
+type Prepared = { name: string; others: string[]; whole: string; dose: string };
 const prepared = new WeakMap<Searchable, Prepared>();
 
 /** The medicine's words without capitals and accents, worked out once. */
 export function wordsOf(m: Searchable): Prepared {
   let found = prepared.get(m);
   if (!found) {
-    found = { name: fold(m.name), others: [...(m.substances ?? []), ...m.aliases].map(fold), dose: ` ${doseText(`${m.name} ${m.strength}`)} ` };
+    const text = doseText(`${m.name} ${m.strength}`);
+    const whole = doseInMg(text);
+    found = { name: fold(m.name), others: [...(m.substances ?? []), ...m.aliases].map(fold), whole, dose: ` ${whole} ${text} ` };
     prepared.set(m, found);
   }
   return found;
 }
 
 /** The whole name and strength, as on the pack: always this medicine, and first in every list. */
-export const isWhole = (m: Searchable, { whole }: SearchTerms) => !!whole && wordsOf(m).dose === ` ${whole} `;
+export const isWhole = (m: Searchable, { whole }: SearchTerms) => !!whole && wordsOf(m).whole === whole;
 
 /**
+ * A strength with its unit is looked for in mg, and a number without one, or with half a unit, also as the pack has it.
  * A number is found from its start, so "10" already shows 100 mg while somebody types; `rightDose` puts the real 10 first.
  * A strength alone finds nothing: at least one word that is not a unit has to be in the name, a substance or another name.
  */

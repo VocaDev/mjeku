@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-const { isWhole, matchesTerms, searchTerms } = await import('../src/data/medicine-search.ts');
+const { doseInMg, doseText, isWhole, matchesTerms, searchTerms } = await import('../src/data/medicine-search.ts');
 const demo = await import('../src/data/demo.ts');
 
 const sql = readFileSync(new URL('../supabase/catalogue/medicines.sql', import.meta.url), 'utf8');
@@ -20,6 +20,34 @@ test('every medicine of the catalogue is found by its own name and strength, and
   for (const m of medicines) same.set(ask(m).whole, (same.get(ask(m).whole) ?? 0) + 1);
   assert.ok(medicines.every((m) => isWhole(m, ask(m)) || ask(m).phrase.length >= 159));
   assert.ok(Math.max(...same.values()) < 10);
+});
+
+test('every strength is also found in the other unit, 1000 mg for 1 g and 0,1 mg for 100 mcg', () => {
+  let checked = 0;
+  for (const m of medicines) {
+    const [, number, unit, rest] = /^([0-9]+(?:,[0-9]+)?) (g|mg|mcg)((?![a-z]).*)$/.exec(m.strength) ?? [];
+    if (!unit || number.endsWith(',000')) continue;
+    // Ten decimals are more than any strength has, and hide the rounding of this test's own sum.
+    const other = String(Number((Number(number.replace(',', '.')) * (unit === 'g' ? 1000 : 0.001)).toFixed(10)));
+    if (other.includes('e')) continue;
+    const query = `${m.name} ${other.replace('.', ',')} ${unit === 'mg' ? 'g' : 'mg'}${rest}`;
+    assert.ok(matchesTerms(m, searchTerms(query)), query);
+    checked += 1;
+  }
+  assert.ok(checked > 2500, String(checked));
+  const answer = (query) => medicines.filter((m) => matchesTerms(m, searchTerms(query))).map((m) => `${m.name} ${m.strength}`);
+  assert.deepEqual(answer('metformin 1g'), answer('metformin 1000mg'));
+  assert.ok(answer('metformin 1g').includes('Glucophage 1 g') && answer('metformin 1g').includes('Glucophage XR 1000 mg'));
+  assert.deepEqual(answer('metformin 0.5 g'), answer('metformin 500 mg'));
+  assert.ok(answer('metformin 0,5 g').length > 0);
+});
+
+test('only weights are turned into mg', () => {
+  for (const [text, mg] of [['1 g', '1000~mg'], ['0,5 g', '500~mg'], ['2,250 g', '2250~mg'], ['0,50 mg', '0_5~mg'], ['100 µg', '0_1~mg'],
+    ['0,25 mcg', '0_00025~mg'], ['1.000 mg', '1000~mg'], ['0,000 mg', '0~mg'], ['007 mg', '7~mg'], ['1200 mcg', '1_2~mg'],
+    ['5 ml', '5~ml'], ['1,000 IU', '1_000~iu'], ['0,1%', '0_1~%'], ['2 l', '2~l'], ['1000', '1000'], ['100 m', '100~m'], ['3 mg/ml', '3~mg ml']]) {
+    assert.equal(doseInMg(doseText(text)), mg, text);
+  }
 });
 
 test('the strength as on the pack finds the medicine, for the patient and in the stock', () => {
