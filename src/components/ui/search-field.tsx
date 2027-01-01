@@ -1,11 +1,12 @@
-import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState, type ComponentRef, type ReactNode, type Ref } from 'react';
+import { BackHandler, Platform, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
 
 import { makeStyles, radius, space, touch, type, useColors } from '@/theme';
 import { Icon } from './icon';
 import { Pressable } from './press';
 
-/** The search field: an ink outline, a clear button once there is text. Forms use `Field` (Field.tsx). */
+/** The search field: an ink outline, a clear button once there is text, and Android's Back clears it before it leaves. Forms use `Field` (Field.tsx). */
 export function SearchField({ value, onChangeText, label, shortLabel, onScan, trailing, ref, ...props }: Omit<TextInputProps, 'style'> & {
   value: string;
   onChangeText: (text: string) => void;
@@ -24,6 +25,14 @@ export function SearchField({ value, onChangeText, label, shortLabel, onScan, tr
   const [focused, setFocused] = useState(false);
   const [need, setNeed] = useState(0);
   const [room, setRoom] = useState(Infinity);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'android' || !value) return;
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      onChangeText('');
+      return true;
+    });
+    return () => back.remove();
+  }, [value, onChangeText]));
   return (
     <View style={[st.frame, focused && st.focused]}>
       <Icon ios="magnifyingglass" md="search" size={24} color={c.secondary} />
