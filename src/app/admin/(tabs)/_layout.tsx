@@ -7,6 +7,7 @@ import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { listVerifications } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
+import { useKeyboardShown } from '@/lib/useKeyboardShown';
 import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
@@ -21,6 +22,7 @@ const NAMES = TABS.map((tab) => tab.title);
 export default function AdminTabs() {
   const c = useColors();
   const tabLabel = useTabLabel(NAMES);
+  const typing = useKeyboardShown();
   const pending = usePendingKeys();
   const { data } = useQuery(() => listVerifications('pending'), []);
   // A request that is being approved or refused no longer waits, even before the write is done.
@@ -58,6 +60,7 @@ export default function AdminTabs() {
       labelVisibilityMode="labeled"
       labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
+      hidden={typing}
       disableIndicator
       badgeBackgroundColor={c.red}
       badgeTextColor={c.onRed}

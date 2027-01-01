@@ -1,6 +1,7 @@
 // "Të miat": what needs doing first, then what waits, then what is kept: medicines, reminders, pharmacies. The past is a
 // screen of its own.
 import { router } from 'expo-router';
+import { View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { LoginRequired } from '@/components/LoginRequired';
@@ -17,7 +18,7 @@ import {
 } from '@/components/ui';
 import {
   isOpenReservation, listPatientAppointments, listPatientRequests, listPatientReservations,
-  type AppointmentDetail, type PatientRequest, type ReservationDetail,
+  type AppointmentDetail, type PatientRequest, type Pharmacy, type ReservationDetail,
 } from '@/data/api';
 import { useFavoritePharmacies } from '@/lib/favorites';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
@@ -30,6 +31,7 @@ import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
 import { putRemindersOnPhone, useReminders, useSilentReason } from '@/lib/useReminders';
+import { space } from '@/theme';
 
 export default function Mine() {
   const patient = usePatient();
@@ -41,6 +43,7 @@ function MineList({ patientId }: { patientId: string }) {
   const { coords } = useLocation();
   const saved = useSavedMedicines();
   const reminders = useReminders();
+  const favorites = useFavoritePharmacies();
   const { data, failure, refresh } = useQuery(async () => {
     const [reservations, requests, visits] = await Promise.all([
       listPatientReservations(patientId), listPatientRequests(patientId), listPatientAppointments(patientId),
@@ -67,7 +70,8 @@ function MineList({ patientId }: { patientId: string }) {
   // The block already shows it.
   const reservations = open.filter((r) => focus?.kind !== 'ready' || r.id !== focus.reservation.id);
   const requests = data.requests.filter((r) => focus?.kind !== 'reply' || r.id !== focus.request.id);
-  const nothing = saved.loaded && !focus && !open.length && !requests.length && !visits.length && !saved.items.length;
+  const nothing = saved.loaded && (favorites.loaded || !!favorites.failure) && !focus && !open.length && !requests.length && !visits.length
+    && !saved.items.length && !reminders.length && !favorites.pharmacies.length;
 
   return (
     <Screen large refreshing={refreshing} onRefresh={onRefresh}>
@@ -83,7 +87,7 @@ function MineList({ patientId }: { patientId: string }) {
       <Visits items={visits} />
       <SavedMedicinesSection items={saved.items} />
       <Reminders patientId={patientId} items={reminders} canAdd={saved.items.length > 0} />
-      <Pharmacies now={now} />
+      <Pharmacies items={favorites.pharmacies} now={now} />
       {past ? (
         <Section title="Më herët">
           <Group><CountRow label="Të kaluarat" count={past} onPress={() => router.push('/patient/history')} /></Group>
@@ -155,20 +159,21 @@ function Reminders({ patientId, items, canAdd }: { patientId: string; items: Rem
           onPress={() => router.push('/patient/reminder')} /> : null}
       </Group>
       {items.some((r) => silentReason(r) === 'failed') ? (
-        <Notice tone="error" text="Telefoni nuk i pranoi të gjitha kujtesat." actionLabel="Provo përsëri" onAction={() => void putRemindersOnPhone(patientId)} />
+        <View style={{ marginTop: space[12] }}>
+          <Notice tone="error" text="Telefoni nuk i pranoi të gjitha kujtesat." actionLabel="Provo përsëri" onAction={() => void putRemindersOnPhone(patientId)} />
+        </View>
       ) : null}
     </Section>
   );
 }
 
-function Pharmacies({ now }: { now: number }) {
+function Pharmacies({ items, now }: { items: Pharmacy[]; now: number }) {
   const { coords } = useLocation();
-  const { pharmacies } = useFavoritePharmacies();
-  if (!pharmacies.length) return null;
+  if (!items.length) return null;
   return (
     <Section title="Barnatoret e mia">
       <Group>
-        {sortByDistance(pharmacies, coords, (pharmacy) => pharmacy).map((pharmacy) => (
+        {sortByDistance(items, coords, (pharmacy) => pharmacy).map((pharmacy) => (
           <Row key={pharmacy.id} title={pharmacy.name} meta={pharmacyLine(pharmacy, coords, now)}
             onPress={() => router.push({ pathname: '/patient/pharmacy/[id]', params: { id: pharmacy.id } })}
             action={<Button label="Telefono" variant="soft" size="small" icon={{ ios: 'phone', md: 'call' }}

@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui';
 import { listDoctorAppointments, startOfDay } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
+import { useKeyboardShown } from '@/lib/useKeyboardShown';
 import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
@@ -22,6 +23,7 @@ const NAMES = TABS.map((tab) => tab.title);
 export default function DoctorTabs() {
   const c = useColors();
   const tabLabel = useTabLabel(NAMES);
+  const typing = useKeyboardShown();
   const user = useUser();
   const docId = user.linkedId ?? 'd1';
   const now = useNow();
@@ -74,6 +76,7 @@ export default function DoctorTabs() {
       badgeBackgroundColor={c.blue}
       badgeTextColor={c.onBlue}
       minimizeBehavior="never"
+      hidden={typing}
       disableIndicator
       disableTransparentOnScrollEdge>
       {TABS.map(({ name, title, sf, md }) => (

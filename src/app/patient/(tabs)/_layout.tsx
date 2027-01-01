@@ -7,6 +7,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { Icon } from '@/components/ui';
 import { getPatientSummary } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
+import { useKeyboardShown } from '@/lib/useKeyboardShown';
 import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
@@ -21,6 +22,7 @@ const NAMES = TABS.map((tab) => tab.title);
 export default function PatientTabs() {
   const c = useColors();
   const tabLabel = useTabLabel(NAMES);
+  const typing = useKeyboardShown();
   const reduceMotion = useReducedMotion();
   const patientId = usePatient()?.id;
   const { data } = useQuery(async () => (
@@ -65,6 +67,7 @@ export default function PatientTabs() {
       labelVisibilityMode="labeled"
       labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
+      hidden={typing}
       disableIndicator
       badgeBackgroundColor={c.red}
       badgeTextColor={c.onRed}

@@ -14,8 +14,8 @@ import { AnimatedPressable, Pressable, usePressScale } from './press';
 // ---------- filters ----------
 
 /**
- * On a phone: the platform's own segmented control (UISegmentedControl on iOS, Material segmented buttons on Android).
- * On the web: a built-in one that can wrap at larger text sizes. For 2 to 4 short options.
+ * On iOS the platform's own segmented control. On Android and on the web a built-in one in the app's colours, which can wrap
+ * at larger text sizes: Android's own takes its colours from the phone's wallpaper. For 2 to 4 short options.
  */
 export function Segmented({
   values,
@@ -36,7 +36,7 @@ export function Segmented({
   const theme = useColors();
   const c = forceDark ? palettes.dark : theme;
   const dark = useIsDark() || !!forceDark;
-  if (Platform.OS !== 'web') {
+  if (Platform.OS === 'ios') {
     return (
       <NativeSegmented
         values={values}

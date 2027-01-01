@@ -8,6 +8,7 @@ import { usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { useNow } from '@/lib/useNow';
+import { useKeyboardShown } from '@/lib/useKeyboardShown';
 import { useTabLabel } from '@/lib/useTabLabel';
 import { sys, type, useColors } from '@/theme';
 
@@ -22,6 +23,7 @@ const NAMES = tabs.map((tab) => tab.label);
 export default function PharmacyTabs() {
   const c = useColors();
   const tabLabel = useTabLabel(NAMES);
+  const typing = useKeyboardShown();
   const { requests, reservations } = usePharmacyWork();
   const pending = usePendingKeys();
   const now = useNow();
@@ -53,7 +55,7 @@ export default function PharmacyTabs() {
     );
   }
   return (
-    <NativeTabs tintColor={c.greenText} backgroundColor={c.surface} disableIndicator
+    <NativeTabs tintColor={c.greenText} backgroundColor={c.surface} hidden={typing} disableIndicator
       // Android shows only the chosen tab's name unless it is told to show them all.
       labelVisibilityMode="labeled"
       labelStyle={tabLabel}
