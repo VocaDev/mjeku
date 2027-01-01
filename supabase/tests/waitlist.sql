@@ -151,10 +151,11 @@ begin
   update public.appointments set status = 'arrived' where id = pg_temp.id_of('app-q');
   if pg_temp.told(6) <> 2 then raise exception 'a status that keeps the slot was announced'; end if;
 
-  -- A past time, one about to begin, and one that time off covers cannot be booked, so nobody is told.
+  -- A past time, one that begins now, and one that time off covers cannot be booked, so nobody is told.
+  -- The one that begins now lasts 15 minutes: a longer one could reach into an hour that can still be booked.
   insert into public.appointments (doctor_id, patient_id, patient_name, starts_at, ends_at, minutes) values
     (v_doc, null, 'X', now() - interval '3 days', now() - interval '3 days' + interval '30 minutes', 30),
-    (v_doc, null, 'X', now() + interval '5 minutes', now() + interval '35 minutes', 30),
+    (v_doc, null, 'X', now(), now() + interval '15 minutes', 15),
     (v_doc, null, 'X', app_private.from_ms(pg_temp.slot('s3')), app_private.from_ms(pg_temp.slot('s3')) + interval '30 minutes', 30);
   insert into public.doctor_time_off (doctor_id, starts_at, ends_at)
     values (v_doc, app_private.from_ms(pg_temp.slot('s3')), app_private.from_ms(pg_temp.slot('s3')) + interval '30 minutes');
