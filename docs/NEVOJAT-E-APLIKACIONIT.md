@@ -159,7 +159,7 @@ Rregulla: **një orar nuk rezervohet dy herë, as me dy kërkesa njëkohësh**: 
 
 **`rescheduleAppointment(id, start)`** · issue #26
 Merr: id dhe orën e re. Kthen: `{ ok: true, appointment }` ose `{ ok: false, reason }` me `'slot-taken'` ose `'not-allowed'`.
-Rregulla: vetëm pacienti i vet, vetëm nga `booked`, deri 2 orë para fillimit (`RESCHEDULE_NOTICE_MS`). Ora e re duhet të jetë e lirë sipas `listFreeSlots` të të njëjtit mjek. Ndryshohet i njëjti termin në një transaksion: nëse ora e re është zënë, e vjetra mbetet.
+Rregulla: vetëm pacienti i vet, vetëm nga `booked`, deri 2 orë para fillimit (`RESCHEDULE_NOTICE_MS`). Ora e re duhet të jetë e lirë sipas `listFreeSlots` të të njëjtit mjek. Ndryshohet i njëjti termin në një transaksion: nëse ora e re është zënë, e vjetra mbetet. Deri në 10 zhvendosje në orë për pacient; pastaj hidhet `limit-reached`. Provat që s'e zhvendosin terminin nuk numërohen, dhe anulimi lejohet gjithmonë.
 
 **`cancelAppointment(id)`** · MVP 7
 Merr: id. Kthen: `'ok'` ose `'not-allowed'`.
@@ -179,11 +179,11 @@ Rregulla: vetëm mjeku i vet. `booked` → `arrived` ose `noshow`; `arrived` →
 
 **`listDoctorAppointments(doctorId, from, to)`** · MVP 13
 Merr: mjekun (nga sesioni) dhe intervalin [`from`, `to`). Kthen: terminet, më të hershmit të parët, pa të anuluarat.
-Rregulla: mjeku sheh vetëm terminet e veta. Emri i pacientit dhe arsyeja shfaqen vetëm te mjeku i atij termini.
+Rregulla: mjeku sheh vetëm terminet e veta. Emri i pacientit dhe arsyeja shfaqen vetëm te mjeku i atij termini. Mjeku i pezulluar merr listë bosh derisa admini ta rikthejë.
 
 **`listEarlierVisits(appointmentId)`** · MVP 13
 Merr: id e një termini. Kthen: vizitat `done` të të njëjtit person te i njëjti mjek, në vitin para atij termini, më të rejat të parat.
-Rregulla: vetëm mjeku i atij termini; të tjerët marrin listë bosh. ID-ja e llogarisë nuk i jepet mjekut. Një llogari mund të caktojë për disa persona, prandaj vizitat e saj dhe të secilit person nuk përzihen: personi tjetër gjendet me emër, pa dalluar shkronjat e mëdha. Emri i shkruar ndryshe tregon më pak, kurrë vizitat e dikujt tjetër.
+Rregulla: vetëm mjeku i atij termini, sa kohë profili është i miratuar; të tjerët marrin listë bosh. ID-ja e llogarisë nuk i jepet mjekut. Një llogari mund të caktojë për disa persona, prandaj vizitat e saj dhe të secilit person nuk përzihen: personi tjetër gjendet me emër, pa dalluar shkronjat e mëdha. Emri i shkruar ndryshe tregon më pak, kurrë vizitat e dikujt tjetër.
 
 **`listPatientAppointments(patientId)`** · MVP 7, 8
 Merr: pacientin. Kthen: terminet e tij me mjekun, më të hershmit të parët. I anuluari ka `cancelledBy` (`patient`, `doctor`, `profile` kur mjeku u pezullua ose u largua; mungon kur nuk dihet) dhe, kur e anuloi mjeku, `cancelReason`. Te “Të miat” qëndron derisa të kalojë dita, pastaj te historiku.
@@ -231,8 +231,8 @@ Rregulla: vetëm admini.
 Merr: llojin dhe id. Kthen: një regjistrim ose `null`.
 
 **`approveVerification(kind, id, checks)`** · MVP 14
-Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'`, `'needs-location'` ose `'needs-license'`.
-Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Skedari i licencës duhet të jetë ngarkuar; ndryshe kthen `'needs-license'`. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
+Merr: llojin, id dhe `checks` = `{ registry, address }`: admini konfirmon që licenca përputhet me regjistrin zyrtar (AKPPM për barnatoret, Oda e Mjekëve për mjekët) dhe që adresa u kontrollua. Kthen: `'ok'`, `'not-allowed'`, `'needs-location'`, `'needs-license'` ose `'license-changed'`.
+Rregulla: vetëm admini, vetëm nga `pending`, dhe të dy kontrollet duhet të jenë `true`. Vendndodhja në hartë duhet të jetë konfirmuar më parë me `setProfileLocation`; ndryshe kthen `'needs-location'` dhe nuk ndryshon asgjë. Kështu asnjë ofrues nuk del publik me qendrën e qytetit si vendndodhje. Skedari i licencës duhet të jetë ngarkuar; ndryshe kthen `'needs-license'`. Miratimi vlen vetëm për skedarin që `getLicenseFile` ia dha adminit i pari: nëse pronari e ka ndërruar ndërkohë, edhe kur ekrani e ka lexuar vetë të riun, ose skedari nuk u hap fare, kthen `'license-changed'`, asgjë nuk ndryshon dhe admini e hap kërkesën përsëri. Profili bëhet `verified` dhe `decidedAt = tani`. Pronari njoftohet. `getVerification` dhe `listVerifications` kthejnë `locationConfirmed` dhe pikën (`latitude`, `longitude`): të konfirmuarën, ose atë të dërguar gjatë regjistrimit si sugjerim.
 
 **`rejectVerification(kind, id, reason)`** · MVP 14
 Merr: llojin, id dhe arsyen (e detyrueshme). Kthen: `'ok'` ose `'not-allowed'`.

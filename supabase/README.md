@@ -40,6 +40,9 @@ Zbato skedarët nga `migrations/` sipas kësaj radhe:
 37. `20261231001000_search_name_and_strength.sql`
 38. `20261231001100_booked_notice_says_for_whom.sql`
 39. `20261231001200_doctor_photo.sql`
+40. `20270101000100_approve_the_file_seen.sql`
+41. `20270101000200_reschedule_limit.sql`
+42. `20270101000300_suspended_doctor_reads_no_visits.sql`
 
 Katalogu zyrtar i barnave ngarkohet pastaj me `catalogue/medicines.sql` ([si punon](../docs/KATALOGU.md)).
 Provo fillimisht në staging ose në projekt provizor, pastaj ekzekuto të gjitha skedarët te `tests/`.

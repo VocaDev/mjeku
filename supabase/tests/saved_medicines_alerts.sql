@@ -42,8 +42,8 @@ begin
   perform set_config('mjeku_alerts.med', v_med->'medicine'->>'id', true);
   if public.set_profile_location('pharmacy', v_near, 42.891, 20.866) is distinct from 'ok'
     or public.set_profile_location('pharmacy', v_far, 42.95, 20.95) is distinct from 'ok'
-    or public.approve_verification('pharmacy', v_near, true, true) is distinct from 'ok'
-    or public.approve_verification('pharmacy', v_far, true, true) is distinct from 'ok' then
+    or public.approve_verification('pharmacy', v_near, true, true, public.license_file('pharmacy', v_near)) is distinct from 'ok'
+    or public.approve_verification('pharmacy', v_far, true, true, public.license_file('pharmacy', v_far)) is distinct from 'ok' then
     raise exception 'pharmacy setup failed';
   end if;
 end;
@@ -309,7 +309,7 @@ begin
   perform set_config('mjeku_alerts.med2', v_b->'medicine'->>'id', true);
   perform set_config('mjeku_alerts.med3', v_c->'medicine'->>'id', true);
   if public.set_profile_location('pharmacy', v_retired, 42.891, 20.866) is distinct from 'ok'
-    or public.approve_verification('pharmacy', v_retired, true, true) is distinct from 'ok' then
+    or public.approve_verification('pharmacy', v_retired, true, true, public.license_file('pharmacy', v_retired)) is distinct from 'ok' then
     raise exception 'retired pharmacy setup failed';
   end if;
 end;

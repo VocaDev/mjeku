@@ -33,6 +33,9 @@ function setup(answers = {}, { signedIn = true } = {}) {
           uploads.push([bucket, path, options]);
           return answers.upload ?? { data: { path }, error: null };
         },
+        async createSignedUrl(path) {
+          return { data: { signedUrl: `https://storage.test/${path}` }, error: null };
+        },
       }),
     },
   };
@@ -115,6 +118,44 @@ test('stock writes return the new quantity', async () => {
   await rejectsWith(api.adjustStock('ph1', 'm1', -1), 'not-allowed');
   await rejectsWith(api.adjustStock('ph1', 'm1', 0.5), 'unknown');
   assert.deepEqual(await api.getStock('ph1'), [{ medId: 'm1', qty: 4 }]);
+});
+
+test('an approval names the licence file that was opened', async () => {
+  const files = { ph1: 'u2/a.pdf', d1: 'u3/b.pdf' };
+  const { api, calls } = setup({
+    license_file: (params) => ok(files[params.p_id] ?? null),
+    approve_verification: (params) => ok(params.p_file === files[params.p_id] ? 'ok' : 'license-changed'),
+    reject_verification: ok('ok'),
+  });
+  const checks = { registry: true, address: true };
+  const sent = () => calls.filter(([name]) => name === 'approve_verification').at(-1)[1].p_file;
+  // Never opened: the server is told so, and refuses.
+  assert.equal(await api.approveVerification('pharmacy', 'ph1', checks), 'license-changed');
+  assert.equal(sent(), null);
+  await api.getLicenseFile('pharmacy', 'ph1');
+  await api.getLicenseFile('doctor', 'd1');
+  assert.equal(await api.approveVerification('doctor', 'd1', checks), 'ok');
+  // The owner replaces it, and the screen reads it again by itself: the one that was seen is still the one that is sent.
+  files.ph1 = 'u2/tjeter.pdf';
+  await api.getLicenseFile('pharmacy', 'ph1');
+  assert.equal(await api.approveVerification('pharmacy', 'ph1', checks), 'license-changed');
+  assert.equal(sent(), 'u2/a.pdf');
+  await api.getLicenseFile('pharmacy', 'ph1');
+  assert.equal(await api.approveVerification('pharmacy', 'ph1', checks), 'ok');
+  // A refusal ends it too: the file that comes after it is a new one.
+  await api.getLicenseFile('doctor', 'd1');
+  assert.equal(await api.rejectVerification('doctor', 'd1', 'Nuk lexohet'), 'ok');
+  files.d1 = 'u3/e-re.pdf';
+  await api.getLicenseFile('doctor', 'd1');
+  assert.equal(await api.approveVerification('doctor', 'd1', checks), 'ok');
+  // The same id as another kind of profile is another file.
+  await api.approveVerification('doctor', 'ph1', checks);
+  assert.equal(sent(), null);
+});
+
+test('too many moves of a visit reach the app as the limit', async () => {
+  const { api } = setup({ reschedule_appointment: fail({ code: 'P0001', message: 'limit-reached' }) });
+  await rejectsWith(api.rescheduleAppointment('a1', 1), 'limit-reached');
 });
 
 test('appointment calls map their answers', async () => {

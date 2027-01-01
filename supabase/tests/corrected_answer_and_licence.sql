@@ -230,7 +230,7 @@ update public.doctors set location_confirmed = true where id = pg_temp.id_of('do
 set local role authenticated;
 do $$
 begin
-  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true) is distinct from 'ok' then
+  if public.approve_verification('doctor', pg_temp.id_of('doc'), true, true, public.license_file('doctor', pg_temp.id_of('doc'))) is distinct from 'ok' then
     raise exception 'the new licence could not be approved';
   end if;
   if public.suspend_provider('doctor', pg_temp.id_of('doc'), 'Licenca u tërhoq') is distinct from 'ok' then

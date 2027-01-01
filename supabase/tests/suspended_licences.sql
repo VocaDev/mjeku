@@ -22,8 +22,8 @@ $$;
 do $$
 begin
   perform pg_temp.act(1);
-  if public.approve_verification('pharmacy', pg_temp.ph('SL Pezulluar'), true, true) <> 'ok'
-    or public.approve_verification('pharmacy', pg_temp.ph('SL Rregullt'), true, true) <> 'ok'
+  if public.approve_verification('pharmacy', pg_temp.ph('SL Pezulluar'), true, true, public.license_file('pharmacy', pg_temp.ph('SL Pezulluar'))) <> 'ok'
+    or public.approve_verification('pharmacy', pg_temp.ph('SL Rregullt'), true, true, public.license_file('pharmacy', pg_temp.ph('SL Rregullt'))) <> 'ok'
     or public.suspend_provider('pharmacy', pg_temp.ph('SL Pezulluar'), 'Licenca u tërhoq') <> 'ok' then
     raise exception 'fixture: not suspended';
   end if;

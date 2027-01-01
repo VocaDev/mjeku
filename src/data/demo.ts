@@ -726,10 +726,13 @@ export function bookAppointment(input: {
 
 const sameName = (a: string, b: string) => a.replace(/\s+/g, ' ').toLowerCase() === b.replace(/\s+/g, ' ').toLowerCase();
 
+/** A suspended doctor no longer reads who came and why, until the admin restores the profile. */
+export const treats = (doctorId: string) => byId(state.doctors, doctorId)?.verification === 'verified';
+
 /** `list_earlier_visits` in the database has the same rules. One account can book for several people: their visits don't mix. */
 export function earlierVisits(id: string, doctorId?: string): Appointment[] {
   const visit = byId(state.appointments, id);
-  if (!visit?.patientId || visit.doctorId !== doctorId) return [];
+  if (!visit?.patientId || visit.doctorId !== doctorId || !treats(doctorId)) return [];
   const from = new Date(visit.start);
   from.setFullYear(from.getFullYear() - 1);
   return state.appointments.filter((a) => a.doctorId === visit.doctorId && a.patientId === visit.patientId && a.status === 'done' &&
@@ -737,12 +740,18 @@ export function earlierVisits(id: string, doctorId?: string): Appointment[] {
     (!visit.bookedBy || sameName(a.patientName, visit.patientName))).sort((a, b) => b.start - a.start);
 }
 
-/** Moves a booked appointment to another free slot of the same doctor. When it can't, the old time stays. */
+/** When each patient moved a visit in the last hour, like `app_private.appointment_moves` in the database. */
+const movedAt = new Map<string, number[]>();
+
+/** Moves a booked appointment to another free slot of the same doctor. When it can't, the old time stays. At most 10 in an hour. */
 export function rescheduleAppointment(id: string, start: number, now = Date.now()): RescheduleResult {
   const a = byId(state.appointments, id);
   const doctor = a && byId(state.doctors, a.doctorId);
   if (!a || !doctor || a.status !== 'booked' || a.start - now < RESCHEDULE_NOTICE_MS) return { ok: false, reason: 'not-allowed' };
   if (!freeSlots(state, doctor.id, startOfDay(start)).includes(start)) return { ok: false, reason: 'slot-taken' };
+  const lastHour = (movedAt.get(a.patientId) ?? []).filter((time) => time >= now - HOUR);
+  if (lastHour.length >= 10) throw new DataError('limit-reached');
+  movedAt.set(a.patientId, [...lastHour, now]);
   const appointment: Appointment = { ...a, start, minutes: doctor.workingHours.slotMinutes };
   setState((s) => ({ ...s, appointments: s.appointments.map((x) => (x.id === id ? appointment : x)) }));
   const when = (time: number) => `${dayLabel(time)} në ${hhmm(time)}`;

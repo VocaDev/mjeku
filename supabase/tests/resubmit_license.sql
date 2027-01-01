@@ -89,7 +89,7 @@ begin
   if public.resubmit_license('RL-9', pg_temp.file(2, 'third.pdf')) <> 'ok' then raise exception 'could not send it a third time'; end if;
   perform pg_temp.act(1);
   if public.get_verification('pharmacy', v_ph)->'refusedBefore'->>'reason' <> 'Skedari nuk lexohet' then raise exception 'an old reason is shown'; end if;
-  if public.approve_verification('pharmacy', v_ph, true, true) <> 'ok' then raise exception 'could not approve it'; end if;
+  if public.approve_verification('pharmacy', v_ph, true, true, public.license_file('pharmacy', v_ph)) <> 'ok' then raise exception 'could not approve it'; end if;
   if public.get_verification('pharmacy', v_ph) ? 'refusedBefore' then raise exception 'the refusal is shown after approval'; end if;
 
   -- Neither a verified nor a suspended profile goes back to the queue by itself.

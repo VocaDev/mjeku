@@ -145,12 +145,12 @@ begin
   if public.get_verification('pharmacy', v_ph_a)->>'locationConfirmed' is distinct from 'true' then
     raise exception 'admin queue did not show the confirmed location';
   end if;
-  if public.approve_verification('pharmacy', v_ph_a, true, true) is distinct from 'ok' then
+  if public.approve_verification('pharmacy', v_ph_a, true, true, public.license_file('pharmacy', v_ph_a)) is distinct from 'ok' then
     raise exception 'pharmacy A approval failed';
   end if;
-  if public.approve_verification('pharmacy', v_ph_b, true, true) is distinct from 'ok'
-    or public.approve_verification('doctor', v_doc_a, true, true) is distinct from 'ok'
-    or public.approve_verification('doctor', v_doc_b, true, true) is distinct from 'ok' then
+  if public.approve_verification('pharmacy', v_ph_b, true, true, public.license_file('pharmacy', v_ph_b)) is distinct from 'ok'
+    or public.approve_verification('doctor', v_doc_a, true, true, public.license_file('doctor', v_doc_a)) is distinct from 'ok'
+    or public.approve_verification('doctor', v_doc_b, true, true, public.license_file('doctor', v_doc_b)) is distinct from 'ok' then
     raise exception 'provider approval failed';
   end if;
   -- Refusing needs no location.

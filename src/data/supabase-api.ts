@@ -131,7 +131,7 @@ const HANDOVERS = ['ok', 'not-allowed', 'too-many-attempts', 'code-blocked'] as 
 const RESUBMISSIONS = ['ok', 'not-allowed', 'invalid-number'] as const;
 /** How long a link to a photo works. Short, because it also outlives a suspension or a removal by that much. */
 const PHOTO_LINK_SECONDS = 1200;
-const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license'] as const;
+const APPROVALS = ['ok', 'not-allowed', 'needs-location', 'needs-license', 'license-changed'] as const;
 const PROFILE_OUTCOMES = ['ok', 'not-allowed', 'missing-name', 'invalid-phone'] as const;
 
 /** The parameters of an auth link, from the query or after the "#". */
@@ -149,8 +149,14 @@ const ROLES: readonly string[] = ['patient', 'pharmacy', 'doctor', 'admin'];
 export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScreen?: () => string): DataSource {
   let location = locationParams(undefined, undefined);
   let accountRevision = 0;
+  /**
+   * The licence file each profile showed first since its last decision: the approval is for this one. A screen reads the
+   * file again on every change, so a newer one may arrive without being looked at, and it must not take its place here.
+   */
+  const openedLicenses = new Map<string, string>();
   const observers = createSupabaseObservers(getClient, readProfile, () => {
     accountRevision++;
+    openedLicenses.clear();
     clearLiveCoords();
     guest = createPersonalLists(observers.changed);
   });
@@ -649,9 +655,11 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     async getLicenseFile(kind, id) {
       const path = await privateRead('license_file', { p_kind: kind, p_id: id });
       if (typeof path !== 'string' || !path) return null;
+      const revision = accountRevision;
       const { data, error } = await call(() => getClient().storage.from('licenses').createSignedUrl(path, 600));
       if (error) throw failure(error);
       if (!data?.signedUrl) throw new DataError('unknown');
+      if (revision === accountRevision && !openedLicenses.has(`${kind}:${id}`)) openedLicenses.set(`${kind}:${id}`, path);
       return { url: data.signedUrl, mimeType: mimeOfName(path) };
     },
     async attachLicense() { return { fileName: 'licenca-pa-ngarkuar' }; },
@@ -727,12 +735,19 @@ export function createSupabaseApi(getClient: () => SupabaseClientLike, loginScre
     },
     async approveVerification(kind, id, checks) {
       if (!checks.registry || !checks.address) return 'not-allowed';
-      return writeChoice('approve_verification',
-        { p_kind: kind, p_id: id, p_registry: checks.registry, p_address: checks.address }, APPROVALS);
+      const outcome = await writeChoice('approve_verification', {
+        p_kind: kind, p_id: id, p_registry: checks.registry, p_address: checks.address,
+        p_file: openedLicenses.get(`${kind}:${id}`) ?? null,
+      }, APPROVALS);
+      // The next time the request is opened, its new file counts.
+      if (outcome === 'ok' || outcome === 'license-changed') openedLicenses.delete(`${kind}:${id}`);
+      return outcome;
     },
     async rejectVerification(kind, id, reason) {
       if (!reason.trim()) return 'not-allowed';
-      return action('reject_verification', { p_kind: kind, p_id: id, p_reason: reason.trim() });
+      const outcome = await action('reject_verification', { p_kind: kind, p_id: id, p_reason: reason.trim() });
+      if (outcome === 'ok') openedLicenses.delete(`${kind}:${id}`);
+      return outcome;
     },
     async suspendProvider(kind, id, reason) {
       if (!reason.trim()) return 'not-allowed';

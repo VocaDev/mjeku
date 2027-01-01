@@ -38,8 +38,8 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"50000000-0000-4000-8000-000000000001","role":"authenticated"}';
 do $$
 begin
-  if public.approve_verification('pharmacy', pg_temp.id_of('ph'), true, true) is distinct from 'ok'
-    or public.approve_verification('doctor', pg_temp.id_of('doc'), true, true) is distinct from 'ok' then
+  if public.approve_verification('pharmacy', pg_temp.id_of('ph'), true, true, public.license_file('pharmacy', pg_temp.id_of('ph'))) is distinct from 'ok'
+    or public.approve_verification('doctor', pg_temp.id_of('doc'), true, true, public.license_file('doctor', pg_temp.id_of('doc'))) is distinct from 'ok' then
     raise exception 'fixture: approval failed';
   end if;
 end;
