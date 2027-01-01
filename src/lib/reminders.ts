@@ -63,6 +63,9 @@ export const daysLabel = (days: readonly number[]) =>
 /** "Çdo ditë në 08:00 dhe 20:00" */
 export const reminderLabel = (r: Pick<Reminder, 'times' | 'days'>) => `${daysLabel(r.days)} në ${timesLabel(r.times)}`;
 
+/** Said beside a reminder that is on but will not ring on this phone. */
+export const SILENT = { blocked: 'Nuk bie: njoftimet janë të fikura', failed: 'Nuk bie ende në telefon' };
+
 /** The next time to offer: morning, evening, midday, then the first free full hour. */
 export function nextTime(times: readonly string[]): string {
   const hours = Array.from({ length: 24 }, (_, i) => `${String((i + 7) % 24).padStart(2, '0')}:00`);

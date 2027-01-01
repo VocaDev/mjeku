@@ -20,13 +20,23 @@ export type { AlertPermission, AlertPermissionState, LocalAlert } from './alertP
 /** The Android channel the notifications go to, for every role: the same id as in supabase/functions/send-push. Its name is what the person sees in the settings. */
 const CHANNEL_ID = 'stock';
 
-let ready = false;
+let channel: Promise<string | undefined> | undefined;
 let coldStartHandled = false;
 
-/** Shows notifications that arrive while the app is open, and creates the Android channel. Safe to call again. */
-async function setup() {
-  if (ready) return;
-  ready = true;
+/**
+ * Shows notifications that arrive while the app is open, and creates the Android channel. Safe to call again. Gives the
+ * channel's id, or nothing when there is none: Android then uses its general channel, and notifications still arrive.
+ */
+function setup() {
+  channel ??= prepare().catch(() => {
+    // The next call tries again.
+    channel = undefined;
+    return undefined;
+  });
+  return channel;
+}
+
+async function prepare() {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
       shouldShowBanner: true,
@@ -35,14 +45,14 @@ async function setup() {
       shouldSetBadge: false,
     }),
   });
-  if (Platform.OS === 'android') {
-    // The channel has to exist before the permission prompt on Android 13 and later.
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
-      name: 'Njoftimet',
-      description: 'Rezervimet, kërkesat, terminet dhe barnat e mia.',
-      importance: AndroidImportance.DEFAULT,
-    });
-  }
+  if (Platform.OS !== 'android') return undefined;
+  // The channel has to exist before the permission prompt on Android 13 and later.
+  await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
+    name: 'Njoftimet',
+    description: 'Rezervimet, kërkesat, terminet dhe barnat e mia.',
+    importance: AndroidImportance.DEFAULT,
+  });
+  return CHANNEL_ID;
 }
 
 function toState(p: Notifications.NotificationPermissionsStatus): AlertPermissionState {
@@ -75,11 +85,11 @@ export async function askAlertPermission(): Promise<AlertPermissionState> {
 /** Puts a notification on the phone now. Does nothing when the permission is missing. */
 export async function showLocalAlert(alert: LocalAlert): Promise<void> {
   try {
-    await setup();
+    const channelId = await setup();
     await Notifications.scheduleNotificationAsync({
       identifier: alert.id,
       content: { title: alert.title, body: alert.body, data: { route: alert.route ?? null } },
-      trigger: Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null,
+      trigger: channelId ? { channelId } : null,
     });
   } catch {
     // A notification that can't be shown is still in the in-app list.

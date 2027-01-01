@@ -13,12 +13,12 @@ import { alertPermission } from '@/lib/alertPush';
 import { haptic } from '@/lib/haptics';
 import { distanceKm, sortByDistance } from '@/lib/location';
 import { turnOnMedicineAlerts, useMedicineAlerts } from '@/lib/medicineAlerts';
-import { reminderLabel } from '@/lib/reminders';
+import { reminderLabel, SILENT } from '@/lib/reminders';
 import { useSavedMedicines } from '@/lib/saved';
 import { useMutation, useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
-import { useReminders } from '@/lib/useReminders';
+import { useReminders, useSilentReason } from '@/lib/useReminders';
 import { space } from '@/theme';
 
 export function SavedMedicinesSection({ items }: { items: SavedMedicine[] }) {
@@ -67,6 +67,7 @@ function SavedOptions({ medicine, item, available }: { medicine: Medicine; item:
   const place = useLocation();
   const { settings } = useMedicineAlerts();
   const mine = useReminders().filter((reminder) => reminder.medId === medicine.id);
+  const silentReason = useSilentReason();
   const removal = useMutation(setSavedMedicine);
   // The switch moves at once and goes back when the save fails.
   const [asked, setAsked] = useState<boolean>();
@@ -86,8 +87,9 @@ function SavedOptions({ medicine, item, available }: { medicine: Medicine; item:
             setAsked(next);
             void notify.run(next).then(() => setAsked(undefined));
           }} />
-        {mine.map((reminder) => (
-          <Row key={reminder.id} title={reminder.paused ? 'Kujtesa, e pauzuar' : 'Kujtesa'} meta={reminderLabel(reminder)} chevron onPress={() => remind(reminder.id)} />
+        {mine.map((reminder) => ({ reminder, silent: silentReason(reminder) })).map(({ reminder, silent }) => (
+          <Row key={reminder.id} title={reminder.paused ? 'Kujtesa, e pauzuar' : 'Kujtesa'} meta={reminderLabel(reminder)} chevron
+            status={silent ? <StatusText tone="low" label={SILENT[silent]} /> : undefined} onPress={() => remind(reminder.id)} />
         ))}
         {mine.length ? null : <Row title="Më kujto ta marr" meta="Zgjidh orët dhe ditët" chevron onPress={() => remind()} />}
         <Row title="Hiqe nga barnat e mia" quiet busy={removal.pending}

@@ -13,7 +13,7 @@ import { pharmacyLine } from '@/components/patient/words';
 import { SavedMedicinesSection } from '@/components/SavedMedicines';
 import { AppointmentStatusText, ReservationStatusText } from '@/components/status';
 import {
-  Button, CountRow, EmptyState, ErrorState, FormIcon, Group, LoadingRows, Row, Screen, Section, StatusText,
+  Button, CountRow, EmptyState, ErrorState, FormIcon, Group, LoadingRows, Notice, Row, Screen, Section, StatusText,
 } from '@/components/ui';
 import {
   isOpenReservation, listPatientAppointments, listPatientRequests, listPatientReservations,
@@ -23,13 +23,13 @@ import { useFavoritePharmacies } from '@/lib/favorites';
 import { dayLabel, hhmm, timeAgo } from '@/lib/format';
 import { sortByDistance } from '@/lib/location';
 import { call } from '@/lib/native';
-import { reminderLabel, type Reminder } from '@/lib/reminders';
+import { reminderLabel, SILENT, type Reminder } from '@/lib/reminders';
 import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { useLocation } from '@/lib/useLocation';
 import { useNow } from '@/lib/useNow';
 import { useRefresh } from '@/lib/useRefresh';
-import { useReminders } from '@/lib/useReminders';
+import { putRemindersOnPhone, useReminders, useSilentReason } from '@/lib/useReminders';
 
 export default function Mine() {
   const patient = usePatient();
@@ -82,7 +82,7 @@ function MineList({ patientId }: { patientId: string }) {
       <Questions items={requests} />
       <Visits items={visits} />
       <SavedMedicinesSection items={saved.items} />
-      <Reminders items={reminders} canAdd={saved.items.length > 0} />
+      <Reminders patientId={patientId} items={reminders} canAdd={saved.items.length > 0} />
       <Pharmacies now={now} />
       {past ? (
         <Section title="Më herët">
@@ -140,19 +140,23 @@ function Visits({ items }: { items: AppointmentDetail[] }) {
   );
 }
 
-function Reminders({ items, canAdd }: { items: Reminder[]; canAdd: boolean }) {
+function Reminders({ patientId, items, canAdd }: { patientId: string; items: Reminder[]; canAdd: boolean }) {
+  const silentReason = useSilentReason();
   if (!items.length && !canAdd) return null;
   return (
     <Section title="Kujtesat">
       <Group>
-        {items.map((r) => (
+        {items.map((r) => ({ r, silent: silentReason(r) })).map(({ r, silent }) => (
           <Row key={r.id} title={r.medicine} meta={[reminderLabel(r), r.note]} quiet={r.paused}
-            status={r.paused ? <StatusText tone="neutral" label="E pauzuar" /> : undefined} chevron
+            status={r.paused ? <StatusText tone="neutral" label="E pauzuar" /> : silent ? <StatusText tone="low" label={SILENT[silent]} /> : undefined} chevron
             onPress={() => router.push({ pathname: '/patient/reminder', params: { id: r.id, medId: r.medId } })} />
         ))}
         {canAdd ? <Row title="Shto një kujtesë" meta={items.length ? undefined : 'Telefoni të kujton kur ta marrësh barin'} chevron
           onPress={() => router.push('/patient/reminder')} /> : null}
       </Group>
+      {items.some((r) => silentReason(r) === 'failed') ? (
+        <Notice tone="error" text="Telefoni nuk i pranoi të gjitha kujtesat." actionLabel="Provo përsëri" onAction={() => void putRemindersOnPhone(patientId)} />
+      ) : null}
     </Section>
   );
 }

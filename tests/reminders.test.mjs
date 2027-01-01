@@ -105,3 +105,88 @@ test('a deleted account leaves no reminders, and the other accounts keep theirs'
   assert.equal(reopened.list('p2').length, 1);
   assert.ok(!kept.get(REMINDERS_KEY).includes('"p1"'));
 });
+
+// ---------- putting them on the phone (src/lib/reminderSync.ts) ----------
+
+const { ALL_RING, createReminderSync, silentReason } = await import('../src/lib/reminderSync.ts');
+
+const phoneWith = (changes = {}) => {
+  const waiting = new Map();
+  return {
+    shown: waiting,
+    waiting: async () => [...waiting.keys()],
+    cancel: async (id) => void waiting.delete(id),
+    allowed: async () => true,
+    channel: async () => 'reminders',
+    schedule: async (alert, channelId) => void waiting.set(alert.id, channelId),
+    ...changes,
+  };
+};
+const planOf = (...drafts) => {
+  const reminders = createReminders(memory);
+  const list = drafts.map((one, i) => ({ ...reminders.save('p1', one), id: `r${i}` }));
+  return { list, planned: planAlerts('p1', list) };
+};
+
+test('a phone that cannot make the channel still gets the reminder, without a channel', async () => {
+  const phone = phoneWith({ channel: async () => { throw new Error('NullPointerException'); } });
+  const sync = createReminderSync(phone);
+  const { list, planned } = planOf(draft);
+  await sync.sync(planned);
+  assert.deepEqual([...phone.shown], planned.map(({ id }) => [id, undefined]));
+  assert.equal(silentReason(sync.silent(), 'p1', list[0]), undefined);
+});
+
+test('a reminder the phone did not take is not shown as active, and trying again helps', async () => {
+  let broken = true;
+  const phone = phoneWith();
+  const take = phone.schedule;
+  phone.schedule = async (alert, channelId) => {
+    if (broken && alert.title.includes('Ibuprofen')) throw new Error('no');
+    return take(alert, channelId);
+  };
+  const sync = createReminderSync(phone);
+  let changes = 0;
+  sync.subscribe(() => changes++);
+  const { list, planned } = planOf(draft, { ...draft, medicine: 'Ibuprofen 400 mg' });
+  await sync.sync(planned);
+  assert.deepEqual(list.map((r) => silentReason(sync.silent(), 'p1', r)), [undefined, 'failed']);
+  assert.equal(silentReason(sync.silent(), 'p1', { ...list[1], paused: true }), undefined);
+  broken = false;
+  await sync.sync(planned);
+  assert.equal(silentReason(sync.silent(), 'p1', list[1]), undefined);
+  assert.equal(phone.shown.size, planned.length);
+  assert.equal(changes, 2);
+});
+
+test('without the permission no reminder rings, also one that was on the phone before', async () => {
+  let allowed = true;
+  const phone = phoneWith({ allowed: async () => allowed });
+  const sync = createReminderSync(phone);
+  const { list, planned } = planOf(draft);
+  await sync.sync(planned);
+  assert.equal(sync.silent(), ALL_RING);
+  allowed = false;
+  await sync.sync(planned);
+  assert.equal(silentReason(sync.silent(), 'p1', list[0]), 'blocked');
+  await sync.sync([]);
+  assert.equal(phone.shown.size, 0);
+  assert.equal(sync.silent().blocked, false);
+});
+
+test('a phone that does not answer leaves every reminder marked, and the next call runs', async () => {
+  let broken = true;
+  const phone = phoneWith();
+  const read = phone.waiting;
+  phone.waiting = async () => {
+    if (broken) throw new Error('no');
+    return read();
+  };
+  const sync = createReminderSync(phone);
+  const { list, planned } = planOf(draft);
+  await sync.sync(planned);
+  assert.equal(silentReason(sync.silent(), 'p1', list[0]), 'failed');
+  broken = false;
+  await sync.sync(planned);
+  assert.equal(silentReason(sync.silent(), 'p1', list[0]), undefined);
+});

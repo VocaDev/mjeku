@@ -16,14 +16,15 @@ import { getMedicine } from '@/data/api';
 import { alertPermission, openAlertSettings, type AlertPermissionState } from '@/lib/alertPush';
 import { haptic } from '@/lib/haptics';
 import { allowPhoneAlerts, canAskForAlerts } from '@/lib/medicineAlerts';
-import { REMINDERS_WORK } from '@/lib/reminderPush';
+import { REMINDERS_WORK, reminderSync } from '@/lib/reminderPush';
 import {
-  DAY_NAMES, DAY_SHORT, draftProblem, EVERY_DAY, MAX_TIMES, nextTime, NOTE_MAX, WEEK, type Reminder,
+  DAY_NAMES, DAY_SHORT, draftProblem, EVERY_DAY, MAX_TIMES, nextTime, NOTE_MAX, WEEK,
 } from '@/lib/reminders';
 import { useSavedMedicines } from '@/lib/saved';
 import { useQuery } from '@/lib/useApi';
 import { reminders } from '@/lib/reminderStore';
-import { useReminders } from '@/lib/useReminders';
+import { silentReason } from '@/lib/reminderSync';
+import { putRemindersOnPhone, useReminders, useSilentReason } from '@/lib/useReminders';
 import { makeStyles, radius, space, touch, type } from '@/theme';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/patient/mine'));
@@ -31,10 +32,9 @@ const leave = () => (router.canGoBack() ? router.back() : router.replace('/patie
 export default function ReminderScreen() {
   const patientId = usePatient()?.id;
   const { id, medId } = useLocalSearchParams<{ id?: string; medId?: string }>();
-  const old = useReminders().find((reminder) => reminder.id === id);
   if (!patientId) return <LoginRequired reason="mine" />;
   if (!medId) return <ChooseMedicine />;
-  return <ReminderForm key={`${patientId}:${medId}:${id ?? ''}`} patientId={patientId} medId={medId} old={old} />;
+  return <ReminderForm key={`${patientId}:${medId}:${id ?? ''}`} patientId={patientId} medId={medId} id={id} />;
 }
 
 /** From "Të miat": which of the saved medicines. */
@@ -73,8 +73,12 @@ function usePhonePermission() {
   return [permission, setPermission] as const;
 }
 
-function ReminderForm({ patientId, medId, old }: { patientId: string; medId: string; old?: Reminder }) {
+function ReminderForm({ patientId, medId, id }: { patientId: string; medId: string; id?: string }) {
   const all = useReminders();
+  // A new one that was saved but does not ring yet stays open: saving it again must not make a second one.
+  const [savedId, setSavedId] = useState(id);
+  const old = all.find((reminder) => reminder.id === savedId);
+  const silent = useSilentReason();
   const [times, setTimes] = useState(old?.times ?? ['08:00']);
   const [days, setDays] = useState(old?.days ?? EVERY_DAY);
   const [everyDay, setEveryDay] = useState(!old || old.days.length === 7);
@@ -113,21 +117,31 @@ function ReminderForm({ patientId, medId, old }: { patientId: string; medId: str
     setProblem(wrong);
     if (wrong || saving) return;
     setSaving(true);
-    if (!write(() => reminders.save(patientId, { medId, medicine: medicine.name, form: medicine.form, note, times, days: chosen }, old?.id))) {
-      setSaving(false);
-      return;
+    const draft = { medId, medicine: medicine.name, form: medicine.form, note, times, days: chosen };
+    let id = '';
+    if (write(() => { id = reminders.save(patientId, draft, old?.id).id; })) {
+      setSavedId(id);
+      await ring(id);
     }
-    haptic.success();
+    setSaving(false);
+  };
+  /** Leaves only when the phone really has the reminder; otherwise the screen says what is missing. */
+  const ring = async (id: string) => {
     if (REMINDERS_WORK) {
       // The first time the phone asks, now that the reason is on the screen.
       const answer = await allowPhoneAlerts(await alertPermission());
       setPermission(answer);
-      if (answer.status !== 'granted') {
-        setSaving(false);
-        return;
-      }
+      await putRemindersOnPhone(patientId);
+      if (answer.status !== 'granted') return;
+      if (silentReason(reminderSync.silent(), patientId, { id, paused: false })) return haptic.error();
     }
+    haptic.success();
     leave();
+  };
+  const tryAgain = async (id: string) => {
+    setSaving(true);
+    await ring(id);
+    setSaving(false);
   };
 
   return (
@@ -168,6 +182,9 @@ function ReminderForm({ patientId, medId, old }: { patientId: string; medId: str
         <Notice tone="warn" text="Telefoni i ka të fikura njoftimet për aplikacionin, prandaj kujtesa nuk bie. Lejoji te Cilësimet." actionLabel="Hap Cilësimet" onAction={openAlertSettings} />
       ) : permission && permission.status !== 'granted' ? (
         <Meta>Kur ta ruash, telefoni të pyet a i lejon njoftimet. Pa to kujtesa nuk bie.</Meta>
+      ) : null}
+      {old && !saving && silent(old) === 'failed' ? (
+        <Notice tone="error" text="Kujtesa u ruajt, por telefoni nuk e pranoi: ende nuk bie." actionLabel="Provo përsëri" onAction={() => void tryAgain(old.id)} />
       ) : null}
       {problem ? <Notice tone="error" text={problem} /> : null}
       <Button label="Ruaje kujtesën" variant="green" busy={saving} onPress={() => void save()} />
