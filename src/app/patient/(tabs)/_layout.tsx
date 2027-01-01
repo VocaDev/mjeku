@@ -7,6 +7,7 @@ import { usePatient } from '@/auth/AuthContext';
 import { Icon } from '@/components/ui';
 import { getPatientSummary } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
+import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
 const TABS = [
@@ -15,9 +16,11 @@ const TABS = [
   { name: 'mine', title: 'Të miat', sf: 'tray.full.fill', md: 'inventory_2' },
   { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
 ] as const;
+const NAMES = TABS.map((tab) => tab.title);
 
 export default function PatientTabs() {
   const c = useColors();
+  const tabLabel = useTabLabel(NAMES);
   const reduceMotion = useReducedMotion();
   const patientId = usePatient()?.id;
   const { data } = useQuery(async () => (
@@ -58,7 +61,9 @@ export default function PatientTabs() {
     <NativeTabs
       tintColor={c.greenText}
       iconColor={{ default: c.muted, selected: c.greenText }}
-      labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
+      // Android shows only the chosen tab's name unless it is told to show them all.
+      labelVisibilityMode="labeled"
+      labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
       disableIndicator
       badgeBackgroundColor={c.red}

@@ -8,6 +8,7 @@ import { usePharmacyWork } from '@/components/PharmacyActions';
 import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { useNow } from '@/lib/useNow';
+import { useTabLabel } from '@/lib/useTabLabel';
 import { sys, type, useColors } from '@/theme';
 
 const tabs = [
@@ -16,9 +17,11 @@ const tabs = [
   { name: 'stock', label: 'Stoku', ios: 'shippingbox', md: 'inventory_2' },
   { name: 'profile', label: 'Profili', ios: 'person', md: 'person' },
 ] as const satisfies readonly { name: string; label: string; ios: SFSymbol; md: AndroidSymbol }[];
+const NAMES = tabs.map((tab) => tab.label);
 
 export default function PharmacyTabs() {
   const c = useColors();
+  const tabLabel = useTabLabel(NAMES);
   const { requests, reservations } = usePharmacyWork();
   const pending = usePendingKeys();
   const now = useNow();
@@ -51,7 +54,9 @@ export default function PharmacyTabs() {
   }
   return (
     <NativeTabs tintColor={c.greenText} backgroundColor={c.surface} disableIndicator
-      labelStyle={{ ...sys.bold, fontSize: type.tabLabel.fontSize }}
+      // Android shows only the chosen tab's name unless it is told to show them all.
+      labelVisibilityMode="labeled"
+      labelStyle={tabLabel}
       badgeBackgroundColor={c.red} badgeTextColor={c.onRed}>
       {tabs.map(({ name, label, ios, md }) => (
         <NativeTabs.Trigger key={name} name={name}>

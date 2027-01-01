@@ -8,6 +8,7 @@ import { Icon } from '@/components/ui';
 import { listDoctorAppointments, startOfDay } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
 import { useNow } from '@/lib/useNow';
+import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
 const TABS = [
@@ -16,9 +17,11 @@ const TABS = [
   { name: 'hours', title: 'Orari', sf: 'clock', md: 'schedule' },
   { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
 ] as const;
+const NAMES = TABS.map((tab) => tab.title);
 
 export default function DoctorTabs() {
   const c = useColors();
+  const tabLabel = useTabLabel(NAMES);
   const user = useUser();
   const docId = user.linkedId ?? 'd1';
   const now = useNow();
@@ -64,7 +67,9 @@ export default function DoctorTabs() {
     <NativeTabs
       tintColor={c.blueText}
       iconColor={{ default: c.muted, selected: c.blueText }}
-      labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
+      // Android shows only the chosen tab's name unless it is told to show them all.
+      labelVisibilityMode="labeled"
+      labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
       badgeBackgroundColor={c.blue}
       badgeTextColor={c.onBlue}

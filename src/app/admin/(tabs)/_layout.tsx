@@ -7,6 +7,7 @@ import { usePendingKeys } from '@/components/Toast';
 import { Icon } from '@/components/ui';
 import { listVerifications } from '@/data/api';
 import { useQuery } from '@/lib/useApi';
+import { useTabLabel } from '@/lib/useTabLabel';
 import { touch, type, useColors } from '@/theme';
 
 const TABS = [
@@ -15,9 +16,11 @@ const TABS = [
   { name: 'catalogue', title: 'Barnat', sf: 'books.vertical', md: 'library_books' },
   { name: 'profile', title: 'Profili', sf: 'person.crop.circle', md: 'person' },
 ] as const;
+const NAMES = TABS.map((tab) => tab.title);
 
 export default function AdminTabs() {
   const c = useColors();
+  const tabLabel = useTabLabel(NAMES);
   const pending = usePendingKeys();
   const { data } = useQuery(() => listVerifications('pending'), []);
   // A request that is being approved or refused no longer waits, even before the write is done.
@@ -51,7 +54,9 @@ export default function AdminTabs() {
     <NativeTabs
       tintColor={c.greenText}
       iconColor={{ default: c.muted, selected: c.greenText }}
-      labelStyle={{ default: { ...type.tabLabel, color: c.muted }, selected: { ...type.tabLabel, color: c.ink } }}
+      // Android shows only the chosen tab's name unless it is told to show them all.
+      labelVisibilityMode="labeled"
+      labelStyle={{ default: { ...tabLabel, color: c.muted }, selected: { ...tabLabel, color: c.ink } }}
       backgroundColor={c.card}
       disableIndicator
       badgeBackgroundColor={c.red}
