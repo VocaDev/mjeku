@@ -1,7 +1,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { MedicinePack } from '@/components/MedicinePack';
@@ -21,8 +21,7 @@ export const DISCLAIMER = 'Informacion i përgjithshëm. Lexo fletëudhëzuesin 
 /** The sheet with everything we know about one medicine. `from=medicine` means it was opened from that medicine's own page. */
 export default function MedicineInfoSheet() {
   const { id, from, save } = useLocalSearchParams<{ id: string; from?: string; save?: string }>();
-  const body = <InfoBody key={id} id={id} fromPage={from === 'medicine'} saveOnOpen={save === '1'} />;
-  return <SheetFrame>{Platform.OS === 'web' ? body : <ScrollView>{body}</ScrollView>}</SheetFrame>;
+  return <SheetFrame><InfoBody key={id} id={id} fromPage={from === 'medicine'} saveOnOpen={save === '1'} /></SheetFrame>;
 }
 
 function dismiss() {

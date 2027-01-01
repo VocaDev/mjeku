@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { usePatient } from '@/auth/AuthContext';
 import { openLogin } from '@/auth/gate';
@@ -40,12 +40,7 @@ export default function BookSheet() {
   const content = patient ? (
     <BookForm key={`${patient.id}:${doctorId}:${start}:${move ?? ''}`} user={patient} {...params} />
   ) : <LoginRequired reason="book" sheet />;
-  return (
-    <SheetFrame>
-      {/* A small phone with large text: the native sheet does not scroll by itself. */}
-      {Platform.OS === 'web' ? content : <ScrollView keyboardShouldPersistTaps="handled" style={styles.scroll}>{content}</ScrollView>}
-    </SheetFrame>
-  );
+  return <SheetFrame>{content}</SheetFrame>;
 }
 
 function BookForm({ user, doctorId, start: startParam, reason: typedReason, who, move, from }: Params & { user: User }) {
@@ -253,7 +248,6 @@ function Booked({ appointment, doctor, moved }: { appointment: Appointment; doct
 }
 
 const styles = StyleSheet.create({
-  scroll: { flexGrow: 0 },
   others: { gap: space[12] },
   start: { alignSelf: 'flex-start' },
   actions: { gap: space[4] },

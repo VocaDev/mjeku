@@ -1,6 +1,5 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView } from 'react-native';
 
 import { QuantityPad } from '@/components/pharmacy/quantity';
 import { boxes, closePharmacyScreen, medicineTitle, PharmacyMedicine, usePharmacyWork, useStockLine } from '@/components/PharmacyActions';
@@ -21,17 +20,15 @@ export default function StockKeypad() {
   const close = () => closePharmacyScreen('/pharmacy/stock');
   return (
     <SheetFrame>
-      <ScrollView keyboardShouldPersistTaps="handled">
-        <SheetBody>
-          {medicine && stock.data ? <CountForm key={medicine.id} medicine={medicine} close={close} /> : (
-            <>
-              {found.data === null ? <EmptyState title="Ky bar nuk u gjet" text="Kërkoje me emër te Stoku." />
-                : stock.error || found.error ? <ErrorState onRetry={() => { void stock.retry(); void found.retry(); }} /> : <LoadingRows count={2} leading="thumb" />}
-              <Button label="Mbyll" variant="tonal" onPress={close} />
-            </>
-          )}
-        </SheetBody>
-      </ScrollView>
+      <SheetBody>
+        {medicine && stock.data ? <CountForm key={medicine.id} medicine={medicine} close={close} /> : (
+          <>
+            {found.data === null ? <EmptyState title="Ky bar nuk u gjet" text="Kërkoje me emër te Stoku." />
+              : stock.error || found.error ? <ErrorState onRetry={() => { void stock.retry(); void found.retry(); }} /> : <LoadingRows count={2} leading="thumb" />}
+            <Button label="Mbyll" variant="tonal" onPress={close} />
+          </>
+        )}
+      </SheetBody>
     </SheetFrame>
   );
 }

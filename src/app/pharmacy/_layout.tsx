@@ -24,7 +24,7 @@ export default function PharmacyLayout() {
           <Stack.Screen name="receive" options={{ title: 'Pranim malli' }} />
           <Stack.Screen name="stock-history" options={{ title: 'Historiku i stokut' }} />
           <Stack.Screen name="contact" options={{ title: 'Telefoni dhe orari' }} />
-          <Stack.Screen name="stock-keypad" options={{ ...sheet, animation: reduced ? 'none' : 'default' }} />
+          <Stack.Screen name="stock-keypad" options={sheet} />
           <Stack.Screen name="notifications" options={{ headerShown: false }} />
         </Stack>
         <View pointerEvents="box-none" style={[styles.toastLayer, onKeypad && styles.aboveKeypad]}>

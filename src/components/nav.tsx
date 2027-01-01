@@ -2,6 +2,7 @@
 import { router, Stack, type Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 
 import { HeaderAction } from '@/components/ui';
 import { radius, space, sys, touch, type, useColors } from '@/theme';
@@ -51,10 +52,23 @@ export function useStackOptions(large = true, home: Href = '/') {
   };
 }
 
-/** Bottom sheet that sizes to its content, with a grabber; swipe down to close. */
+/**
+ * Bottom sheet that sizes to its content; the screen puts its content in a `SheetFrame`. On iOS the native form sheet, with
+ * a grabber. On Android and on the web a see-through screen on which `SheetFrame` draws the sheet.
+ */
 export function useSheetOptions() {
   const c = useColors();
+  const reduced = useReducedMotion();
+  if (Platform.OS !== 'ios') {
+    return {
+      presentation: 'transparentModal' as const,
+      animation: reduced || Platform.OS === 'web' ? 'none' as const : 'fade' as const,
+      headerShown: false,
+      contentStyle: { backgroundColor: 'transparent' },
+    };
+  }
   return {
+    animation: reduced ? 'none' as const : 'default' as const,
     presentation: 'formSheet' as const,
     sheetAllowedDetents: 'fitToContents' as const,
     sheetGrabberVisible: true,
